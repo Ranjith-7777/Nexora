@@ -1,15 +1,17 @@
 import re
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from math import sqrt
 
 from sqlalchemy import func, select
 
+from nexora.catalog.models import Category, ProductAttribute
 from nexora.catalog.service import catalogue_statement, product_views
 from nexora.intelligence.lexical import (
     attribute_scores,
     category_intent,
     full_text,
-    functional_intent,
+    functional_probabilities,
 )
 from nexora.intelligence.models import ProductEmbedding
 from nexora.intelligence.text import product_text
@@ -21,20 +23,44 @@ def fused_vector(image, text, weight):
     return [value / norm for value in values] if norm else image
 
 
-def vector_scores(db, ids, identity, vector, modality):
-    similarity = 1 - ProductEmbedding.vector.cosine_distance(vector)
-    return dict(
-        db.execute(
-            select(ProductEmbedding.product_id, func.max(similarity))
-            .where(
-                ProductEmbedding.product_id.in_(ids),
-                ProductEmbedding.identity == identity,
-                ProductEmbedding.status == "ready",
-                ProductEmbedding.modality == modality,
-            )
-            .group_by(ProductEmbedding.product_id)
-        ).all()
-    )
+def vector_scores(db, ids, identity, vector, modality, candidate_limit=250):
+    if not ids:
+        return {}
+    id_set = set(ids)
+    distance = ProductEmbedding.vector.cosine_distance(vector)
+    if len(ids) <= 64:
+        return dict(
+            db.execute(
+                select(ProductEmbedding.product_id, func.max(1 - distance))
+                .where(
+                    ProductEmbedding.product_id.in_(ids),
+                    ProductEmbedding.identity == identity,
+                    ProductEmbedding.status == "ready",
+                    ProductEmbedding.vector.is_not(None),
+                    ProductEmbedding.modality == modality,
+                )
+                .group_by(ProductEmbedding.product_id)
+            ).all()
+        )
+    # Use cosine_distance ORDER BY + LIMIT so pgvector HNSW index can serve candidates.
+    rows = db.execute(
+        select(ProductEmbedding.product_id, (1 - distance).label("sim"))
+        .where(
+            ProductEmbedding.identity == identity,
+            ProductEmbedding.status == "ready",
+            ProductEmbedding.vector.is_not(None),
+            ProductEmbedding.modality == modality,
+        )
+        .order_by(distance)
+        .limit(max(candidate_limit, len(ids) * (2 if modality == "image" else 1)))
+    ).all()
+    scores = {}
+    for product_id, sim in rows:
+        if product_id in id_set:
+            prev = scores.get(product_id)
+            if prev is None or sim > prev:
+                scores[product_id] = sim
+    return scores
 
 
 def keyword_score(query, text):
@@ -68,21 +94,50 @@ def retrieve(
         filters=filters.attributes,
     )
     rows = db.execute(statement).all()
-    products = product_views(
-        db, [row[0] for row in rows], {row[0].id: row[1] for row in rows}
+    row_ids = [row[0].id for row in rows]
+    attrs_by_product = defaultdict(dict)
+    if row_ids:
+        for attr in db.scalars(
+            select(ProductAttribute).where(ProductAttribute.product_id.in_(row_ids))
+        ):
+            attrs_by_product[attr.product_id][attr.name] = attr.value
+    cat_ids = {row[0].category_id for row in rows}
+    categories = (
+        dict(
+            db.execute(
+                select(Category.id, Category.slug).where(Category.id.in_(cat_ids))
+            ).all()
+        )
+        if cat_ids
+        else {}
     )
-    offer_counts = {row[0].id: row[2] for row in rows}
     eligible = {}
-    for view in products:
+    offer_counts = {}
+    product_rows = {}
+    prices = {}
+    for product, price, offer_count in rows:
+        attrs = attrs_by_product[product.id]
         try:
             if any(
-                Decimal(view["attributes"].get(key, "0")) < value
+                Decimal(attrs.get(key, "0")) < value
                 for key, value in filters.minimum_dimensions_cm.items()
             ):
                 continue
         except (ValueError, TypeError, InvalidOperation):
             continue
-        eligible[view["id"]] = view
+        eligible[product.id] = {
+            "id": product.id,
+            "slug": product.slug,
+            "name": product.name,
+            "description": product.description,
+            "category": categories[product.category_id],
+            "synthetic": product.synthetic,
+            "attributes": attrs,
+        }
+        offer_counts[product.id] = offer_count
+        product_rows[product.id] = product
+        prices[product.id] = price
+
     identity = encoder.identity
     text_vector = encoder.text([query])[0] if query else None
     image_vector = encoder.images([image])[0] if image is not None else None
@@ -120,14 +175,19 @@ def retrieve(
     adaptive = method in {"adaptive", "functional"}
     inferred = category_intent(query) if adaptive else None
     inferred_from = "product_noun" if inferred else None
+    category_probs = {}
     if method == "functional" and text_vector and not inferred and not image_vector:
-        inferred = functional_intent(
+        category_probs = functional_probabilities(
             encoder,
             identity,
             text_vector,
             {view["category"] for view in eligible.values()},
         )
-        inferred_from = "semantic_purpose" if inferred else None
+        if category_probs:
+            top_cat, top_prob = max(category_probs.items(), key=lambda item: item[1])
+            if top_prob >= 0.10:
+                inferred = top_cat
+                inferred_from = "semantic_purpose"
     text_rank = full_text(db, ids, query) if adaptive and query else {}
     structured = attribute_scores(query, eligible) if adaptive and query else {}
     semantic_rank = {
@@ -150,7 +210,7 @@ def retrieve(
         )
         if lexical_scores[key] > 0
     }
-    results = []
+    scored = []
     for key in candidates:
         view = eligible[key]
         lexical = lexical_scores[key]
@@ -175,15 +235,19 @@ def retrieve(
             )
         category_match = inferred is not None and view["category"] == inferred
         if adaptive and query:
-            # Dense evidence remains within each category and dominates when no
-            # unambiguous product noun was recognized.
-            score += (0.20 if category_match else 0) + min(
-                0.08, 0.025 * structured.get(key, 0)
-            )
+            if inferred_from == "product_noun":
+                score += 0.22 if category_match else 0.0
+            elif category_probs:
+                score += 0.30 * category_probs.get(view["category"], 0.0)
+            score += min(0.08, 0.025 * structured.get(key, 0))
             score += min(0.05, 0.04 * float(text_rank.get(key, 0)))
-        results.append(
+        scored.append(
             {
-                **view,
+                "id": key,
+                "slug": view["slug"],
+                "from_price": format(prices[key], ".2f")
+                if prices.get(key) is not None
+                else "0.00",
                 "evidence": {
                     "score": round(score, 5),
                     "semantic_similarity": round(text_score, 5)
@@ -199,6 +263,14 @@ def retrieve(
                     "eligible_offers": offer_counts[key],
                     "inferred_category": inferred,
                     "inferred_category_source": inferred_from,
+                    "inferred_category_confidence": round(
+                        1.0
+                        if inferred_from == "product_noun"
+                        else category_probs.get(inferred, 0.0),
+                        4,
+                    )
+                    if inferred
+                    else None,
                     "category_match": category_match,
                     "full_text_rank": round(float(text_rank.get(key, 0)), 5),
                     "soft_attribute_matches": structured.get(key, 0),
@@ -206,7 +278,7 @@ def retrieve(
             }
         )
     if filters.sort == "price_asc":
-        results.sort(
+        scored.sort(
             key=lambda item: (
                 Decimal(item["from_price"]),
                 -item["evidence"]["score"],
@@ -214,7 +286,7 @@ def retrieve(
             )
         )
     elif filters.sort == "price_desc":
-        results.sort(
+        scored.sort(
             key=lambda item: (
                 -Decimal(item["from_price"]),
                 -item["evidence"]["score"],
@@ -222,11 +294,24 @@ def retrieve(
             )
         )
     else:
-        results.sort(key=lambda item: (-item["evidence"]["score"], item["slug"]))
+        scored.sort(key=lambda item: (-item["evidence"]["score"], item["slug"]))
     start = (filters.page - 1) * filters.size
+    page_entries = scored[start : start + filters.size]
+    hydrated = {
+        view["id"]: view
+        for view in product_views(
+            db,
+            [product_rows[entry["id"]] for entry in page_entries],
+            {entry["id"]: prices[entry["id"]] for entry in page_entries},
+        )
+    }
+    items = [
+        {**hydrated[entry["id"]], "evidence": entry["evidence"]}
+        for entry in page_entries
+    ]
     return {
-        "items": results[start : start + filters.size],
-        "total": len(results),
+        "items": items,
+        "total": len(scored),
         "page": filters.page,
         "size": filters.size,
         "eligible": len(eligible),

@@ -1,7 +1,9 @@
+import gc
+import os
 from collections.abc import Sequence
 from hashlib import file_digest
 from importlib.metadata import version
-from threading import Lock
+from threading import Lock, Thread
 from time import monotonic
 from typing import Protocol
 
@@ -46,12 +48,17 @@ class OpenClipEncoder:
                 "Model initialization failed; retry after the cooldown"
             )
         try:
+            os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
             import open_clip
             import torch
 
             torch.set_num_threads(self.settings.inference_threads)
             cache = self.settings.intelligence_cache.resolve()
             cache.mkdir(parents=True, exist_ok=True)
+            if (
+                cache / "ViT-B-32.pt"
+            ).is_file() and self.settings.clip_checkpoint == "openai":
+                os.environ.setdefault("HF_HUB_OFFLINE", "1")
             config = open_clip.get_pretrained_cfg(
                 self.settings.clip_model, self.settings.clip_checkpoint
             )
@@ -82,6 +89,8 @@ class OpenClipEncoder:
                 image_resize_mode=config.get("resize_mode"),
             )
             model.eval()
+            for param in model.parameters():
+                param.requires_grad_(False)
             tokenizer = open_clip.get_tokenizer(self.settings.clip_model)
             with torch.inference_mode():
                 result = model.encode_text(
@@ -93,6 +102,7 @@ class OpenClipEncoder:
             self._identity = f"{self.settings.clip_model}/{self.settings.clip_checkpoint}/{digest}/{version('open-clip-torch')}/{version('torchvision')}/{PREPROCESS_VERSION}"
             self.model = model
             self.error = False
+            gc.collect()
         except Exception as error:
             self.error = True
             self.retry_after = monotonic() + 60
@@ -138,6 +148,19 @@ class OpenClipEncoder:
 
     def images(self, values: Sequence[Image.Image]) -> list[list[float]]:
         return self._encode(values, images=True)
+
+    def prewarm(self) -> None:
+        if not self.settings.intelligence_enabled or self.model is not None:
+            return
+
+        def _warm():
+            try:
+                with self.lock:
+                    self._load()
+            except IntelligenceUnavailable:
+                pass
+
+        Thread(target=_warm, name="openclip-prewarm", daemon=True).start()
 
     def status(self):
         state = (

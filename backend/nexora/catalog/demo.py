@@ -19,6 +19,7 @@ from nexora.catalog.service import category_id
 from nexora.catalog.specifications import CATEGORIES, validate_attributes
 from nexora.identity.models import SellerProfile, User
 from nexora.identity.security import hash_password
+from nexora.intelligence.text import CATEGORY_CONTEXT
 
 LINES = (
     "Aster",
@@ -230,7 +231,10 @@ def seed_demo(db: Session) -> dict[str, int]:
                     synthetic=True,
                     manufacturer="Nexora Demo (fictional)",
                     model_name=sku,
-                    description=f"Synthetic Nexora demonstration product for the {spec.name.lower()} catalogue.",
+                    description=CATEGORY_CONTEXT.get(
+                        category,
+                        f"Demonstration product for the {spec.name.lower()} catalogue.",
+                    ),
                 )
                 db.add(product)
                 db.flush()

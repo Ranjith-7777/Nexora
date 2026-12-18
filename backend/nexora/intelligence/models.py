@@ -26,6 +26,14 @@ class ProductEmbedding(Identified, Base):
         CheckConstraint(
             "(status <> 'ready') OR vector IS NOT NULL", name="ready_vector"
         ),
+        Index(
+            "ix_product_embeddings_vector_hnsw",
+            "vector",
+            postgresql_using="hnsw",
+            postgresql_with={"m": 16, "ef_construction": 64},
+            postgresql_ops={"vector": "vector_cosine_ops"},
+            postgresql_where=text("status = 'ready' AND vector IS NOT NULL"),
+        ),
     )
 
     product_id: Mapped[UUID] = mapped_column(

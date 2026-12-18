@@ -55,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         configure_logging(settings.log_level)
         logger.info("Starting Nexora API in %s", settings.environment)
+        encoder.prewarm()
         try:
             yield
         finally:

@@ -15,7 +15,7 @@ def test_fresh_migration_upgrade_check_downgrade_and_reupgrade(test_engine):
         command.upgrade(config, "head")
         command.check(config)
         assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0011"
+            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0012"
         )
         assert set(connection.scalars(text("SELECT name FROM roles"))) == {
             "ADMIN",
@@ -29,7 +29,7 @@ def test_fresh_migration_upgrade_check_downgrade_and_reupgrade(test_engine):
         connection.commit()
         command.upgrade(config, "head")
         assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0011"
+            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0012"
         )
 
 

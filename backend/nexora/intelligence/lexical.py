@@ -1,5 +1,6 @@
 """Lexical evidence for ranking already-eligible products."""
 
+import math
 import re
 from collections import Counter
 from functools import lru_cache
@@ -30,48 +31,158 @@ PHRASES = {
     "decorative-accessories": "decorative object|decorative accessory|decorative accessories|vase|tray|ornament",
 }
 
-# Product-purpose descriptions are catalogue taxonomy metadata. They provide
-# a semantic category prior even where the query contains no product noun.
-PURPOSES = {
-    "processors": "A CPU executes program instructions, arithmetic and general computing tasks.",
-    "graphics-cards": "A GPU produces graphics, accelerates video, machine learning and game rendering.",
-    "motherboards": "The main printed circuit board connects chips, expansion cards, memory and ports.",
-    "ram": "Volatile working memory holds active programs and temporary data during operation.",
-    "storage": "A permanent data drive holds files, installed software and the operating system.",
-    "power-supplies": "An electrical converter delivers regulated power to computer components.",
-    "cabinets": "A protective computer housing mounts internal hardware and provides ventilation.",
-    "cooling-systems": "Thermal management removes heat from electronic hardware with fans or liquid cooling.",
-    "monitors": "An electronic display presents text, photos and moving pictures to the user.",
-    "peripherals": "Input devices let a user enter text, move a pointer and control a computer.",
-    "beds": "Bedroom furniture supports a mattress and provides a place to rest overnight.",
-    "sofas": "Upholstered living room furniture accommodates multiple seated people.",
-    "tables": "A raised horizontal furniture surface supports work, meals or other activities.",
-    "chairs": "Individual seating furniture supports a person's seated posture.",
-    "wardrobes": "Tall enclosed furniture organizes garments and personal belongings.",
-    "rugs": "A textile floor covering provides insulation, cushioning and visual decoration.",
-    "lighting": "A fixture or portable electric light illuminates indoor activities and spaces.",
-    "shelves": "Open horizontal tiers organize and display objects above the floor.",
-    "decorative-accessories": "Small ornamental home objects embellish furniture and interior spaces.",
+# Multi-facet functional taxonomy per category so natural-language queries
+# describing purpose, ergonomics, or technical role generalize without
+# relying on a single brittle prototype sentence.
+PURPOSE_FACETS = {
+    "processors": (
+        "A CPU executes program instructions, arithmetic, compiling, and heavy computation.",
+        "Chip that fits the motherboard socket to run simulations and desktop workloads fast.",
+        "Multi-core central processor for crunching numbers, spreadsheets, and software builds.",
+    ),
+    "graphics-cards": (
+        "A GPU renders 3D graphics, increases gaming frame rates (FPS), and accelerates video exports.",
+        "Dedicated video card with GDDR memory for gaming, 3D modeling, and machine learning.",
+        "PCIe graphics accelerator for smooth high-resolution gaming and rendering.",
+    ),
+    "motherboards": (
+        "Main circuit board with CPU socket, memory slots, storage ports, and expansion slots.",
+        "System board where all internal PC parts, USB headers, and PCIe cards plug in.",
+        "ATX or Micro-ATX mainboard providing upgrade room and connectivity for a desktop.",
+    ),
+    "ram": (
+        "Volatile system memory (DDR4/DDR5) holding open applications and browser tabs.",
+        "Memory modules keeping multitasking, virtual machines, and active programs responsive.",
+        "High-speed desktop RAM sticks for running many programs simultaneously without lag.",
+    ),
+    "storage": (
+        "Nonvolatile SSD drive storing the operating system, games, photos, and file archives.",
+        "Terabyte NVMe solid-state storage for fast boot times and large media libraries.",
+        "Permanent internal drive holding installed software and growing data collections.",
+    ),
+    "power-supplies": (
+        "Electrical PSU converting wall AC power into regulated DC watts for PC components.",
+        "Reliable desktop power unit with modular cables and wattage headroom for a gaming rig.",
+        "Efficiency-rated power supply delivering stable electricity to CPU and GPU.",
+    ),
+    "cabinets": (
+        "Ventilated PC tower enclosure housing motherboard, GPU, power supply, and drives.",
+        "Sturdy desktop computer case with airflow and clearance to assemble internal hardware.",
+        "Protective metal chassis holding all desktop components neatly inside.",
+    ),
+    "cooling-systems": (
+        "Thermal CPU cooler with quiet fans or liquid loop to prevent processor overheating.",
+        "Heatsink and fan assembly dissipating excess heat from a silicon chip under load.",
+        "Low-noise processor cooling unit keeping desktop temperatures down.",
+    ),
+    "monitors": (
+        "High-resolution desktop screen for reading code, spreadsheets, and photo editing.",
+        "IPS or VA computer display offering sharp text, wide workspace, and eye comfort.",
+        "External monitor with fast refresh rate for coding, creative work, and gaming.",
+    ),
+    "peripherals": (
+        "Input equipment—keyboard and precision mouse—for typing messages and controlling a PC.",
+        "Ergonomic desktop typing and pointing devices connected via USB-C or Bluetooth.",
+        "Comfortable workstation keyboard and mouse for fast writing and accurate clicking.",
+    ),
+    "beds": (
+        "Bedroom furniture frame supporting a queen or king mattress for sleeping overnight.",
+        "Sturdy wooden or upholstered bed where two people or guests can lie down and rest.",
+        "Comfortable sleeping platform for a bedroom or guest room.",
+    ),
+    "sofas": (
+        "Cushioned multi-seat living room couch for relaxing, watching movies, and family gatherings.",
+        "Upholstered lounge seating accommodating two to four seated people comfortably.",
+        "Soft living room sofa for lounging together with guests or family.",
+    ),
+    "tables": (
+        "Flat horizontal wooden desk or dining surface for a laptop, paperwork, meals, or puzzles.",
+        "Raised study or dining table providing sturdy workspace or eating area.",
+        "Minimalist oak or ash table for working, studying, or dining.",
+    ),
+    "chairs": (
+        "Individual seat with supportive backrest for long work sessions or dining.",
+        "Comfortable ergonomic desk chair or upholstered dining chair for one person to sit.",
+        "Supportive seating furniture for a desk, reading corner, or dining table.",
+    ),
+    "wardrobes": (
+        "Tall enclosed closet cabinet with doors for hanging coats, shirts, and outfits.",
+        "Bedroom storage armoire organizing clothes and garments behind closed doors.",
+        "Standing wardrobe furniture keeping clothing neat and out of sight.",
+    ),
+    "rugs": (
+        "Soft woven floor rug or carpet adding warmth and insulation to a bare floor.",
+        "Patterned textile covering placed underfoot in a living room or lounge.",
+        "Tufted or flatweave area rug making floors less cold and anchoring room seating.",
+    ),
+    "lighting": (
+        "Electric lamp or fixture providing warm light for evening reading or a dim study.",
+        "Indoor LED task or pendant lighting to brighten a desk, corner, or living space.",
+        "Warm bedside or study lamp illuminating books and workspaces after sunset.",
+    ),
+    "shelves": (
+        "Open tiered shelving or bookcase for arranging novels, books, and ornaments along a wall.",
+        "Standing or wall-mounted shelves organizing books and decorative objects in rows.",
+        "Multi-tier storage rack for displaying a collection of books and keepsakes.",
+    ),
+    "decorative-accessories": (
+        "Small ornamental home accent—vase or tray—to finish the look of a nightstand or table.",
+        "Decorative ceramic, glass, or wooden object embellishing a shelf, desk, or bedside.",
+        "Compact interior styling piece adding visual character to a room.",
+    ),
 }
+
+PURPOSES = {category: facets[0] for category, facets in PURPOSE_FACETS.items()}
 
 
 @lru_cache(maxsize=4)
 def purpose_vectors(encoder, identity):
-    return dict(zip(PURPOSES, encoder.text(list(PURPOSES.values())), strict=True))
+    flat_categories = []
+    flat_texts = []
+    for category, facets in PURPOSE_FACETS.items():
+        for facet in facets:
+            flat_categories.append(category)
+            flat_texts.append(facet)
+    vectors = encoder.text(flat_texts)
+    grouped = {category: [] for category in PURPOSE_FACETS}
+    for category, vec in zip(flat_categories, vectors, strict=True):
+        grouped[category].append(vec)
+    return grouped
+
+
+def functional_probabilities(
+    encoder, identity, vector, categories, *, temperature=0.025
+) -> dict[str, float]:
+    """Return calibrated softmax probabilities over eligible categories."""
+    grouped = purpose_vectors(encoder, identity)
+    raw_scores = {}
+    for category, prototypes in grouped.items():
+        if category not in categories:
+            continue
+        sims = [
+            sum(a * b for a, b in zip(vector, proto, strict=True))
+            for proto in prototypes
+        ]
+        # Blend strongest facet match with mean facet alignment.
+        raw_scores[category] = 0.65 * max(sims) + 0.35 * (sum(sims) / len(sims))
+    if not raw_scores:
+        return {}
+    peak = max(raw_scores.values())
+    exps = {
+        cat: math.exp((score - peak) / temperature) for cat, score in raw_scores.items()
+    }
+    total = sum(exps.values())
+    return {cat: val / total for cat, val in exps.items()} if total > 0 else {}
 
 
 def functional_intent(encoder, identity, vector, categories):
-    scores = sorted(
-        (
-            (sum(a * b for a, b in zip(vector, prototype, strict=True)), category)
-            for category, prototype in purpose_vectors(encoder, identity).items()
-            if category in categories
-        ),
-        reverse=True,
-    )
-    if len(scores) < 2 or scores[0][0] - scores[1][0] < 0.015:
+    probs = functional_probabilities(encoder, identity, vector, categories)
+    if not probs:
         return None
-    return scores[0][1]
+    top_category, top_prob = max(probs.items(), key=lambda item: item[1])
+    if len(probs) > 1 and top_prob < 0.12:
+        return None
+    return top_category
 
 
 def category_intent(query):

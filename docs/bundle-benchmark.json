@@ -1,0 +1,129 @@
+{
+  "two_furnishings": {
+    "iterations": 12,
+    "cold_ms": 80.87,
+    "p50_ms": 18.44,
+    "p95_ms": 19.21,
+    "status": "feasible",
+    "complete_within_scope": true,
+    "counts": {
+      "visited": 289,
+      "evaluated": 162,
+      "feasible": 162,
+      "incompatible": 0,
+      "unknown": 0,
+      "budget_pruned": 110,
+      "stock_pruned": 0,
+      "vendor_pruned": 0,
+      "ownership_pruned": 0
+    },
+    "returned": 3,
+    "stocked_choices_by_slot": [
+      17,
+      16
+    ]
+  },
+  "three_furnishings": {
+    "iterations": 12,
+    "cold_ms": 137.25,
+    "p50_ms": 122.8,
+    "p95_ms": 167.81,
+    "status": "feasible",
+    "complete_within_scope": true,
+    "counts": {
+      "visited": 3571,
+      "evaluated": 1656,
+      "feasible": 1656,
+      "incompatible": 0,
+      "unknown": 0,
+      "budget_pruned": 1704,
+      "stock_pruned": 0,
+      "vendor_pruned": 0,
+      "ownership_pruned": 0
+    },
+    "returned": 5,
+    "stocked_choices_by_slot": [
+      17,
+      16,
+      16
+    ]
+  },
+  "four_furnishings": {
+    "iterations": 12,
+    "cold_ms": 557.03,
+    "p50_ms": 600.27,
+    "p95_ms": 756.86,
+    "status": "feasible",
+    "complete_within_scope": false,
+    "counts": {
+      "visited": 8000,
+      "evaluated": 7315,
+      "feasible": 7315,
+      "incompatible": 0,
+      "unknown": 0,
+      "budget_pruned": 237,
+      "stock_pruned": 0,
+      "vendor_pruned": 0,
+      "ownership_pruned": 0
+    },
+    "returned": 5,
+    "stocked_choices_by_slot": [
+      17,
+      16,
+      16,
+      18
+    ]
+  },
+  "unfillable_room": {
+    "iterations": 12,
+    "cold_ms": 17.69,
+    "p50_ms": 16.45,
+    "p95_ms": 19.04,
+    "status": "no_feasible_in_scope",
+    "complete_within_scope": true,
+    "counts": {
+      "visited": 289,
+      "evaluated": 162,
+      "feasible": 0,
+      "incompatible": 162,
+      "unknown": 0,
+      "budget_pruned": 110,
+      "stock_pruned": 0,
+      "vendor_pruned": 0,
+      "ownership_pruned": 0
+    },
+    "returned": 0,
+    "stocked_choices_by_slot": [
+      17,
+      16
+    ]
+  },
+  "pc_with_incomplete_catalogue_specs": {
+    "iterations": 12,
+    "cold_ms": 670.16,
+    "p50_ms": 675.01,
+    "p95_ms": 742.32,
+    "status": "search_limit_reached",
+    "complete_within_scope": false,
+    "counts": {
+      "visited": 8000,
+      "evaluated": 7462,
+      "feasible": 0,
+      "incompatible": 7087,
+      "unknown": 375,
+      "budget_pruned": 0,
+      "stock_pruned": 0,
+      "vendor_pruned": 0,
+      "ownership_pruned": 0
+    },
+    "returned": 0,
+    "stocked_choices_by_slot": [
+      15,
+      15,
+      15,
+      13,
+      14,
+      14
+    ]
+  }
+}

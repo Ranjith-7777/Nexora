@@ -1,0 +1,1 @@
+﻿{"identity": "ViT-B-32-quickgelu/openai/40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af/3.3.0/0.28.0+cpu/rgb-exif-clip-eval-v1", "counts": {"text": 208, "image": 2}, "load_seconds": 14.69, "index_seconds": 9.06, "seconds": 23.75, "process_rss_mb": 879.64}

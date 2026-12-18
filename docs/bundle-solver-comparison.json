@@ -1,0 +1,441 @@
+﻿{
+  "six_component_gaming_core": {
+    "expected_feasible": true,
+    "independently_validated_reference": {
+      "products": [
+        "Banyan Processors 02",
+        "Banyan Motherboards 02",
+        "Banyan RAM 02",
+        "Banyan Cabinets 02",
+        "Banyan Power supplies 02",
+        "Banyan Cooling systems 02"
+      ],
+      "cost": "28962.00",
+      "status": "compatible"
+    },
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 643.75,
+        "p95_ms": 780.05,
+        "status": "search_limit_reached",
+        "solver_status": "UNKNOWN",
+        "feasible_bundle_discovery_rate": 0.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 0,
+        "best": null
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 30.78,
+        "p95_ms": 108.46,
+        "status": "feasible",
+        "solver_status": "OPTIMAL",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "28962.00",
+          "delivery_days": 11,
+          "vendor_count": 4,
+          "objective_scores": {
+            "quality_points": 175,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      }
+    }
+  },
+  "gaming_pc_six_purchases_two_reused": {
+    "expected_feasible": true,
+    "independently_validated_reference": {
+      "products": [
+        "Banyan Processors 02",
+        "Banyan Motherboards 02",
+        "Banyan RAM 02",
+        "Banyan Cabinets 02",
+        "Banyan Power supplies 02",
+        "Banyan Cooling systems 02",
+        "Banyan Storage 02",
+        "Banyan Graphics cards 02"
+      ],
+      "cost": "28962.00",
+      "status": "compatible"
+    },
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 904.01,
+        "p95_ms": 1025.02,
+        "status": "search_limit_reached",
+        "solver_status": "UNKNOWN",
+        "feasible_bundle_discovery_rate": 0.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 0,
+        "best": null
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 34.6,
+        "p95_ms": 96.61,
+        "status": "feasible",
+        "solver_status": "OPTIMAL",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "28962.00",
+          "delivery_days": 11,
+          "vendor_count": 4,
+          "objective_scores": {
+            "quality_points": 291,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 2
+          }
+        }
+      }
+    }
+  },
+  "eight_component_workstation": {
+    "expected_feasible": true,
+    "independently_validated_reference": {
+      "products": [
+        "Banyan Processors 02",
+        "Banyan Motherboards 02",
+        "Banyan RAM 02",
+        "Banyan Cabinets 02",
+        "Banyan Power supplies 02",
+        "Banyan Cooling systems 02",
+        "Banyan Storage 02",
+        "Banyan Graphics cards 02"
+      ],
+      "cost": "41016.00",
+      "status": "compatible"
+    },
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 877.64,
+        "p95_ms": 1068.41,
+        "status": "search_limit_reached",
+        "solver_status": "UNKNOWN",
+        "feasible_bundle_discovery_rate": 0.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 0,
+        "best": null
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 29.76,
+        "p95_ms": 32.48,
+        "status": "feasible",
+        "solver_status": "OPTIMAL",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "41016.00",
+          "delivery_days": 11,
+          "vendor_count": 5,
+          "objective_scores": {
+            "quality_points": 291,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      }
+    }
+  },
+  "incompatible_locked_pc": {
+    "expected_feasible": false,
+    "independently_validated_reference": null,
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 26.96,
+        "p95_ms": 60.46,
+        "status": "no_feasible_in_scope",
+        "solver_status": "UNKNOWN",
+        "feasible_bundle_discovery_rate": 0.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 0,
+        "best": null
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 25.99,
+        "p95_ms": 28.03,
+        "status": "no_feasible_in_scope",
+        "solver_status": "INFEASIBLE",
+        "feasible_bundle_discovery_rate": 0.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 0,
+        "best": null
+      }
+    }
+  },
+  "over_budget_pc": {
+    "expected_feasible": false,
+    "independently_validated_reference": null,
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 11.52,
+        "p95_ms": 11.89,
+        "status": "no_feasible_in_scope",
+        "solver_status": "UNKNOWN",
+        "feasible_bundle_discovery_rate": 0.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 0,
+        "best": null
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 11.65,
+        "p95_ms": 19.33,
+        "status": "no_feasible_in_scope",
+        "solver_status": "INFEASIBLE",
+        "feasible_bundle_discovery_rate": 0.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 0,
+        "best": null
+      }
+    }
+  },
+  "gpu_upgrade_with_owned_parts": {
+    "expected_feasible": true,
+    "independently_validated_reference": {
+      "products": [
+        "Banyan Processors 02",
+        "Banyan Motherboards 02",
+        "Banyan RAM 02",
+        "Banyan Cabinets 02",
+        "Banyan Power supplies 02",
+        "Banyan Cooling systems 02",
+        "Banyan Storage 02",
+        "Banyan Graphics cards 02"
+      ],
+      "cost": "3327.00",
+      "status": "compatible"
+    },
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 13.9,
+        "p95_ms": 14.47,
+        "status": "feasible",
+        "solver_status": "FEASIBLE",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "3327.00",
+          "delivery_days": 5,
+          "vendor_count": 1,
+          "objective_scores": {
+            "quality_points": 0,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 7
+          }
+        }
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 13.47,
+        "p95_ms": 13.77,
+        "status": "feasible",
+        "solver_status": "OPTIMAL",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "3327.00",
+          "delivery_days": 5,
+          "vendor_count": 1,
+          "objective_scores": {
+            "quality_points": 291,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 7
+          }
+        }
+      }
+    }
+  },
+  "four_item_bedroom": {
+    "expected_feasible": true,
+    "independently_validated_reference": {
+      "products": [
+        "Banyan Beds 02",
+        "Banyan Wardrobes 02",
+        "Banyan Lighting 02",
+        "Banyan Rugs 02"
+      ],
+      "cost": "30948.00",
+      "status": "compatible"
+    },
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 21.72,
+        "p95_ms": 22.91,
+        "status": "feasible",
+        "solver_status": "FEASIBLE",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "30948.00",
+          "delivery_days": 8,
+          "vendor_count": 3,
+          "objective_scores": {
+            "quality_points": 0,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 20.71,
+        "p95_ms": 56.69,
+        "status": "feasible",
+        "solver_status": "OPTIMAL",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "30948.00",
+          "delivery_days": 8,
+          "vendor_count": 3,
+          "objective_scores": {
+            "quality_points": 0,
+            "harmony_points": 540,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      }
+    }
+  },
+  "seven_item_interior": {
+    "expected_feasible": true,
+    "independently_validated_reference": {
+      "products": [
+        "Banyan Beds 02",
+        "Banyan Wardrobes 02",
+        "Banyan Lighting 02",
+        "Banyan Rugs 02",
+        "Banyan Chairs 02",
+        "Cedar Tables 03",
+        "Banyan Shelves 02"
+      ],
+      "cost": "47978.00",
+      "status": "compatible"
+    },
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 31.53,
+        "p95_ms": 34.63,
+        "status": "feasible",
+        "solver_status": "FEASIBLE",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "47978.00",
+          "delivery_days": 9,
+          "vendor_count": 5,
+          "objective_scores": {
+            "quality_points": 0,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 34.42,
+        "p95_ms": 67.66,
+        "status": "feasible",
+        "solver_status": "OPTIMAL",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 2,
+        "best": {
+          "cost": "47978.00",
+          "delivery_days": 9,
+          "vendor_count": 5,
+          "objective_scores": {
+            "quality_points": 0,
+            "harmony_points": 1592,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      }
+    }
+  },
+  "competing_chair_offers": {
+    "expected_feasible": true,
+    "independently_validated_reference": {
+      "products": [
+        "Cedar Chairs 03"
+      ],
+      "cost": "4256.00",
+      "status": "compatible"
+    },
+    "engines": {
+      "previous_bounded_search": {
+        "iterations": 5,
+        "p50_ms": 8.49,
+        "p95_ms": 10.74,
+        "status": "feasible",
+        "solver_status": "FEASIBLE",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 1,
+        "best": {
+          "cost": "4256.00",
+          "delivery_days": 6,
+          "vendor_count": 1,
+          "objective_scores": {
+            "quality_points": 0,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      },
+      "cp_sat": {
+        "iterations": 5,
+        "p50_ms": 10.3,
+        "p95_ms": 15.28,
+        "status": "feasible",
+        "solver_status": "OPTIMAL",
+        "feasible_bundle_discovery_rate": 1.0,
+        "hard_constraint_violations": 0,
+        "alternatives": 2,
+        "best": {
+          "cost": "4256.00",
+          "delivery_days": 6,
+          "vendor_count": 1,
+          "objective_scores": {
+            "quality_points": 0,
+            "harmony_points": 0,
+            "preferences": 0,
+            "reuse": 0
+          }
+        }
+      }
+    }
+  }
+}

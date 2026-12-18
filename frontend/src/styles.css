@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background: #f5f4ee;
+    color: #1a3025;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2d6449;
+    outline-offset: 4px;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply flex flex-col items-start gap-4 rounded-2xl border border-stone-300 bg-white/60 p-5 sm:p-6;
+  }
+
+  .field {
+    @apply flex w-full flex-col gap-1.5 text-sm font-semibold;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    @apply w-full rounded-lg border border-stone-400 bg-white px-3 py-2 font-normal;
+  }
+
+  .action {
+    @apply inline-flex min-h-10 items-center rounded-full bg-[#1a3025] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2d6449] disabled:opacity-60;
+  }
+
+  .text-link {
+    @apply font-semibold underline decoration-stone-400 underline-offset-4 hover:decoration-current disabled:opacity-60;
+  }
+
+  .feedback {
+    @apply mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-950;
+  }
+
+  .feedback.error {
+    @apply bg-red-50 text-red-900;
+  }
+
+  .secondary {
+    @apply inline-flex min-h-10 items-center rounded-full border border-stone-400 bg-white/65 px-4 py-2 text-sm font-semibold hover:bg-white disabled:opacity-50;
+  }
+  .store-header {
+    @apply flex flex-wrap items-center justify-between gap-x-7 gap-y-3 border-b border-[#d4d6c9] py-5;
+  }
+  .brand {
+    @apply inline-flex items-center gap-2 text-3xl font-semibold tracking-tight;
+  }
+  .brand-mark {
+    @apply grid size-8 place-items-center rounded-xl bg-[#1a3025] text-lg text-[#eff0cc];
+  }
+  .header-link {
+    @apply font-semibold hover:underline;
+  }
+  .shop-hero {
+    @apply grid overflow-hidden rounded-3xl bg-[#1a3025] text-[#fcf9eb] lg:grid-cols-[1fr_1fr];
+  }
+  .hero-copy {
+    @apply flex flex-col justify-center p-6 sm:p-11 xl:p-16;
+  }
+  .hero-image {
+    @apply h-60 w-full object-cover sm:h-80 lg:h-full;
+    background: #3b4639;
+  }
+  .hero-search {
+    @apply flex items-center gap-2 rounded-2xl bg-[#faf7e9] p-1.5 text-[#1a3025];
+  }
+  .hero-search input {
+    @apply min-w-0 flex-1 rounded-xl px-2 py-2 text-sm sm:px-3;
+  }
+  .hero-search button {
+    @apply rounded-xl bg-[#dce6b7] px-3 py-2 font-semibold hover:bg-[#cedba1];
+  }
+  .domain-grid {
+    @apply grid gap-3 sm:grid-cols-2;
+  }
+  .domain-tile {
+    @apply flex min-h-20 items-center justify-between gap-4 rounded-2xl bg-[#dce4c8] px-5 py-4 font-serif text-2xl transition hover:bg-[#cddab2] sm:px-7 sm:text-3xl;
+  }
+  .domain-home {
+    @apply bg-[#eedec9] hover:bg-[#e7d3b9];
+  }
+  .catalog-grid {
+    @apply grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4;
+  }
+  .product-card {
+    @apply min-w-0 overflow-hidden rounded-2xl border border-[#dddcd0] bg-[#fcfbf5] transition hover:border-[#8f9b80];
+  }
+  .product-media {
+    @apply relative grid min-h-32 place-items-center overflow-hidden;
+    aspect-ratio: 4 / 3;
+  }
+  .product-media img {
+    @apply absolute inset-0 h-full w-full object-cover;
+  }
+  .media-pc {
+    background: #e2e8d9;
+  }
+  .media-home {
+    background: #ede1d1;
+  }
+  .placeholder {
+    @apply grid justify-items-center gap-2 px-1 py-3 text-center text-xs text-[#455345];
+  }
+  .placeholder-mark {
+    @apply text-4xl leading-none sm:text-5xl;
+  }
+  .shop-layout {
+    @apply grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)];
+  }
+  .catalog-filters {
+    @apply gap-3 rounded-2xl;
+  }
+  .detail-layout {
+    @apply grid items-start gap-6 lg:grid-cols-2;
+  }
+  .detail-layout > div > .product-media {
+    @apply rounded-2xl;
+  }
+  .spec-list > div,
+  .spec-list > li {
+    @apply flex justify-between gap-4 border-b border-stone-300 py-2 text-sm;
+  }
+  .spec-list dd {
+    @apply text-right font-semibold;
+  }
+  .offer-row {
+    @apply grid items-center gap-3 rounded-2xl border border-stone-300 bg-white/65 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:p-5;
+  }
+  .platform-metrics {
+    @apply grid grid-cols-2 gap-2 sm:grid-cols-5;
+  }
+  .platform-metrics > div {
+    @apply rounded-xl bg-[#e5eadc] p-3;
+  }
+  .platform-metrics dd {
+    @apply font-serif text-3xl;
+  }
+}
+
+.status-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #8c6e36;
+}
+
+.status-dot.online {
+  background: #28744b;
+}
+
+.status-dot.unavailable {
+  background: #ad412d;
+}

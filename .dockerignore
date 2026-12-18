@@ -1,0 +1,14 @@
+**
+!backend/
+!backend/pyproject.toml
+!backend/alembic.ini
+!backend/nexora/
+!backend/nexora/**
+!backend/migrations/
+!backend/migrations/**
+!frontend/
+!frontend/public/
+!frontend/public/demo/
+!frontend/public/demo/**
+!frontend/public/marketplace-cover.jpg
+**/__pycache__/

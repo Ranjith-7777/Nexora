@@ -1,0 +1,32 @@
+{
+  "model": "SSDLite320_MobileNet_V3_Large COCO_V1",
+  "cold_seconds": 36.04470269999001,
+  "warm_seconds": 0.06129109999164939,
+  "objects": [
+    {
+      "label": "chair",
+      "category": "chairs",
+      "box": [
+        0.2949327826499939,
+        0.5204014778137207,
+        0.7436038653055826,
+        1
+      ],
+      "confidence": 0.9936,
+      "colour_estimate": "#2c1807"
+    },
+    {
+      "label": "tv",
+      "category": "monitors",
+      "box": [
+        0.4432481527328491,
+        0.18203091621398926,
+        0.7853194077809652,
+        0.49373456835746765
+      ],
+      "confidence": 0.9934,
+      "colour_estimate": "#1a1611"
+    }
+  ],
+  "rss_mb": 391.59765625
+}

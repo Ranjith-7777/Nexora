@@ -1,0 +1,13 @@
+services:
+  migrate:
+    build:
+      target: intelligence
+  backend:
+    environment:
+      NEXORA_INTELLIGENCE_ENABLED: "true"
+      NEXORA_INTELLIGENCE_CACHE: /models
+      HF_HOME: /models/hf
+      NEXORA_CLIP_MODEL: ${NEXORA_CLIP_MODEL:-ViT-B-32-quickgelu}
+      NEXORA_CLIP_CHECKPOINT: ${NEXORA_CLIP_CHECKPOINT:-openai}
+    volumes:
+      - ./.model-cache:/models

@@ -1,0 +1,1474 @@
+{
+  "counts": {
+    "products": 208,
+    "domain_home": 108,
+    "missing_images": 206,
+    "domain_pc": 100,
+    "synthetic": 2
+  },
+  "records": [
+    {
+      "slug": "demo-beds-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-beds-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cabinets-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-01",
+      "issues": [],
+      "images": [
+        {
+          "position": 0,
+          "classification": "synthetic"
+        }
+      ]
+    },
+    {
+      "slug": "demo-chairs-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-chairs-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-cooling-systems-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-decorative-accessories-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-01",
+      "issues": [],
+      "images": [
+        {
+          "position": 0,
+          "classification": "synthetic"
+        }
+      ]
+    },
+    {
+      "slug": "demo-graphics-cards-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-graphics-cards-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-lighting-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-monitors-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-motherboards-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-peripherals-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-power-supplies-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-processors-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-ram-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-rugs-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-shelves-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-sofas-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-storage-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-tables-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-01",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-02",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-03",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-04",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-05",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-06",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-07",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-08",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-09",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-10",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-11",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    },
+    {
+      "slug": "demo-wardrobes-12",
+      "issues": [
+        "missing_image"
+      ],
+      "images": []
+    }
+  ],
+  "visual_review": "Exact decoded hashes and 64-bit difference hashes flag duplicates for manual review. Association and unrelated objects need review."
+}

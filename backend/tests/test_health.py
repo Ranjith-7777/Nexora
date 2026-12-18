@@ -153,3 +153,45 @@ async def test_json_and_streaming_request_body_limits():
             headers={"Content-Type": "multipart/form-data; boundary=bound"},
         )
         assert too_big_stream.status_code == 413
+
+
+@pytest.mark.anyio
+async def test_metrics_access_control_and_request_id(test_engine):
+    from alembic import command
+    from pydantic import SecretStr
+    from sqlalchemy.orm import sessionmaker
+
+    from tests.conftest import alembic_config
+
+    with test_engine.connect() as connection:
+        command.upgrade(alembic_config(connection), "head")
+
+    app = create_app(Settings(metrics_token=SecretStr("test-metrics-secret")))
+    app.state.session_factory = sessionmaker(test_engine, expire_on_commit=False)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as test_client:
+        health_res = await test_client.get(
+            "/api/v1/health", headers={"X-Request-ID": "corr-12345678"}
+        )
+        assert health_res.status_code == 200
+        assert health_res.headers["x-request-id"] == "corr-12345678"
+
+        denied = await test_client.get("/api/v1/metrics")
+        assert denied.status_code == 403
+
+        wrong = await test_client.get(
+            "/api/v1/metrics", headers={"Authorization": "Bearer wrong-token"}
+        )
+        assert wrong.status_code == 403
+
+        allowed = await test_client.get(
+            "/api/v1/metrics",
+            headers={"Authorization": "Bearer test-metrics-secret"},
+        )
+        assert allowed.status_code == 200
+        assert "nexora_http_requests_total" in allowed.text
+        assert "nexora_http_request_duration_ms_count" in allowed.text
+        assert "nexora_twin_jobs" in allowed.text
+        assert "nexora_intelligence_embeddings" in allowed.text
+        assert "nexora_orders_total" in allowed.text

@@ -1,0 +1,229 @@
+name: nexora-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-backend-environment: &backend-environment
+  NEXORA_ENVIRONMENT: ${NEXORA_ENVIRONMENT:-production}
+  NEXORA_LOG_LEVEL: ${NEXORA_LOG_LEVEL:-INFO}
+  NEXORA_PUBLIC_ORIGIN: ${NEXORA_PUBLIC_ORIGIN:?Set NEXORA_PUBLIC_ORIGIN to HTTPS origin}
+  NEXORA_DB_HOST: postgres
+  NEXORA_DB_PORT: 5432
+  NEXORA_DB_NAME: ${POSTGRES_DB:-nexora}
+  NEXORA_DB_USER: ${POSTGRES_USER:-nexora}
+  NEXORA_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+  NEXORA_REDIS_URL: ${NEXORA_REDIS_URL:-redis://redis:6379/0}
+  NEXORA_METRICS_TOKEN: ${NEXORA_METRICS_TOKEN:?Set NEXORA_METRICS_TOKEN}
+  NEXORA_INTELLIGENCE_ENABLED: ${NEXORA_INTELLIGENCE_ENABLED:-true}
+  NEXORA_CLIP_MODEL: ${NEXORA_CLIP_MODEL:-ViT-B-32-quickgelu}
+  NEXORA_CLIP_CHECKPOINT: ${NEXORA_CLIP_CHECKPOINT:-openai}
+  NEXORA_INTELLIGENCE_CACHE: /models
+  HF_HOME: /models/hf
+  NEXORA_CATALOGUE_IMAGES: /app/demo
+  NEXORA_INFERENCE_DEVICE: ${NEXORA_INFERENCE_DEVICE:-cpu}
+  NEXORA_INFERENCE_THREADS: ${NEXORA_INFERENCE_THREADS:-4}
+
+services:
+  frontend:
+    build: ./frontend
+    image: nexora-frontend:prod
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "${NEXORA_BIND_HOST:-127.0.0.1}:${NEXORA_HTTP_PORT:-80}:80"
+    networks:
+      - edge
+    depends_on:
+      backend:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: runtime
+    image: nexora-api:prod
+    restart: "no"
+    logging: *default-logging
+    environment: *backend-environment
+    command: ["alembic", "upgrade", "head"]
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+
+  backend:
+    image: nexora-api:prod
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment: *backend-environment
+    volumes:
+      - model_cache:/models
+    networks:
+      - edge
+      - internal
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 1536M
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3).close()"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  twin-worker:
+    image: nexora-api:prod
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment: *backend-environment
+    command: ["python", "-m", "nexora.twins.worker"]
+    networks:
+      - internal
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from pathlib import Path; from time import time; assert time() - Path('/tmp/nexora-twin-heartbeat').stat().st_mtime < 60",
+        ]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  intelligence-worker:
+    image: nexora-api:prod
+    pull_policy: never
+    restart: unless-stopped
+    logging: *default-logging
+    environment: *backend-environment
+    command: ["python", "-m", "nexora.intelligence.worker"]
+    volumes:
+      - model_cache:/models
+    networks:
+      - internal
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 1536M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from pathlib import Path; from time import time; assert time() - Path('/tmp/nexora-index-heartbeat').stat().st_mtime < 120",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nexora}
+      POSTGRES_USER: ${POSTGRES_USER:-nexora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-vector.sql:/docker-entrypoint-initdb.d/01-vector.sql:ro
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 1024M
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  edge:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  model_cache:

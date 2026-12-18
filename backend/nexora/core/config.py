@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     inference_device: Literal["cpu", "cuda"] = "cpu"
     inference_threads: Annotated[int, Field(ge=1, le=16)] = 4
     redis_url: SecretStr | None = None
+    metrics_token: SecretStr | None = None
     json_byte_limit: Annotated[int, Field(ge=10_000, le=10_000_000)] = 1_000_000
     image_byte_limit: Annotated[int, Field(ge=100_000, le=8_000_000)] = 8_000_000
     image_pixel_limit: Annotated[int, Field(ge=100_000, le=12_000_000)] = 12_000_000

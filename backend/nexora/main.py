@@ -1,4 +1,5 @@
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from time import perf_counter
@@ -16,7 +17,8 @@ from nexora.commerce.api import router as commerce_router
 from nexora.compatibility.api import router as compatibility_router
 from nexora.contracts.api import router as contract_router
 from nexora.core.config import Settings
-from nexora.core.logging import configure_logging
+from nexora.core.logging import configure_logging, request_id_var
+from nexora.core.metrics import MetricsRegistry
 from nexora.db.session import database_engine
 from nexora.identity.api import router as identity_router
 from nexora.identity.throttle import (
@@ -99,10 +101,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redis_client=redis_client,
         message="Too many optimization requests; retry shortly",
     )
+    app.state.metrics = MetricsRegistry()
+    request_id_pattern = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
     @app.middleware("http")
     async def bound_requests(request: Request, call_next):
-        request_id = str(uuid4())
+        incoming_id = request.headers.get("x-request-id", "").strip()
+        request_id = (
+            incoming_id if request_id_pattern.match(incoming_id) else str(uuid4())
+        )
+        token = request_id_var.set(request_id)
         started = perf_counter()
         response = None
         content_type = request.headers.get("content-type", "").lower()
@@ -176,17 +184,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         },
                         status_code=500,
                     )
-        response.headers["X-Request-ID"] = request_id
-        route = getattr(request.scope.get("route"), "path", "unmatched")
-        logger.info(
-            "Request %s %s %s status=%s duration_ms=%.2f",
-            request_id,
-            request.method,
-            route,
-            response.status_code,
-            (perf_counter() - started) * 1000,
-        )
-        return response
+        try:
+            response.headers["X-Request-ID"] = request_id
+            route = getattr(request.scope.get("route"), "path", "unmatched")
+            duration_ms = (perf_counter() - started) * 1000
+            app.state.metrics.observe_http(
+                request.method, route, response.status_code, duration_ms
+            )
+            logger.info(
+                "Request %s %s %s status=%s duration_ms=%.2f",
+                request_id,
+                request.method,
+                route,
+                response.status_code,
+                duration_ms,
+            )
+            return response
+        finally:
+            request_id_var.reset(token)
 
     register_error_handlers(app)
     app.include_router(router)

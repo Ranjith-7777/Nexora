@@ -68,10 +68,7 @@ jobs:
           python -c "import os, psycopg; psycopg.connect(os.environ['NEXORA_DATABASE_URL'].replace('+psycopg', ''), autocommit=True).execute('DROP EXTENSION IF EXISTS vector')"
       - name: Run Pytest suite
         env:
-          NEXORA_DATABASE_URL: postgresql+psycopg://postgres:ci-postgres-password@127.0.0.1:5432/nexora_test
           NEXORA_TEST_DATABASE_URL: postgresql+psycopg://postgres:ci-postgres-password@127.0.0.1:5432/nexora_test
-          NEXORA_REDIS_URL: redis://127.0.0.1:6379/0
-          NEXORA_ENVIRONMENT: test
           NEXORA_INTELLIGENCE_ENABLED: "false"
         run: pytest backend/tests -rs
 

@@ -114,3 +114,11 @@ compensating cancellation and fulfillment reconciliation are implemented.
 drift at 0009. The coordination boundary is the local PostgreSQL transaction
 and explicit compensation, as documented in [sourcing.md](sourcing.md).
 Phase 13 remains the next gate.
+
+## Phases 13–14 follow-up
+
+Completed and verified at revision `0012 (head)` on branch `phase13-14-hardening`:
+- **Retrieval generalization:** Independent paraphrase Precision@5 improved from `54.7%` to `89.5%` (`92.6%` generalization, `88.4%` blind held-out) with zero hard-filter violations.
+- **Security & reliability:** Distributed Redis rate limiting (fail-closed LRU fallback), streaming request limits, Nginx hardening, scoped twin triggers, standalone intelligence worker, and bounded job/session cleanup.
+- **Production readiness:** `compose.prod.yaml`, Prometheus `/api/v1/metrics`, correlation IDs, `.github/workflows/ci.yml`, and [deployment-runbook.md](deployment-runbook.md).
+- **Final gate:** 77/77 real-model backend Pytest tests and 11/11 real-model Playwright E2E tests passed; `npm audit` and `pip-audit` reported zero known vulnerabilities. See [phase14-acceptance.md](phase14-acceptance.md).

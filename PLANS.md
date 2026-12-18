@@ -74,16 +74,19 @@ Delivered and verified at revision 0009. See [sourcing](docs/sourcing.md).
 
 ## Phases 13–14 — Hardening and final delivery
 
-Complete security, performance, retrieval generalization, observability,
-testing, responsive design, deployment, documentation and engineering validation.
+Completed and verified at revisions `0011`–`0012` on branch `phase13-14-hardening`.
+See [Phase 13 hardening](docs/phase13-hardening.md),
+[Phase 14 acceptance](docs/phase14-acceptance.md),
+[final benchmarks](docs/final-benchmark-report.md),
+[security audit](docs/security-audit.md), and
+[deployment runbook](docs/deployment-runbook.md).
 
-## Identity and operations
+## Identity and operations (future deployment integrations)
 
-- Add email ownership verification, password recovery, session expiry cleanup,
-  and MFA according to deployment needs.
-- Configure HTTPS and credential-attempt limits at the production ingress.
-- Add GitHub Actions once a remote is in use. Run the PostgreSQL-backed suite,
-  frontend checks, and browser smoke tests in CI.
+- Add email ownership verification, password recovery, and MFA according to
+  deployment needs.
+- Terminate HTTPS TLS at the production edge/load balancer forwarding
+  `X-Forwarded-Proto: https` in front of `compose.prod.yaml`.
 
 The [architecture roadmap](docs/architecture.md#implementation-roadmap)
 places mission planning, multimodal discovery, and the digital twin after

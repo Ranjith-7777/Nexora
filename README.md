@@ -1,9 +1,15 @@
 # Nexora
 
-Nexora is an intent-driven marketplace for goals such as assembling a
-workstation or furnishing a room. Phase 3 adds a two-domain marketplace,
-seller offers, inventory, persistent carts, simulated checkout, and order
-tracking on the existing identity and database foundation.
+Nexora is an intent-driven multi-vendor marketplace for PC/workstation
+building and interior room furnishing. It combines a conventional
+multi-vendor commerce core with multimodal OpenCLIP/pgvector retrieval,
+compatibility & dependency graphs, OR-Tools CP-SAT bundle optimization,
+Shopping Mission Control & Time Machine, a transactional Digital Twin,
+self-healing recovery, programmable shopping contracts, and reverse
+marketplace sourcing.
+
+For production deployment, observability, and operations, see
+[the deployment runbook](docs/deployment-runbook.md) and `compose.prod.yaml`.
 
 ## Run on Windows with Docker Desktop
 

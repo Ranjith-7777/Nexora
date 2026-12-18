@@ -25,9 +25,12 @@ tracks budgets, simulated orders and fulfillment against specific requirements.
 Phase 8 makes the decision history replayable and allows a customer to compare
 plan evidence and restore older requirements as a new draft.
 
-Phase 9 adds continuous digital twin observations. Subsequent phases cover
-cart and mission recovery, shopping contracts, reverse marketplace requests,
-seller offers and resilient multi-vendor fulfillment. Payments remain simulated.
+Phase 9 adds continuous digital twin observations. Phases 10–12 deliver
+self-healing recovery, programmable shopping contracts, reverse marketplace
+requests, seller offers, and resilient multi-vendor fulfillment. Phases 13–14
+complete security hardening, retrieval generalization, production deployment
+readiness, observability, CI/CD, and cross-phase acceptance. Payments remain
+simulated.
 
-See [architecture](docs/architecture.md), [roadmap](PLANS.md) and
-[progress](PROGRESS.md).
+See [architecture](docs/architecture.md), [roadmap](PLANS.md),
+[progress](PROGRESS.md), and [final acceptance](docs/phase14-acceptance.md).

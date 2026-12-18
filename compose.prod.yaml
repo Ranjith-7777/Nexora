@@ -54,7 +54,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-      target: runtime
+      target: ${NEXORA_API_TARGET:-intelligence}
     image: nexora-api:prod
     restart: "no"
     logging: *default-logging

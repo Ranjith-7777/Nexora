@@ -16,8 +16,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 643.75,
-        "p95_ms": 780.05,
+        "p50_ms": 637.79,
+        "p95_ms": 676.73,
         "status": "search_limit_reached",
         "solver_status": "UNKNOWN",
         "feasible_bundle_discovery_rate": 0.0,
@@ -27,8 +27,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 30.78,
-        "p95_ms": 108.46,
+        "p50_ms": 22.81,
+        "p95_ms": 58.07,
         "status": "feasible",
         "solver_status": "OPTIMAL",
         "feasible_bundle_discovery_rate": 1.0,
@@ -67,8 +67,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 904.01,
-        "p95_ms": 1025.02,
+        "p50_ms": 970.23,
+        "p95_ms": 2159.7,
         "status": "search_limit_reached",
         "solver_status": "UNKNOWN",
         "feasible_bundle_discovery_rate": 0.0,
@@ -78,8 +78,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 34.6,
-        "p95_ms": 96.61,
+        "p50_ms": 82.64,
+        "p95_ms": 194.23,
         "status": "feasible",
         "solver_status": "OPTIMAL",
         "feasible_bundle_discovery_rate": 1.0,
@@ -118,8 +118,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 877.64,
-        "p95_ms": 1068.41,
+        "p50_ms": 1966.54,
+        "p95_ms": 2468.15,
         "status": "search_limit_reached",
         "solver_status": "UNKNOWN",
         "feasible_bundle_discovery_rate": 0.0,
@@ -129,8 +129,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 29.76,
-        "p95_ms": 32.48,
+        "p50_ms": 104.97,
+        "p95_ms": 126.89,
         "status": "feasible",
         "solver_status": "OPTIMAL",
         "feasible_bundle_discovery_rate": 1.0,
@@ -156,8 +156,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 26.96,
-        "p95_ms": 60.46,
+        "p50_ms": 79.64,
+        "p95_ms": 120.9,
         "status": "no_feasible_in_scope",
         "solver_status": "UNKNOWN",
         "feasible_bundle_discovery_rate": 0.0,
@@ -167,8 +167,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 25.99,
-        "p95_ms": 28.03,
+        "p50_ms": 89.39,
+        "p95_ms": 142.97,
         "status": "no_feasible_in_scope",
         "solver_status": "INFEASIBLE",
         "feasible_bundle_discovery_rate": 0.0,
@@ -184,8 +184,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 11.52,
-        "p95_ms": 11.89,
+        "p50_ms": 27.69,
+        "p95_ms": 47.58,
         "status": "no_feasible_in_scope",
         "solver_status": "UNKNOWN",
         "feasible_bundle_discovery_rate": 0.0,
@@ -195,8 +195,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 11.65,
-        "p95_ms": 19.33,
+        "p50_ms": 20.96,
+        "p95_ms": 54.72,
         "status": "no_feasible_in_scope",
         "solver_status": "INFEASIBLE",
         "feasible_bundle_discovery_rate": 0.0,
@@ -225,8 +225,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 13.9,
-        "p95_ms": 14.47,
+        "p50_ms": 43.9,
+        "p95_ms": 64.75,
         "status": "feasible",
         "solver_status": "FEASIBLE",
         "feasible_bundle_discovery_rate": 1.0,
@@ -246,8 +246,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 13.47,
-        "p95_ms": 13.77,
+        "p50_ms": 24.52,
+        "p95_ms": 49.67,
         "status": "feasible",
         "solver_status": "OPTIMAL",
         "feasible_bundle_discovery_rate": 1.0,
@@ -282,8 +282,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 21.72,
-        "p95_ms": 22.91,
+        "p50_ms": 38.66,
+        "p95_ms": 75.71,
         "status": "feasible",
         "solver_status": "FEASIBLE",
         "feasible_bundle_discovery_rate": 1.0,
@@ -303,8 +303,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 20.71,
-        "p95_ms": 56.69,
+        "p50_ms": 82.73,
+        "p95_ms": 210.47,
         "status": "feasible",
         "solver_status": "OPTIMAL",
         "feasible_bundle_discovery_rate": 1.0,
@@ -342,8 +342,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 31.53,
-        "p95_ms": 34.63,
+        "p50_ms": 108.28,
+        "p95_ms": 136.19,
         "status": "feasible",
         "solver_status": "FEASIBLE",
         "feasible_bundle_discovery_rate": 1.0,
@@ -363,8 +363,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 34.42,
-        "p95_ms": 67.66,
+        "p50_ms": 45.93,
+        "p95_ms": 85.9,
         "status": "feasible",
         "solver_status": "OPTIMAL",
         "feasible_bundle_discovery_rate": 1.0,
@@ -396,8 +396,8 @@
     "engines": {
       "previous_bounded_search": {
         "iterations": 5,
-        "p50_ms": 8.49,
-        "p95_ms": 10.74,
+        "p50_ms": 10.44,
+        "p95_ms": 11.19,
         "status": "feasible",
         "solver_status": "FEASIBLE",
         "feasible_bundle_discovery_rate": 1.0,
@@ -417,8 +417,8 @@
       },
       "cp_sat": {
         "iterations": 5,
-        "p50_ms": 10.3,
-        "p95_ms": 15.28,
+        "p50_ms": 10.89,
+        "p95_ms": 12.35,
         "status": "feasible",
         "solver_status": "OPTIMAL",
         "feasible_bundle_discovery_rate": 1.0,

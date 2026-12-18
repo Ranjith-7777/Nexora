@@ -17,6 +17,7 @@ from nexora.identity.schemas import (
     SellerView,
     UserView,
 )
+from nexora.identity.throttle import client_ip
 
 ACCESS_COOKIE = "nexora_access"
 REFRESH_COOKIE = "nexora_refresh"
@@ -92,7 +93,8 @@ Admin = Annotated[User, Depends(require_role(RoleName.ADMIN))]
 
 
 @router.post("/auth/register", response_model=UserView, status_code=201)
-def register(data: Registration, db: DatabaseSession) -> User:
+def register(data: Registration, request: Request, db: DatabaseSession) -> User:
+    request.app.state.register_throttle.acquire(client_ip(request))
     user = service.create_user(db, data)
     if user is None:
         raise HTTPException(409, "An account with this email already exists")
@@ -122,11 +124,13 @@ def login(
 
 @router.post("/auth/refresh", status_code=204)
 def refresh_session(
+    request: Request,
     db: DatabaseSession,
     response: Response,
     settings: AppSettings,
     refresh: RefreshCookie = None,
 ) -> None:
+    request.app.state.refresh_throttle.acquire(client_ip(request))
     tokens = service.rotate_session(db, refresh, settings) if refresh else None
     if tokens is None:
         raise HTTPException(401, "Session has expired. Sign in again.")

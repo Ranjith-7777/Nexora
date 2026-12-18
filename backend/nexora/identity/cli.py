@@ -12,7 +12,7 @@ from nexora.core.config import Settings
 from nexora.db.session import database_engine
 from nexora.identity.models import RoleName
 from nexora.identity.schemas import Registration
-from nexora.identity.service import create_user
+from nexora.identity.service import create_user, prune_sessions
 
 
 def create_admin(db: Session, email: str, display_name: str) -> None:
@@ -83,6 +83,11 @@ def main() -> None:
     commands.add_parser(
         "seed-marketplace", help="Insert the synthetic marketplace catalogue"
     )
+    prune = commands.add_parser(
+        "prune-sessions", help="Delete expired and old revoked sessions"
+    )
+    prune.add_argument("--retention-hours", type=int, default=24)
+    prune.add_argument("--batch-limit", type=int, default=500)
     args = parser.parse_args()
 
     settings = Settings()
@@ -102,6 +107,13 @@ def main() -> None:
                 create_admin(db, args.email, args.name)
             elif args.command == "seed-dev":
                 seed_catalog(db)
+            elif args.command == "prune-sessions":
+                deleted = prune_sessions(
+                    db,
+                    revoked_retention_hours=args.retention_hours,
+                    batch_limit=args.batch_limit,
+                )
+                print(f"Pruned {deleted} expired or revoked sessions.")
             else:
                 counts = seed_demo(db)
                 print(

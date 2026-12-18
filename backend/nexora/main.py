@@ -19,7 +19,11 @@ from nexora.core.config import Settings
 from nexora.core.logging import configure_logging
 from nexora.db.session import database_engine
 from nexora.identity.api import router as identity_router
-from nexora.identity.throttle import LoginThrottle
+from nexora.identity.throttle import (
+    DistributedThrottle,
+    LoginThrottle,
+    build_redis_client,
+)
 from nexora.intelligence.api import router as intelligence_router
 from nexora.intelligence.model import OpenClipEncoder
 from nexora.intelligence.scene import SceneDetector
@@ -33,10 +37,17 @@ from nexora.twins.api import router as twin_router
 logger = logging.getLogger(__name__)
 
 
+class _BodyTooLarge(Exception):
+    pass
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     url = settings.db_url
     engine = database_engine(url) if url is not None else None
+    redis_client = build_redis_client(
+        settings.redis_url.get_secret_value() if settings.redis_url else None
+    )
     encoder = OpenClipEncoder(settings)
     factory = sessionmaker(engine, expire_on_commit=False) if engine else None
 
@@ -47,47 +58,123 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            if redis_client is not None:
+                redis_client.close()
             if engine is not None:
                 engine.dispose()
 
     app = FastAPI(title="Nexora API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.session_factory = factory
+    app.state.redis_client = redis_client
     app.state.encoder = encoder
     app.state.detector = SceneDetector(settings)
-    app.state.login_throttle = LoginThrottle()
+    app.state.login_throttle = LoginThrottle(redis_client=redis_client)
+    app.state.register_throttle = DistributedThrottle(
+        "register",
+        attempts=20,
+        window_seconds=60,
+        redis_client=redis_client,
+        message="Too many registration attempts; retry shortly",
+    )
+    app.state.refresh_throttle = DistributedThrottle(
+        "refresh",
+        attempts=30,
+        window_seconds=60,
+        redis_client=redis_client,
+        message="Too many session refresh attempts; retry shortly",
+    )
+    app.state.intelligence_throttle = DistributedThrottle(
+        "intelligence",
+        attempts=30,
+        window_seconds=60,
+        redis_client=redis_client,
+        message="Too many intelligence requests; retry shortly",
+    )
+    app.state.optimize_throttle = DistributedThrottle(
+        "optimize",
+        attempts=30,
+        window_seconds=60,
+        redis_client=redis_client,
+        message="Too many optimization requests; retry shortly",
+    )
 
     @app.middleware("http")
-    async def bound_multipart(request: Request, call_next):
+    async def bound_requests(request: Request, call_next):
         request_id = str(uuid4())
         started = perf_counter()
         response = None
-        if request.headers.get("content-type", "").startswith("multipart/form-data"):
-            length = request.headers.get("content-length", "")
-            if not length.isdigit() or int(length) > settings.image_byte_limit + 50_000:
+        content_type = request.headers.get("content-type", "").lower()
+        multipart = content_type.startswith("multipart/form-data")
+        limit = (
+            settings.image_byte_limit + 65_536
+            if multipart
+            else settings.json_byte_limit
+        )
+        length = request.headers.get("content-length")
+        if length is not None:
+            if not length.isdigit():
+                response = JSONResponse(
+                    {
+                        "error": {
+                            "code": "http_400",
+                            "message": "Invalid Content-Length header",
+                        }
+                    },
+                    status_code=400,
+                )
+            elif int(length) > limit:
                 response = JSONResponse(
                     {
                         "error": {
                             "code": "http_413",
-                            "message": "Upload exceeds the request limit",
+                            "message": "Request exceeds the size limit",
                         }
                     },
                     status_code=413,
                 )
         if response is None:
+            received = 0
+            too_large = False
+            original_receive = request._receive
+
+            async def bounded_receive():
+                nonlocal received, too_large
+                message = await original_receive()
+                if message.get("type") == "http.request":
+                    received += len(message.get("body", b""))
+                    if received > limit:
+                        too_large = True
+                        raise _BodyTooLarge()
+                return message
+
+            request._receive = bounded_receive
             try:
                 response = await call_next(request)
             except Exception as error:
-                logger.error("Request %s failed (%s)", request_id, type(error).__name__)
-                response = JSONResponse(
-                    {
-                        "error": {
-                            "code": "internal_error",
-                            "message": "Internal server error",
-                        }
-                    },
-                    status_code=500,
-                )
+                if too_large or isinstance(error, _BodyTooLarge):
+                    response = JSONResponse(
+                        {
+                            "error": {
+                                "code": "http_413",
+                                "message": "Request exceeds the size limit",
+                            }
+                        },
+                        status_code=413,
+                    )
+                else:
+                    logger.error(
+                        "Request %s failed (%s)", request_id, type(error).__name__
+                    )
+                    response = JSONResponse(
+                        {
+                            "error": {
+                                "code": "internal_error",
+                                "message": "Internal server error",
+                            }
+                        },
+                        status_code=500,
+                    )
         response.headers["X-Request-ID"] = request_id
         route = getattr(request.scope.get("route"), "path", "unmatched")
         logger.info(

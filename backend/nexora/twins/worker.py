@@ -11,6 +11,7 @@ from nexora.core.config import Settings
 from nexora.core.logging import configure_logging
 from nexora.core.worker import install_signal_handlers, touch_heartbeat
 from nexora.db.session import database_engine
+from nexora.identity.service import prune_sessions
 from nexora.twins.service import consume_one, enqueue_clock, prune_processed
 
 logger = logging.getLogger(__name__)
@@ -50,8 +51,13 @@ def run(
             if prune_every > 0 and iterations % prune_every == 0 and not stop.is_set():
                 with factory.begin() as db:
                     pruned = prune_processed(db)
+                    pruned_sessions = prune_sessions(db)
                 if pruned:
                     logger.info("Pruned %s processed twin queue records", pruned)
+                if pruned_sessions:
+                    logger.info(
+                        "Pruned %s expired or revoked auth sessions", pruned_sessions
+                    )
             if once:
                 return
             touch_heartbeat(heartbeat_path)

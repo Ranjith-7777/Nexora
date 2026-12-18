@@ -13,6 +13,7 @@ from nexora.db.session import DatabaseSession
 from nexora.identity.api import AccessCookie, Admin, protect_browser_requests
 from nexora.identity.models import RoleName
 from nexora.identity.service import lookup_user
+from nexora.identity.throttle import client_ip
 from nexora.intelligence.images import ImageRejected, decode_image, encode_jpeg
 from nexora.intelligence.model import IntelligenceUnavailable
 from nexora.intelligence.models import ProductEmbedding
@@ -83,6 +84,7 @@ def status(request: Request, db: DatabaseSession):
 
 @router.post("/intelligence/text")
 def text_search(data: TextSearch, request: Request, db: DatabaseSession):
+    request.app.state.intelligence_throttle.acquire(client_ip(request))
     return guarded(
         lambda: retrieve(
             db, request.app.state.encoder, data, query=data.query, method=data.method
@@ -97,6 +99,7 @@ def image_search(
     image: Annotated[UploadFile, File()],
     filters: Annotated[str, Form()] = "{}",
 ):
+    request.app.state.intelligence_throttle.acquire(client_ip(request))
     if len(filters) > 5000:
         raise HTTPException(422, "Search filters are too large")
     try:
@@ -124,6 +127,7 @@ def image_search(
 
 @router.post("/intelligence/scene")
 def scene(request: Request, image: Annotated[UploadFile, File()]):
+    request.app.state.intelligence_throttle.acquire(client_ip(request))
     picture = uploaded_image(request, image)
     objects = guarded(lambda: request.app.state.detector.detect(picture))
     return {

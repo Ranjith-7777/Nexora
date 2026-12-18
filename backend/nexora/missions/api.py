@@ -103,8 +103,13 @@ def reference(
 
 @router.post("/{mission_id}/plan")
 def generate_plan(
-    mission_id: UUID, data: PlanInput, db: DatabaseSession, user: Customer
+    mission_id: UUID,
+    data: PlanInput,
+    request: Request,
+    db: DatabaseSession,
+    user: Customer,
 ):
+    request.app.state.optimize_throttle.acquire(str(user.id))
     row = service.mission_for(db, user.id, mission_id, write=True)
     service.plan(db, row, data.reason)
     return service.details(db, row)

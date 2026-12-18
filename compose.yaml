@@ -8,6 +8,7 @@ x-backend-environment: &backend-environment
   NEXORA_DB_NAME: ${POSTGRES_DB:-nexora}
   NEXORA_DB_USER: ${POSTGRES_USER:-nexora}
   NEXORA_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  NEXORA_REDIS_URL: ${NEXORA_REDIS_URL:-redis://redis:6379/0}
 
 services:
   frontend:
@@ -30,6 +31,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -63,6 +66,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "from pathlib import Path; from time import time; assert time() - Path('/tmp/nexora-twin-heartbeat').stat().st_mtime < 60"]
       interval: 10s

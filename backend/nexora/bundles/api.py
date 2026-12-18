@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from nexora.bundles.schemas import OptimizationInput
 from nexora.bundles.service import optimize
@@ -11,5 +11,8 @@ router = APIRouter(
 
 
 @router.post("/optimize")
-def optimize_bundles(data: OptimizationInput, db: DatabaseSession, user: Customer):
+def optimize_bundles(
+    data: OptimizationInput, request: Request, db: DatabaseSession, user: Customer
+):
+    request.app.state.optimize_throttle.acquire(str(user.id))
     return optimize(db, user.id, data)

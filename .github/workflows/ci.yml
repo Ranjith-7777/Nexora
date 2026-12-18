@@ -184,11 +184,16 @@ jobs:
           API_PID=$!
           python -m nexora.twins.worker &
           WORKER_PID=$!
-          npx --prefix frontend vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          npm --prefix frontend run preview -- --host 127.0.0.1 --port 4173 --strictPort &
           WEB_PID=$!
           trap "kill $API_PID $WORKER_PID $WEB_PID || true" EXIT
+          READY=0
           for i in $(seq 1 30); do
-            curl -sf http://127.0.0.1:4173/api/v1/ready && break
+            if curl -sf http://127.0.0.1:4173/api/v1/ready; then
+              READY=1
+              break
+            fi
             sleep 1
           done
+          test "$READY" -eq 1
           npm --prefix frontend run test:e2e

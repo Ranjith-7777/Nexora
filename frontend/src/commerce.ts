@@ -105,15 +105,16 @@ const currency = new Intl.NumberFormat("en-IN", {
 export const inr = (value: string) => currency.format(Number(value));
 export const fieldLabel = (key: string) => key.replaceAll("_", " ");
 
-export function useRemote<T>(path: string, retainDuringReload = false) {
+export function useRemote<T>(path: string | null, retainDuringReload = false) {
   const [revision, setRevision] = useState(0);
-  const request = `${path}|${revision}`;
+  const request = path ? `${path}|${revision}` : null;
   const [result, setResult] = useState<{
     request: string;
     data?: T;
     error?: string;
   }>();
   useEffect(() => {
+    if (!path || !request) return;
     let active = true;
     void api<T>(path)
       .then((data) => {
@@ -126,6 +127,14 @@ export function useRemote<T>(path: string, retainDuringReload = false) {
       active = false;
     };
   }, [path, request]);
+  if (!path || !request) {
+    return {
+      data: undefined,
+      error: undefined,
+      loading: false,
+      reload: () => setRevision((value) => value + 1),
+    };
+  }
   return {
     data:
       result?.request === request ||

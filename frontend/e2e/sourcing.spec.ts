@@ -78,11 +78,9 @@ test("buyer publishes and accepts an offer submitted through the seller UI", asy
       buyer.getByRole("heading", { name: "Browser chair sourcing" }),
     ).toBeVisible();
     await seller.goto("/seller/sourcing");
-    const request = seller
-      .locator("section.panel")
-      .filter({
-        has: seller.getByRole("heading", { name: "Browser chair sourcing" }),
-      });
+    const request = seller.locator("section.panel").filter({
+      has: seller.getByRole("heading", { name: "Browser chair sourcing" }),
+    });
     await request.getByRole("combobox").selectOption(offer.id);
     await request
       .getByLabel("Bid expiry")

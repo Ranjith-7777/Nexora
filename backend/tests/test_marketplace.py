@@ -2,6 +2,7 @@ import asyncio
 from contextlib import AsyncExitStack
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
+from time import sleep
 from uuid import UUID, uuid4
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from nexora.catalog import service as catalog
 from nexora.catalog.demo import seed_demo
 from nexora.catalog.inventory import reserve_stock, settle_reservations
 from nexora.catalog.models import (
@@ -18,6 +20,7 @@ from nexora.catalog.models import (
     ProductImage,
     SellerListing,
 )
+from nexora.catalog.schemas import ListingInput
 from nexora.commerce.models import Checkout, Order
 from nexora.identity.models import RoleName, SellerProfile
 from nexora.identity.schemas import Registration
@@ -443,3 +446,59 @@ async def test_demo_catalogue_is_reproducible(clients, test_engine):
         )
         assert db.scalar(select(func.count()).select_from(SellerListing)) == 312
         assert db.scalar(select(func.count()).select_from(ProductImage)) == 55
+
+
+async def test_create_listing_waits_for_concurrent_product_rejection(
+    market, test_engine
+):
+    item = await product(market)
+    await approve(market, item)
+    product_id = UUID(item["id"])
+    variant_id = UUID(item["variants"][0]["id"])
+    seller2_user_id = UUID((await market["seller2"].get(f"{API}/auth/me")).json()["id"])
+    barrier = Barrier(2, timeout=5)
+
+    def admin_reject():
+        with Session(test_engine) as db, db.begin():
+            row = db.get(Product, product_id, with_for_update=True)
+            barrier.wait()
+            sleep(0.15)
+            row.status = "rejected"
+
+    def seller_create():
+        barrier.wait()
+        try:
+            with Session(test_engine) as db, db.begin():
+                seller2 = db.scalar(
+                    select(SellerProfile).where(
+                        SellerProfile.user_id == seller2_user_id
+                    )
+                )
+                catalog.create_listing(
+                    db,
+                    seller2,
+                    ListingInput(
+                        variant_id=variant_id,
+                        unit_price="999.00",
+                        delivery_days=3,
+                        stock=5,
+                    ),
+                )
+            return 201
+        except HTTPException as error:
+            return error.status_code
+
+    _, status = await asyncio.gather(
+        asyncio.to_thread(admin_reject), asyncio.to_thread(seller_create)
+    )
+    assert status == 404
+    with Session(test_engine) as db:
+        assert db.get(Product, product_id).status == "rejected"
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(SellerListing)
+                .where(SellerListing.variant_id == variant_id)
+            )
+            == 0
+        )

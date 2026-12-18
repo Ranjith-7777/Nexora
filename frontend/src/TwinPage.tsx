@@ -334,33 +334,67 @@ export function TwinPage() {
   const [compare, setCompare] = useState("");
   useEffect(() => {
     let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
+    let inFlight = false;
+    let terminal = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    function schedule(delayMs: number) {
+      clearTimeout(timer);
+      if (!alive || terminal || document.visibilityState === "hidden") return;
+      timer = setTimeout(() => void poll(), delayMs);
+    }
+
     async function poll() {
+      if (!alive || inFlight || terminal) return;
+      inFlight = true;
+      let delayMs = 2000;
       try {
         const result = await api<Twin>(path);
-        if (alive) {
-          setTwin(result);
-          setError("");
+        if (!alive) return;
+        setTwin(result);
+        setError("");
+        const state = result.current?.snapshot.state;
+        const settled =
+          result.status !== "syncing" &&
+          result.pending_events === 0 &&
+          result.current !== null;
+        if (settled && state && ["FULFILLED", "CANCELLED"].includes(state)) {
+          terminal = true;
+        } else if (settled) {
+          delayMs = 5000;
         }
       } catch (failure) {
         if (alive) setError(errorMessage(failure));
+      } finally {
+        inFlight = false;
+        schedule(delayMs);
       }
-      if (alive) timer = setTimeout(() => void poll(), 2000);
     }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        clearTimeout(timer);
+      } else {
+        void poll();
+      }
+    }
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
     void poll();
     return () => {
       alive = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [path]);
   const revision = useRemote<Revision>(
-    selected ? `${path}/revisions/${selected}` : path,
+    selected ? `${path}/revisions/${selected}` : null,
   );
   const current = selected ? revision.data : twin?.current;
   const comparison = useRemote<Comparison>(
     compare && current
       ? `${path}/compare?previous=${compare}&current=${current.number}`
-      : path,
+      : null,
   );
   return (
     <section className="space-y-6 py-10">

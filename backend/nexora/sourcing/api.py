@@ -99,7 +99,7 @@ def accept(
     user: Customer,
 ):
     mission, row = service.buyer_request(db, user.id, request_id, write=True)
-    item = service.composition_for(db, row, composition_id)
+    item = service.composition_for(db, row, composition_id, lock=True)
     service.accept(db, mission, row, item)
     return service.composition_view(db, item)
 
@@ -114,7 +114,11 @@ def purchase(
 ):
     mission, row = service.buyer_request(db, user.id, request_id, write=True)
     return service.purchase(
-        db, mission, row, service.composition_for(db, row, composition_id), data
+        db,
+        mission,
+        row,
+        service.composition_for(db, row, composition_id, lock=True),
+        data,
     )
 
 
@@ -126,9 +130,9 @@ def compensate(
     db: DatabaseSession,
     user: Customer,
 ):
-    mission, row = service.buyer_request(db, user.id, request_id)
+    mission, row = service.buyer_request(db, user.id, request_id, write=True)
     return service.compensate(
-        db, mission, service.composition_for(db, row, composition_id)
+        db, mission, service.composition_for(db, row, composition_id, lock=True)
     )
 
 

@@ -328,12 +328,11 @@ def compose(db, mission, row, data):
     }
 
 
-def composition_for(db, row, key):
-    item = db.scalar(
-        select(Composition).where(
-            Composition.id == key, Composition.request_id == row.id
-        )
+def composition_for(db, row, key, *, lock=False):
+    statement = select(Composition).where(
+        Composition.id == key, Composition.request_id == row.id
     )
+    item = db.scalar(statement.with_for_update() if lock else statement)
     if not item:
         raise HTTPException(404, "Composed offer not found")
     return item
@@ -552,7 +551,6 @@ def compensate(db, mission, item):
             .with_for_update()
         )
     )
-    db.refresh(mission, with_for_update=True)
     for order in orders:
         if order.status == "confirmed":
             commerce.transition(

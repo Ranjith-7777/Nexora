@@ -125,7 +125,7 @@ function RequestCard({
       {request.state === "open" && (
         <div className="flex gap-3 flex-wrap">
           <button
-            className="primary"
+            className="action"
             disabled={actions.busy || selected.length === 0}
             onClick={() =>
               void actions.act(
@@ -163,7 +163,7 @@ function RequestCard({
           </ul>
           {item.state === "quoted" && request.state === "open" && (
             <button
-              className="primary"
+              className="action"
               disabled={actions.busy}
               onClick={() =>
                 void actions.act(
@@ -194,7 +194,7 @@ function RequestCard({
                   </select>
                 </label>
                 <button
-                  className="primary"
+                  className="action"
                   disabled={actions.busy || !address}
                   onClick={() =>
                     void actions.act(
@@ -312,7 +312,7 @@ export function SourcingPage() {
             </label>
           ))}
         </fieldset>
-        <button className="primary" disabled={actions.busy}>
+        <button className="action" disabled={actions.busy}>
           Publish request
         </button>
       </form>
@@ -391,7 +391,7 @@ function SellerRequest({
             type="datetime-local"
             required
           />
-          <button className="primary" disabled={actions.busy}>
+          <button className="action" disabled={actions.busy}>
             Submit bid
           </button>
         </form>

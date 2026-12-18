@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage, type Address } from "./api";
 import { Loading } from "./CatalogPages";
 import { inr, useRemote, type Category, type Order } from "./commerce";
-import { Feedback, Field } from "./forms";
+import { Badge, EmptyState, Feedback, Field } from "./forms";
 
 type Domain = "pc" | "home";
 type Slot = {
@@ -573,12 +573,50 @@ function MissionForm({
   );
 }
 
+function missionStateTone(state: string) {
+  switch (state) {
+    case "FULFILLED":
+    case "APPROVED":
+      return "success" as const;
+    case "AWAITING_APPROVAL":
+    case "PURCHASING":
+    case "PARTIALLY_FULFILLED":
+      return "accent" as const;
+    case "AT_RISK":
+      return "warning" as const;
+    case "FAILED":
+    case "CANCELLED":
+      return "danger" as const;
+    default:
+      return "neutral" as const;
+  }
+}
+
+const LIFECYCLE_STAGES = [
+  { key: "DRAFT", label: "Draft" },
+  { key: "AWAITING_APPROVAL", label: "Planned" },
+  { key: "APPROVED", label: "Approved" },
+  { key: "PURCHASING", label: "Purchasing" },
+  { key: "FULFILLED", label: "Fulfilled" },
+];
+
+function stageIndex(state: string) {
+  if (state === "PARTIALLY_FULFILLED") return 3;
+  const idx = LIFECYCLE_STAGES.findIndex((s) => s.key === state);
+  return idx === -1 ? 0 : idx;
+}
+
 export function MissionListPage() {
   const missions = useRemote<MissionHeader[]>("/missions");
   return (
-    <section className="space-y-6 py-10">
+    <section className="space-y-6 py-8 sm:py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-serif text-5xl">My Shopping Missions</h1>
+        <div>
+          <h1 className="nx-page-title">My Shopping Missions</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Track multi-item plans, budgets, approvals, and autonomous recovery.
+          </p>
+        </div>
         <Link className="action" to="/missions/new">
           Create mission
         </Link>
@@ -586,24 +624,48 @@ export function MissionListPage() {
       {!missions.data ? (
         <Loading error={missions.error} retry={missions.reload} />
       ) : missions.data.length ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {missions.data.map((mission) => (
-            <article className="panel" key={mission.id}>
-              <h2 className="font-serif text-3xl">
-                <Link className="text-link" to={`/missions/${mission.id}`}>
-                  {mission.title}
-                </Link>
-              </h2>
-              <p>{mission.intent}</p>
-              <p>
-                {label(mission.state)} · {inr(mission.budget)} · Due{" "}
-                {mission.deadline}
-              </p>
+            <article className="panel justify-between" key={mission.id}>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone={missionStateTone(mission.state)}>
+                    {label(mission.state)}
+                  </Badge>
+                  <span className="nx-num text-xs font-medium text-slate-500">
+                    Due {mission.deadline}
+                  </span>
+                </div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  <Link className="text-link" to={`/missions/${mission.id}`}>
+                    {mission.title}
+                  </Link>
+                </h2>
+                <p className="text-sm text-slate-600">{mission.intent}</p>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
+                <span className="text-slate-500">
+                  {mission.domain === "pc"
+                    ? "PC & Workstations"
+                    : "Furniture & Interiors"}
+                </span>
+                <strong className="nx-num text-slate-900">
+                  {inr(mission.budget)}
+                </strong>
+              </div>
             </article>
           ))}
         </div>
       ) : (
-        <p>Start with a shopping goal, a budget and a delivery date.</p>
+        <EmptyState
+          title="No shopping missions yet"
+          description="Start with a shopping goal, a budget, and a delivery date."
+          action={
+            <Link className="action" to="/missions/new">
+              Create mission
+            </Link>
+          }
+        />
       )}
     </section>
   );
@@ -642,11 +704,16 @@ export function NewMissionPage() {
     }
   }
   return (
-    <section className="space-y-6 py-10">
-      <Link to="/missions" className="text-link">
-        My Shopping Missions
+    <section className="space-y-6 py-8 sm:py-10">
+      <Link to="/missions" className="text-link text-sm">
+        ← My Shopping Missions
       </Link>
-      <h1 className="font-serif text-5xl">Create Mission</h1>
+      <div>
+        <h1 className="nx-page-title">Create Mission</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Define your goal, budget, deadline, and structured slot requirements.
+        </p>
+      </div>
       <div className="max-w-3xl">
         <Feedback error={error} />
         <MissionForm
@@ -674,58 +741,98 @@ function VersionCard({
   const bundle = version.bundle;
   return (
     <article className="panel">
-      <h3 className="font-serif text-3xl">Bundle version {version.number}</h3>
-      <p>
-        {temporal(version.created_at)} · Revision {version.revision} ·{" "}
-        {version.solver_status}
-      </p>
-      <p>{version.reason}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-xl font-bold text-slate-900">
+            Bundle version {version.number}
+          </h3>
+          <p className="nx-num mt-0.5 text-xs text-slate-500">
+            {temporal(version.created_at)} · Revision {version.revision}
+          </p>
+        </div>
+        <Badge tone={bundle ? "success" : "warning"}>
+          {version.solver_status}
+        </Badge>
+      </div>
+      {version.reason && (
+        <p className="text-sm text-slate-600">{version.reason}</p>
+      )}
       {bundle ? (
         <>
-          <div className="flex flex-wrap gap-x-4">
-            <strong>{inr(bundle.cost)}</strong>
-            <span>
-              {bundle.delivery_days
-                ? `Up to ${bundle.delivery_days} delivery days`
-                : "Uses owned items"}
-            </span>
-            <span>{bundle.vendor_count} sellers</span>
-            <span>{bundle.preference_matches} preferences matched</span>
+          <div className="grid w-full grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-4">
+            <div>
+              <p className="text-xs text-slate-500">Total cost</p>
+              <strong className="nx-num text-slate-900">
+                {inr(bundle.cost)}
+              </strong>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Delivery</p>
+              <strong className="nx-num text-slate-900">
+                {bundle.delivery_days
+                  ? `Up to ${bundle.delivery_days} days`
+                  : "Owned only"}
+              </strong>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Sellers</p>
+              <strong className="nx-num text-slate-900">
+                {bundle.vendor_count}
+              </strong>
+            </div>
+            <div>
+              <p className="text-xs text-slate-500">Preferences</p>
+              <strong className="nx-num text-slate-900">
+                {bundle.preference_matches} matched
+              </strong>
+            </div>
           </div>
-          <ul className="grid gap-2">
+          <ul className="grid w-full gap-2 text-sm">
             {bundle.lines.map((line) => (
-              <li key={line.listing_id}>
-                <Link className="text-link" to={`/shop/${line.slug}`}>
-                  {line.name}
-                </Link>{" "}
-                · {line.quantity} from {line.seller} · {inr(line.subtotal)}
+              <li
+                key={line.listing_id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
+              >
+                <div>
+                  <Link className="text-link" to={`/shop/${line.slug}`}>
+                    {line.name}
+                  </Link>
+                  <span className="text-slate-600">
+                    {" "}
+                    · {line.quantity} from {line.seller}
+                  </span>
+                </div>
+                <strong className="nx-num text-slate-900">
+                  {inr(line.subtotal)}
+                </strong>
               </li>
             ))}
           </ul>
           {bundle.reused_products.length > 0 && (
-            <p>
+            <div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
               Keep {bundle.reused_products.map((item) => item.name).join(", ")}.
-            </p>
+            </div>
           )}
-          <details>
-            <summary className="cursor-pointer font-semibold">
-              Compatibility report
+          <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-semibold text-slate-800">
+              Compatibility report ({bundle.compatibility.findings.length})
             </summary>
-            <ul className="list-disc pl-5">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
               {bundle.compatibility.findings.map((item, index) => (
                 <li key={`${item.rule}-${index}`}>{item.explanation}</li>
               ))}
             </ul>
           </details>
           {active && (
-            <details>
-              <summary className="cursor-pointer font-semibold">
+            <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-semibold text-slate-800">
                 Lock a product from this plan
               </summary>
               <ul className="grid gap-2 py-2">
                 {bundle.selections.map((item) => (
                   <li key={item.slot}>
                     <button
+                      type="button"
                       className="secondary"
                       disabled={busy}
                       onClick={() => onLock(item)}
@@ -738,15 +845,22 @@ function VersionCard({
             </details>
           )}
           {active && (
-            <button className="action" disabled={busy} onClick={onApprove}>
+            <button
+              type="button"
+              className="action w-full"
+              disabled={busy}
+              onClick={onApprove}
+            >
               Approve bundle version {version.number}
             </button>
           )}
         </>
       ) : (
-        <div className="grid gap-2">
-          <p>No verified bundle for this planning attempt.</p>
-          <ul className="list-disc pl-5">
+        <div className="grid gap-2 text-sm text-slate-600">
+          <p className="font-medium text-slate-800">
+            No verified bundle for this planning attempt.
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
             {[
               ...version.result.diagnostics.missing_specifications,
               ...version.result.diagnostics.frequent_conflicts,
@@ -799,36 +913,104 @@ export function MissionDetailPage() {
     method = "POST",
   ) =>
     void run(() => api<Mission>(`${base}${path}`, method, data), confirmation);
+  const authorized = Math.max(0.01, Number(mission.budget_tracking.authorized));
+  const confirmed = Number(mission.budget_tracking.confirmed);
+  const reserved = Number(mission.budget_tracking.reserved);
+  const estimated = Number(mission.budget_tracking.estimated);
+  const confirmedPct = Math.min(100, (confirmed / authorized) * 100);
+  const reservedPct = Math.min(
+    100 - confirmedPct,
+    (reserved / authorized) * 100,
+  );
+  const currentStage = stageIndex(mission.state);
+
   return (
-    <section className="space-y-6 py-10">
-      <Link className="text-link" to="/missions">
-        My Shopping Missions
-      </Link>
-      <Link className="text-link ml-4" to={`/missions/${mission.id}/history`}>
-        Shopping Time Machine
-      </Link>
-      <Link className="text-link ml-4" to={`/missions/${mission.id}/twin`}>
-        Shopping Digital Twin
-      </Link>
-      <Link className="text-link ml-4" to={`/missions/${mission.id}/contracts`}>
-        Shopping Contracts
-      </Link>
-      <Link className="text-link ml-4" to={`/missions/${mission.id}/sourcing`}>
-        Seller requests
-      </Link>
-      <header>
-        <h1 className="font-serif text-5xl">{mission.title}</h1>
-        <p className="mt-2">{mission.intent}</p>
-        <p role="status" className="mt-2 font-semibold">
-          {label(mission.state)} · Due {mission.deadline}
-        </p>
+    <section className="space-y-6 py-8 sm:py-10">
+      <nav
+        aria-label="Mission workspace navigation"
+        className="flex flex-wrap items-center gap-2 text-sm"
+      >
+        <Link className="secondary" to="/missions">
+          ← My Shopping Missions
+        </Link>
+        <Link className="secondary" to={`/missions/${mission.id}/history`}>
+          Shopping Time Machine
+        </Link>
+        <Link className="secondary" to={`/missions/${mission.id}/twin`}>
+          Shopping Digital Twin
+        </Link>
+        <Link className="secondary" to={`/missions/${mission.id}/contracts`}>
+          Shopping Contracts
+        </Link>
+        <Link className="secondary" to={`/missions/${mission.id}/sourcing`}>
+          Seller requests
+        </Link>
+        <Link className="secondary" to={`/missions/${mission.id}/recovery`}>
+          Recovery
+        </Link>
+      </nav>
+
+      <header className="panel space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="nx-page-title">{mission.title}</h1>
+            <p className="mt-1.5 text-base text-slate-600">{mission.intent}</p>
+          </div>
+          <Badge tone={missionStateTone(mission.state)}>
+            <span role="status">
+              {label(mission.state)} · Due {mission.deadline}
+            </span>
+          </Badge>
+        </div>
+
+        <ol
+          aria-label="Mission lifecycle stages"
+          className="grid w-full grid-cols-2 gap-2 border-t border-slate-100 pt-4 text-xs sm:grid-cols-5"
+        >
+          {LIFECYCLE_STAGES.map((stage, idx) => {
+            const reached = idx <= currentStage;
+            return (
+              <li
+                key={stage.key}
+                className={`rounded-lg border px-2.5 py-2 text-center font-medium ${
+                  reached
+                    ? "border-indigo-200 bg-indigo-50 text-indigo-800"
+                    : "border-slate-200 bg-slate-50 text-slate-500"
+                }`}
+              >
+                {stage.label}
+              </li>
+            );
+          })}
+        </ol>
       </header>
       <Feedback error={error} message={message} />
       <div className="detail-layout">
         <div className="grid content-start gap-4">
           <section className="panel">
-            <h2 className="font-serif text-3xl">Budget dashboard</h2>
-            <dl className="spec-list">
+            <div className="flex w-full items-baseline justify-between gap-2">
+              <h2 className="text-xl font-bold text-slate-900">
+                Budget dashboard
+              </h2>
+              <span className="nx-num text-xs font-medium text-slate-500">
+                Est. {inr(String(estimated))} / {inr(String(authorized))}
+              </span>
+            </div>
+            <div
+              className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100"
+              role="img"
+              aria-label={`Budget usage: ${confirmedPct.toFixed(0)}% confirmed, ${reservedPct.toFixed(0)}% reserved`}
+            >
+              <div
+                className="bg-emerald-500 transition-all"
+                style={{ width: `${confirmedPct}%` }}
+              />
+              <div
+                className="bg-indigo-500 transition-all"
+                style={{ width: `${reservedPct}%` }}
+              />
+            </div>
+            <dl className="spec-list w-full">
               {(
                 [
                   "authorized",
@@ -840,31 +1022,35 @@ export function MissionDetailPage() {
                 ] as const
               ).map((key) => (
                 <div key={key}>
-                  <dt className="capitalize">{key}</dt>
+                  <dt className="capitalize text-slate-600">{key}</dt>
                   <dd>{inr(mission.budget_tracking[key])}</dd>
                 </div>
               ))}
             </dl>
             {mission.budget_tracking.potential_violation && (
-              <p role="alert">
+              <p className="feedback error w-full" role="alert">
                 The current estimate exceeds the authorized budget.
               </p>
             )}
           </section>
           {mission.reference && (
             <section className="panel">
-              <h2 className="font-serif text-3xl">Reference image evidence</h2>
-              <p>
+              <h2 className="text-xl font-bold text-slate-900">
+                Reference image evidence
+              </h2>
+              <p className="nx-num text-sm text-slate-600">
                 {mission.reference.width} × {mission.reference.height} ·
                 Dominant colour {mission.reference.colour}
               </p>
               {mission.reference.detections.length > 0 && (
-                <p>
-                  Detected{" "}
-                  {mission.reference.detections
-                    .map((item) => label(item.category))
-                    .join(", ")}
-                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {mission.reference.detections.map((item, idx) => (
+                    <Badge key={idx} tone="accent">
+                      Detected {label(item.category)} (
+                      {Math.round(item.confidence * 100)}%)
+                    </Badge>
+                  ))}
+                </div>
               )}
             </section>
           )}

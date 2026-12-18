@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type Address } from "./api";
 import { inr, useRemote, type Offer, type Order } from "./commerce";
-import { Feedback, Field } from "./forms";
+import { Badge, Feedback, Field } from "./forms";
 
 type Bid = {
   id: string;
@@ -90,12 +90,25 @@ function CompositionCard({
   const canCheckout =
     ["accepted", "failed"].includes(item.state) && item.attempts.length < 3;
   return (
-    <article className="border rounded-xl p-4 grid gap-3">
-      <h3 className="font-semibold">
-        {inr(item.bundle.cost)} · {item.bundle.vendor_count} sellers ·{" "}
-        {item.bundle.delivery_days} days · {item.state}
-      </h3>
-      <ul>
+    <article className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="nx-num font-semibold text-slate-900">
+          {inr(item.bundle.cost)} · {item.bundle.vendor_count} sellers ·{" "}
+          {item.bundle.delivery_days} days · {item.state}
+        </h3>
+        <Badge
+          tone={
+            item.state === "purchased" || item.state === "accepted"
+              ? "success"
+              : item.state === "failed"
+                ? "danger"
+                : "accent"
+          }
+        >
+          <span className="capitalize">{item.state}</span>
+        </Badge>
+      </div>
+      <ul className="space-y-1 text-sm text-slate-700">
         {item.bundle.lines.map((line) => (
           <li key={line.listing_id}>
             {line.quantity} × {line.name} from {line.seller}
@@ -208,7 +221,7 @@ function RequestCard({
   const base = `/sourcing/${request.id}`;
   return (
     <section className="panel grid gap-4">
-      <h2 className="font-serif text-3xl">{request.title}</h2>
+      <h2 className="text-2xl font-bold text-slate-900">{request.title}</h2>
       <p>
         {request.state} · Expires{" "}
         {new Date(request.expires_at).toLocaleString()} ·{" "}
@@ -308,7 +321,7 @@ export function SourcingPage() {
       <Link className="text-link" to={`/missions/${missionId}`}>
         Back to mission
       </Link>
-      <h1 className="font-serif text-5xl">Seller requests</h1>
+      <h1 className="nx-page-title">Seller requests</h1>
       <p>
         Invite sellers to quote on your mission requirements, then compose and
         approve a coordinated order.
@@ -324,7 +337,7 @@ export function SourcingPage() {
         message={actions.message}
       />
       <form className="panel grid gap-4" onSubmit={publish}>
-        <h2 className="font-serif text-3xl">Publish request</h2>
+        <h2 className="text-2xl font-bold text-slate-900">Publish request</h2>
         <Field
           label="Public request title"
           name="title"
@@ -401,7 +414,7 @@ function SellerRequest({
   }
   return (
     <section className="panel grid gap-4">
-      <h2 className="font-serif text-3xl">{request.title}</h2>
+      <h2 className="text-2xl font-bold text-slate-900">{request.title}</h2>
       <p>
         Budget {inr(request.requirements.budget)} · Required by{" "}
         {request.requirements.deadline}
@@ -483,7 +496,7 @@ export function SellerSourcingPage() {
       <Link className="text-link" to="/seller/marketplace">
         Seller marketplace
       </Link>
-      <h1 className="font-serif text-5xl">Buyer requests</h1>
+      <h1 className="nx-page-title">Buyer requests</h1>
       <Feedback error={remote.error || catalogue.error || ""} />
       <button className="secondary" onClick={remote.reload}>
         Refresh requests

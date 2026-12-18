@@ -86,7 +86,9 @@ function Replay({ path, mission }: { path: string; mission: Mission }) {
   const record = snapshot.data;
   return (
     <section className="panel">
-      <h2 className="font-serif text-3xl">Replay mission state</h2>
+      <h2 className="text-2xl font-bold text-slate-900">
+        Replay mission state
+      </h2>
       <label className="field">
         Replay through event
         <select
@@ -173,7 +175,7 @@ function Evidence({ decision }: { decision: Decision }) {
   ];
   return (
     <section className="panel">
-      <h3 className="font-serif text-2xl">
+      <h3 className="text-xl font-bold text-slate-900">
         Decision evidence for version {decision.version}
       </h3>
       <p>
@@ -259,38 +261,44 @@ function Comparison({
   return (
     <div className="grid gap-4">
       <section className="panel">
-        <h3 className="font-serif text-2xl">
+        <h2 className="text-2xl font-bold text-slate-900">
           Changes from version {result.from} to {result.to}
-        </h3>
+        </h2>
         {result.deltas && (
-          <dl className="spec-list">
+          <dl className="spec-list w-full">
             <div>
-              <dt>Cost difference</dt>
+              <dt className="text-slate-600">Cost difference</dt>
               <dd>{inr(result.deltas.cost)}</dd>
             </div>
             <div>
-              <dt>Delivery days</dt>
+              <dt className="text-slate-600">Delivery days</dt>
               <dd>{signed(result.deltas.days)}</dd>
             </div>
             <div>
-              <dt>Sellers</dt>
+              <dt className="text-slate-600">Sellers</dt>
               <dd>{signed(result.deltas.vendors)}</dd>
             </div>
             <div>
-              <dt>Reused products</dt>
+              <dt className="text-slate-600">Reused products</dt>
               <dd>{signed(result.deltas.reused)}</dd>
             </div>
             <div>
-              <dt>Preferences matched</dt>
+              <dt className="text-slate-600">Preferences matched</dt>
               <dd>{signed(result.deltas.preferences)}</dd>
             </div>
           </dl>
         )}
         {result.selections_changed.length ? (
-          <ul className="grid gap-1">
+          <ul className="grid w-full gap-2 text-sm">
             {result.selections_changed.map((item) => (
-              <li key={item.slot}>
-                Requirement {item.slot} · {item.before?.name ?? "Unfilled"} →{" "}
+              <li
+                key={item.slot}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+              >
+                <span className="font-semibold text-slate-800">
+                  Requirement {item.slot}
+                </span>{" "}
+                · {item.before?.name ?? "Unfilled"} →{" "}
                 {item.after?.name ?? "Unfilled"}
                 {item.before?.name === item.after?.name &&
                 item.before?.listing_id !== item.after?.listing_id
@@ -300,7 +308,9 @@ function Comparison({
             ))}
           </ul>
         ) : (
-          <p>Recorded product selections are identical.</p>
+          <p className="text-sm text-slate-600">
+            Recorded product selections are identical.
+          </p>
         )}
         {result.requirements_changed.length > 0 && (
           <details>
@@ -370,7 +380,7 @@ export function MissionHistoryPage() {
       <Link className="text-link" to={path}>
         {mission.data.title}
       </Link>
-      <h1 className="font-serif text-5xl">Shopping Time Machine</h1>
+      <h1 className="nx-page-title">Shopping Time Machine</h1>
       <Replay path={path} mission={mission.data} />
       {versions.length === 1 && (
         <SingleExplanation path={path} version={versions[0].number} />
@@ -388,7 +398,9 @@ export function MissionHistoryPage() {
               });
             }}
           >
-            <h2 className="font-serif text-3xl">Compare bundle decisions</h2>
+            <h2 className="text-2xl font-bold text-slate-900">
+              Compare bundle decisions
+            </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="field">
                 From bundle version
@@ -427,7 +439,9 @@ export function MissionHistoryPage() {
               .finally(() => setBusy(false));
           }}
         >
-          <h2 className="font-serif text-3xl">Restore earlier requirements</h2>
+          <h2 className="text-2xl font-bold text-slate-900">
+            Restore earlier requirements
+          </h2>
           <p>
             Restore the selected version’s requirements and budget to a new
             draft revision. Regenerate the bundle using current offers before

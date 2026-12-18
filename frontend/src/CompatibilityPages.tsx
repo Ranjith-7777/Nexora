@@ -142,7 +142,7 @@ function Workspace({
 }) {
   return (
     <section className="space-y-6 py-10">
-      <h1 className="font-serif text-5xl sm:text-6xl">{title}</h1>
+      <h1 className="nx-page-title">{title}</h1>
       <nav
         className="flex flex-wrap gap-3"
         aria-label="Compatibility workspace"
@@ -292,7 +292,7 @@ function OwnedEditor({
   }
   return (
     <form className="panel" onSubmit={submit}>
-      <h2 className="font-serif text-3xl">
+      <h2 className="text-2xl font-bold text-slate-900">
         {item ? "Edit owned product" : "Add an owned product"}
       </h2>
       <label className="field">
@@ -434,7 +434,7 @@ export function OwnedProductsPage() {
                   alt={entry.name}
                 />
               )}
-              <h2 className="font-serif text-2xl">{entry.name}</h2>
+              <h2 className="text-xl font-bold text-slate-900">{entry.name}</h2>
               <p>
                 {categories.data?.find((item) => item.slug === entry.category)
                   ?.name ?? entry.category}
@@ -617,7 +617,7 @@ function ConfigurationEditor({
         }, "Configuration saved.");
       }}
     >
-      <h2 className="font-serif text-3xl">
+      <h2 className="text-2xl font-bold text-slate-900">
         {config ? "Edit configuration" : "Create configuration"}
       </h2>
       <Field
@@ -921,7 +921,9 @@ function ChangePanel({
         });
       }}
     >
-      <h2 className="font-serif text-3xl">Replacement impact and upgrades</h2>
+      <h2 className="text-2xl font-bold text-slate-900">
+        Replacement impact and upgrades
+      </h2>
       <label className="field">
         Product to assess
         <select
@@ -1033,7 +1035,7 @@ function ChangePanel({
                 : owned
             }
           />
-          <h3 className="font-serif text-2xl">
+          <h3 className="text-xl font-bold text-slate-900">
             Compatible replacement candidates
           </h3>
           <p>
@@ -1143,7 +1145,9 @@ export function ConfigurationPage({ domain }: { domain: Domain }) {
         )}
         {selected && (
           <section className="panel">
-            <h2 className="font-serif text-3xl">Compatibility report</h2>
+            <h2 className="text-2xl font-bold text-slate-900">
+              Compatibility report
+            </h2>
             <button
               className="action"
               disabled={action.busy}
@@ -1256,7 +1260,7 @@ export function HarmonyPage() {
       </form>
       {result && (
         <section className="panel" aria-label="Harmony result">
-          <h2 className="font-serif text-3xl">Harmony result</h2>
+          <h2 className="text-2xl font-bold text-slate-900">Harmony result</h2>
           <p>
             {result.score === null
               ? "Insufficient evidence"
@@ -1301,7 +1305,7 @@ export function DependencyPage() {
   const nodes = new Map(remote.data?.nodes.map((item) => [item.id, item]));
   return (
     <section className="space-y-6 py-10">
-      <h1 className="font-serif text-5xl">Product Dependency Graph</h1>
+      <h1 className="nx-page-title">Product Dependency Graph</h1>
       <label className="field max-w-64">
         Relationship distance
         <select

@@ -1,9 +1,10 @@
 from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime
 from math import isfinite
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -12,8 +13,10 @@ from nexora.catalog.service import product_views
 from nexora.core.config import Settings
 from nexora.intelligence.images import ImageRejected, catalogue_image
 from nexora.intelligence.model import DIMENSION, Encoder
-from nexora.intelligence.models import ProductEmbedding
+from nexora.intelligence.models import IndexRequest, ProductEmbedding
 from nexora.intelligence.text import product_text, text_hash
+
+INDEX_LOCK_ID = 74629104
 
 
 def invalidate(db: Session, product_id: UUID, source_key: str) -> None:
@@ -183,17 +186,55 @@ def index_batch(
     return counts
 
 
-def index_catalogue(factory, encoder: Encoder, settings: Settings) -> dict:
-    with factory() as db:
-        ids = list(
-            db.scalars(
-                select(Product.id)
-                .where(Product.status == "approved")
-                .order_by(Product.id)
-            )
+def request_reindex(db: Session) -> None:
+    db.execute(insert(IndexRequest).values(status="pending").on_conflict_do_nothing())
+
+
+def consume_reindex(db: Session) -> bool:
+    row = db.scalar(
+        select(IndexRequest)
+        .where(IndexRequest.status == "pending")
+        .order_by(IndexRequest.created_at, IndexRequest.id)
+        .with_for_update(skip_locked=True)
+        .limit(1)
+    )
+    if row is None:
+        return False
+    row.status = "processed"
+    row.processed_at = datetime.now(UTC)
+    return True
+
+
+def index_catalogue(
+    factory,
+    encoder: Encoder,
+    settings: Settings,
+    *,
+    on_batch: Callable[[], None] | None = None,
+) -> dict:
+    with factory() as lock_db:
+        acquired = bool(
+            lock_db.scalar(select(text(f"pg_try_advisory_lock({INDEX_LOCK_ID})")))
         )
-    counts = Counter()
-    for start in range(0, len(ids), 8):
-        with factory.begin() as db:
-            counts.update(index_batch(db, ids[start : start + 8], encoder, settings))
-    return dict(counts)
+        if not acquired:
+            return {"skipped_locked": 1}
+        try:
+            with factory() as db:
+                ids = list(
+                    db.scalars(
+                        select(Product.id)
+                        .where(Product.status == "approved")
+                        .order_by(Product.id)
+                    )
+                )
+            counts = Counter()
+            for start in range(0, len(ids), 8):
+                with factory.begin() as db:
+                    counts.update(
+                        index_batch(db, ids[start : start + 8], encoder, settings)
+                    )
+                if on_batch is not None:
+                    on_batch()
+            return dict(counts)
+        finally:
+            lock_db.execute(select(text(f"pg_advisory_unlock({INDEX_LOCK_ID})")))

@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, errorMessage } from "./api";
-import { inr, useRemote } from "./commerce";
+import { inr, usePolled, useRemote } from "./commerce";
 import { Feedback } from "./forms";
 
 type Item = {
@@ -328,65 +327,19 @@ function TwinView({ revision }: { revision: Revision }) {
 export function TwinPage() {
   const { missionId } = useParams();
   const path = `/missions/${missionId}/twin`;
-  const [twin, setTwin] = useState<Twin>();
-  const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
   const [compare, setCompare] = useState("");
-  useEffect(() => {
-    let alive = true;
-    let inFlight = false;
-    let terminal = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    function schedule(delayMs: number) {
-      clearTimeout(timer);
-      if (!alive || terminal || document.visibilityState === "hidden") return;
-      timer = setTimeout(() => void poll(), delayMs);
+  const { data: twin, error } = usePolled<Twin>(path, (result) => {
+    const state = result.current?.snapshot.state;
+    const settled =
+      result.status !== "syncing" &&
+      result.pending_events === 0 &&
+      result.current !== null;
+    if (settled && state && ["FULFILLED", "CANCELLED"].includes(state)) {
+      return null;
     }
-
-    async function poll() {
-      if (!alive || inFlight || terminal) return;
-      inFlight = true;
-      let delayMs = 2000;
-      try {
-        const result = await api<Twin>(path);
-        if (!alive) return;
-        setTwin(result);
-        setError("");
-        const state = result.current?.snapshot.state;
-        const settled =
-          result.status !== "syncing" &&
-          result.pending_events === 0 &&
-          result.current !== null;
-        if (settled && state && ["FULFILLED", "CANCELLED"].includes(state)) {
-          terminal = true;
-        } else if (settled) {
-          delayMs = 5000;
-        }
-      } catch (failure) {
-        if (alive) setError(errorMessage(failure));
-      } finally {
-        inFlight = false;
-        schedule(delayMs);
-      }
-    }
-
-    function onVisibilityChange() {
-      if (document.visibilityState === "hidden") {
-        clearTimeout(timer);
-      } else {
-        void poll();
-      }
-    }
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    void poll();
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [path]);
+    return settled ? 5000 : 2000;
+  });
   const revision = useRemote<Revision>(
     selected ? `${path}/revisions/${selected}` : null,
   );

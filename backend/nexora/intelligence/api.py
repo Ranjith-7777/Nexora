@@ -16,7 +16,7 @@ from nexora.identity.service import lookup_user
 from nexora.intelligence.images import ImageRejected, decode_image, encode_jpeg
 from nexora.intelligence.model import IntelligenceUnavailable
 from nexora.intelligence.models import ProductEmbedding
-from nexora.intelligence.pipeline import invalidate
+from nexora.intelligence.pipeline import invalidate, request_reindex
 from nexora.intelligence.retrieval import retrieve
 from nexora.intelligence.scene import crop_image
 from nexora.intelligence.schemas import ImageSearch, TextSearch
@@ -133,10 +133,10 @@ def scene(request: Request, image: Annotated[UploadFile, File()]):
 
 
 @router.post("/admin/intelligence/reindex", status_code=202)
-def reindex(request: Request, _admin: Admin):
+def reindex(request: Request, db: DatabaseSession, _admin: Admin):
     if not request.app.state.settings.intelligence_enabled:
         raise HTTPException(503, "Intelligence is disabled")
-    request.app.state.index_requested.set()
+    request_reindex(db)
     return {"status": "requested"}
 
 

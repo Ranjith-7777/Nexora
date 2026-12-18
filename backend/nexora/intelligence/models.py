@@ -2,10 +2,18 @@ from datetime import datetime
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
-from nexora.db.base import Base, Identified
+from nexora.db.base import Base, Created, Identified
 from nexora.intelligence.model import DIMENSION
 
 
@@ -31,3 +39,19 @@ class ProductEmbedding(Identified, Base):
     vector: Mapped[list[float] | None] = mapped_column(Vector(DIMENSION))
     generated_at: Mapped[datetime] = mapped_column(server_default=func.now())
     failure: Mapped[str | None] = mapped_column(String(120))
+
+
+class IndexRequest(Identified, Created, Base):
+    __tablename__ = "intelligence_index_requests"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'processed')", name="status"),
+        Index(
+            "uq_intelligence_index_requests_pending",
+            "status",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")
+    processed_at: Mapped[datetime | None]

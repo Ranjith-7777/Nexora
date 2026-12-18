@@ -127,14 +127,60 @@ jobs:
           NEXORA_DATABASE_URL: postgresql+psycopg://postgres:ci-postgres-password@127.0.0.1:5432/nexora_e2e
           NEXORA_REDIS_URL: redis://127.0.0.1:6379/0
           NEXORA_ENVIRONMENT: development
+          NEXORA_PUBLIC_ORIGIN: http://127.0.0.1:4173
           NEXORA_INTELLIGENCE_ENABLED: "false"
           NEXORA_E2E_ORIGIN: http://127.0.0.1:4173
           NEXORA_E2E_PASSWORD: ci-e2e-password-123
         run: |
           alembic -c backend/alembic.ini upgrade head
-          python -m nexora.identity.cli seed-marketplace
-          python -m nexora.identity.cli seed-e2e --password "$NEXORA_E2E_PASSWORD"
-          uvicorn nexora.main:app --app-dir backend --host 127.0.0.1 --port 8000 &
+          python - <<'EOF'
+          import os
+          from datetime import UTC, datetime
+          from sqlalchemy.orm import Session
+          from nexora.catalog.demo import seed_demo
+          from nexora.core.config import Settings
+          from nexora.db.session import database_engine
+          from nexora.identity.models import RoleName, SellerProfile
+          from nexora.identity.schemas import Registration
+          from nexora.identity.service import create_user
+
+          engine = database_engine(Settings().db_url)
+          with Session(engine) as db, db.begin():
+              password = os.environ["NEXORA_E2E_PASSWORD"]
+              accounts = {
+                  role: create_user(
+                      db,
+                      Registration(
+                          email=f"{role.lower()}-e2e@example.com",
+                          password=password,
+                          display_name=f"{role.title()} E2E",
+                      ),
+                      role,
+                  )
+                  for role in (RoleName.ADMIN, RoleName.SELLER)
+              }
+              create_user(
+                  db,
+                  Registration(
+                      email="buyer-e2e@example.com",
+                      password=password,
+                      display_name="Browser Buyer",
+                  ),
+              )
+              db.add(
+                  SellerProfile(
+                      user_id=accounts[RoleName.SELLER].id,
+                      business_name="Browser Vendor",
+                      description="Disposable browser fixture",
+                      status="approved",
+                      approved_at=datetime.now(UTC),
+                      approved_by=accounts[RoleName.ADMIN].id,
+                  )
+              )
+              seed_demo(db)
+          engine.dispose()
+          EOF
+          uvicorn nexora.main:create_app --factory --app-dir backend --host 127.0.0.1 --port 8000 &
           API_PID=$!
           python -m nexora.twins.worker &
           WORKER_PID=$!
@@ -142,7 +188,7 @@ jobs:
           WEB_PID=$!
           trap "kill $API_PID $WORKER_PID $WEB_PID || true" EXIT
           for i in $(seq 1 30); do
-            curl -sf http://127.0.0.1:8000/api/v1/health && break
+            curl -sf http://127.0.0.1:4173/api/v1/ready && break
             sleep 1
           done
           npm --prefix frontend run test:e2e

@@ -30,6 +30,7 @@ export type Offer = {
   variant_id: string;
   sku: string;
   product_slug: string;
+  category?: string;
   name: string;
   seller: string;
   unit_price: string;

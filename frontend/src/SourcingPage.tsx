@@ -73,6 +73,127 @@ function useActions(reload: () => void) {
   return { busy, error, message, act };
 }
 
+function CompositionCard({
+  item,
+  requestState,
+  base,
+  addresses,
+  actions,
+}: {
+  item: Composition;
+  requestState: string;
+  base: string;
+  addresses: Address[];
+  actions: ReturnType<typeof useActions>;
+}) {
+  const [address, setAddress] = useState("");
+  const canCheckout =
+    ["accepted", "failed"].includes(item.state) && item.attempts.length < 3;
+  return (
+    <article className="border rounded-xl p-4 grid gap-3">
+      <h3 className="font-semibold">
+        {inr(item.bundle.cost)} · {item.bundle.vendor_count} sellers ·{" "}
+        {item.bundle.delivery_days} days · {item.state}
+      </h3>
+      <ul>
+        {item.bundle.lines.map((line) => (
+          <li key={line.listing_id}>
+            {line.quantity} × {line.name} from {line.seller}
+          </li>
+        ))}
+      </ul>
+      {item.state === "quoted" && requestState === "open" && (
+        <button
+          className="action"
+          disabled={actions.busy}
+          onClick={() =>
+            void actions.act(
+              `${base}/compositions/${item.id}/accept`,
+              { confirm: true },
+              "Composition explicitly accepted",
+            )
+          }
+        >
+          Accept composition
+        </button>
+      )}
+      {canCheckout && (
+        <>
+          {addresses.length === 0 ? (
+            <p className="text-sm text-stone-700">
+              No saved delivery address.{" "}
+              <Link className="text-link" to="/account">
+                Add a delivery address in Account
+              </Link>{" "}
+              before simulating coordinated checkout.
+            </p>
+          ) : (
+            <label className="field">
+              Delivery address
+              <select
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+              >
+                <option value="">Select address</option>
+                {addresses.map((addr) => (
+                  <option value={addr.id} key={addr.id}>
+                    {addr.recipient} · {addr.line1}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            className="action"
+            disabled={actions.busy || !address}
+            onClick={() =>
+              void actions.act(
+                `${base}/compositions/${item.id}/purchase`,
+                {
+                  key: crypto.randomUUID(),
+                  address_id: address,
+                  simulation: "success",
+                },
+                "Checkout attempt recorded",
+              )
+            }
+          >
+            Simulate coordinated checkout
+          </button>
+        </>
+      )}
+      {item.attempts.map((attempt) => (
+        <p key={attempt.key}>
+          Attempt · {attempt.status} {attempt.details.reason}
+        </p>
+      ))}
+      {item.orders.map((order) => (
+        <p key={order.id}>
+          <Link className="text-link" to={`/orders/${order.id}`}>
+            {order.seller}
+          </Link>{" "}
+          · {order.status} · {inr(order.total)}
+        </p>
+      ))}
+      {item.orders.some((order) => order.status === "confirmed") && (
+        <button
+          className="secondary"
+          disabled={actions.busy}
+          onClick={() =>
+            void actions.act(
+              `${base}/compositions/${item.id}/compensate`,
+              { confirm: true },
+              "Eligible orders cancelled",
+            )
+          }
+        >
+          Cancel unshipped orders and refund
+        </button>
+      )}
+    </article>
+  );
+}
+
 function RequestCard({
   request,
   addresses,
@@ -84,7 +205,6 @@ function RequestCard({
 }) {
   const actions = useActions(reload);
   const [selected, setSelected] = useState<string[]>([]);
-  const [address, setAddress] = useState("");
   const base = `/sourcing/${request.id}`;
   return (
     <section className="panel grid gap-4">
@@ -149,98 +269,14 @@ function RequestCard({
         </div>
       )}
       {request.compositions?.map((item) => (
-        <article key={item.id} className="border rounded-xl p-4 grid gap-3">
-          <h3 className="font-semibold">
-            {inr(item.bundle.cost)} · {item.bundle.vendor_count} sellers ·{" "}
-            {item.bundle.delivery_days} days · {item.state}
-          </h3>
-          <ul>
-            {item.bundle.lines.map((line) => (
-              <li key={line.listing_id}>
-                {line.quantity} × {line.name} from {line.seller}
-              </li>
-            ))}
-          </ul>
-          {item.state === "quoted" && request.state === "open" && (
-            <button
-              className="action"
-              disabled={actions.busy}
-              onClick={() =>
-                void actions.act(
-                  `${base}/compositions/${item.id}/accept`,
-                  { confirm: true },
-                  "Composition explicitly accepted",
-                )
-              }
-            >
-              Accept composition
-            </button>
-          )}
-          {["accepted", "failed"].includes(item.state) &&
-            item.attempts.length < 3 && (
-              <>
-                <label className="field">
-                  Delivery address
-                  <select
-                    value={address}
-                    onChange={(event) => setAddress(event.target.value)}
-                  >
-                    <option value="">Select address</option>
-                    {addresses.map((addr) => (
-                      <option value={addr.id} key={addr.id}>
-                        {addr.recipient} · {addr.line1}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  className="action"
-                  disabled={actions.busy || !address}
-                  onClick={() =>
-                    void actions.act(
-                      `${base}/compositions/${item.id}/purchase`,
-                      {
-                        key: crypto.randomUUID(),
-                        address_id: address,
-                        simulation: "success",
-                      },
-                      "Checkout attempt recorded",
-                    )
-                  }
-                >
-                  Simulate coordinated checkout
-                </button>
-              </>
-            )}
-          {item.attempts.map((attempt) => (
-            <p key={attempt.key}>
-              Attempt · {attempt.status} {attempt.details.reason}
-            </p>
-          ))}
-          {item.orders.map((order) => (
-            <p key={order.id}>
-              <Link className="text-link" to={`/orders/${order.id}`}>
-                {order.seller}
-              </Link>{" "}
-              · {order.status} · {inr(order.total)}
-            </p>
-          ))}
-          {item.orders.some((order) => order.status === "confirmed") && (
-            <button
-              className="secondary"
-              disabled={actions.busy}
-              onClick={() =>
-                void actions.act(
-                  `${base}/compositions/${item.id}/compensate`,
-                  { confirm: true },
-                  "Eligible orders cancelled",
-                )
-              }
-            >
-              Cancel unshipped orders and refund
-            </button>
-          )}
-        </article>
+        <CompositionCard
+          key={item.id}
+          item={item}
+          requestState={request.state}
+          base={base}
+          addresses={addresses}
+          actions={actions}
+        />
       ))}
     </section>
   );
@@ -319,6 +355,14 @@ export function SourcingPage() {
       <button className="secondary" onClick={remote.reload}>
         Refresh requests
       </button>
+      {remote.loading && !remote.data && (
+        <p className="text-sm text-stone-600">Loading seller requests…</p>
+      )}
+      {!remote.loading && remote.data?.length === 0 && (
+        <p className="text-sm text-stone-700">
+          No seller requests published for this mission yet.
+        </p>
+      )}
       {remote.data?.map((request) => (
         <RequestCard
           key={request.id}
@@ -365,26 +409,35 @@ function SellerRequest({
       <Feedback error={actions.error} message={actions.message} />
       {request.can_bid && (
         <form className="grid gap-3" onSubmit={submit}>
-          {request.requirements.slots.map((slot) => (
-            <label key={slot.slot} className="field">
-              Requirement {slot.slot} · {slot.category}{" "}
-              {JSON.stringify(slot.must_match)}
-              <select name={`slot-${slot.slot}`}>
-                <option value="">No offer</option>
-                {offers
-                  .filter(
-                    (offer) =>
-                      offer.active && offer.published && offer.available > 0,
-                  )
-                  .map((offer) => (
+          {request.requirements.slots.map((slot) => {
+            const matchingOffers = offers.filter(
+              (offer) =>
+                offer.active &&
+                offer.published &&
+                offer.available > 0 &&
+                (!offer.category || offer.category === slot.category),
+            );
+            return (
+              <label key={slot.slot} className="field">
+                Requirement {slot.slot} · {slot.category}{" "}
+                {JSON.stringify(slot.must_match)}
+                <select name={`slot-${slot.slot}`}>
+                  <option value="">No offer</option>
+                  {matchingOffers.map((offer) => (
                     <option value={offer.id} key={offer.id}>
                       {offer.name} · {inr(offer.unit_price)} ·{" "}
                       {offer.delivery_days} days
                     </option>
                   ))}
-              </select>
-            </label>
-          ))}
+                </select>
+                {matchingOffers.length === 0 && (
+                  <span className="text-sm text-stone-600">
+                    No active stocked listings match {slot.category}.
+                  </span>
+                )}
+              </label>
+            );
+          })}
           <Field
             label="Bid expiry"
             name="expiry"
@@ -435,7 +488,12 @@ export function SellerSourcingPage() {
       <button className="secondary" onClick={remote.reload}>
         Refresh requests
       </button>
-      {remote.data?.length === 0 && <p>No available buyer requests.</p>}
+      {remote.loading && !remote.data && (
+        <p className="text-sm text-stone-600">Loading buyer requests…</p>
+      )}
+      {!remote.loading && remote.data?.length === 0 && (
+        <p>No available buyer requests.</p>
+      )}
       {remote.data?.map((request) => (
         <SellerRequest
           key={request.id}

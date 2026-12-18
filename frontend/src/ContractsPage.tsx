@@ -287,7 +287,12 @@ function ContractCard({
   mission: Mission;
   addresses: Address[];
   busy: boolean;
-  act: (suffix: string, body?: object, method?: string) => Promise<unknown>;
+  act: (
+    suffix: string,
+    body?: object,
+    method?: string,
+    success?: string,
+  ) => Promise<unknown>;
 }) {
   const [trial, setTrial] = useState<Evidence>();
   const [address, setAddress] = useState("");
@@ -327,35 +332,64 @@ function ContractCard({
         Dry-run simulation
       </button>
       {trial && <Results evidence={trial} />}
+      {contract.state === "draft" && mission.state !== "APPROVED" && (
+        <div className="grid gap-2">
+          <p className="text-sm text-stone-700">
+            Authorization requires an APPROVED mission (current state:{" "}
+            {mission.state}). Approve a planned bundle on the{" "}
+            <Link className="text-link" to={`/missions/${mission.id}`}>
+              mission page
+            </Link>{" "}
+            before authorizing.
+          </p>
+          <button className="action justify-self-start" type="button" disabled>
+            Authorize contract
+          </button>
+        </div>
+      )}
       {contract.state === "draft" && mission.state === "APPROVED" && (
         <form
           className="grid gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            void act(`/${contract.version}/authorize`, {
-              bundle_version: mission.approved_version,
-              address_id: address || null,
-              confirm: confirmed,
-            });
+            void act(
+              `/${contract.version}/authorize`,
+              {
+                bundle_version: mission.approved_version,
+                address_id: address || null,
+                confirm: confirmed,
+              },
+              "POST",
+              "Contract authorized",
+            );
           }}
         >
-          {contract.mode === "simulate_purchase" && (
-            <label className="field">
-              Authorized delivery address
-              <select
-                required
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-              >
-                <option value="">Choose your address</option>
-                {addresses.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.recipient} · {item.line1}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {contract.mode === "simulate_purchase" &&
+            (addresses.length === 0 ? (
+              <p className="text-sm text-stone-700">
+                No saved delivery address.{" "}
+                <Link className="text-link" to="/account">
+                  Add a delivery address in Account
+                </Link>{" "}
+                before authorizing simulated purchase.
+              </p>
+            ) : (
+              <label className="field">
+                Authorized delivery address
+                <select
+                  required
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                >
+                  <option value="">Choose your address</option>
+                  {addresses.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.recipient} · {item.line1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
           <label>
             <input
               type="checkbox"
@@ -366,7 +400,14 @@ function ContractCard({
             Explicitly authorize this rule version for bundle{" "}
             {mission.approved_version} until expiry.
           </label>
-          <button className="action" disabled={!confirmed || busy}>
+          <button
+            className="action"
+            disabled={
+              !confirmed ||
+              busy ||
+              (contract.mode === "simulate_purchase" && !address)
+            }
+          >
             Authorize contract
           </button>
         </form>
@@ -375,7 +416,14 @@ function ContractCard({
         <button
           className="secondary"
           disabled={busy}
-          onClick={() => void act(`/${contract.version}/revoke`, {})}
+          onClick={() =>
+            void act(
+              `/${contract.version}/revoke`,
+              {},
+              "POST",
+              "Contract revoked",
+            )
+          }
         >
           Revoke contract
         </button>
@@ -405,14 +453,22 @@ export function ContractsPage() {
   const addresses = useRemote<Address[]>("/account/addresses");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function act(suffix: string, body?: object, method = "POST") {
+  const [message, setMessage] = useState("");
+  async function act(
+    suffix: string,
+    body?: object,
+    method = "POST",
+    success = "",
+  ) {
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       const result = await api<unknown>(`${path}${suffix}`, method, body);
       if (method !== "GET") {
         contracts.reload();
         mission.reload();
+        if (success) setMessage(success);
       }
       return result;
     } catch (failure) {
@@ -432,13 +488,19 @@ export function ContractsPage() {
         error={
           error || mission.error || contracts.error || addresses.error || ""
         }
+        message={message}
       />
+      {(mission.loading || contracts.loading) && !contracts.data && (
+        <p className="text-sm text-stone-600">Loading mission contracts…</p>
+      )}
       {mission.data &&
         !["FULFILLED", "CANCELLED"].includes(mission.data.state) && (
           <ContractForm
             mission={mission.data}
             busy={busy}
-            submit={(data) => void act("", data)}
+            submit={(data) =>
+              void act("", data, "POST", "Draft contract saved")
+            }
           />
         )}
       <button
@@ -450,6 +512,11 @@ export function ContractsPage() {
       >
         Refresh execution history
       </button>
+      {!contracts.loading && contracts.data?.length === 0 && (
+        <p className="text-sm text-stone-700">
+          No contract versions created for this mission yet.
+        </p>
+      )}
       {mission.data &&
         contracts.data?.map((contract) => (
           <ContractCard

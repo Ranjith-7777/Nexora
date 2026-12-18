@@ -40,6 +40,29 @@ test("a typed notify contract evaluates the approved mission without purchasing"
   expect(created.status()).toBe(201);
   const mission = await created.json();
   const path = `/api/v1/missions/${mission.id}`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/missions/${mission.id}/contracts`);
+  await page.getByLabel("Contract name").fill("Notify under budget");
+  await page.getByLabel("Maximum contract spend (INR)").fill("20000");
+  const expiry = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16);
+  await page.getByLabel("Authorization expiry").fill(expiry);
+  await page.getByLabel("Maximum amount (INR)").fill("20000");
+  await page.getByRole("button", { name: "Save draft contract" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Notify under budget · Version 1" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Authorization requires an APPROVED mission/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Authorize contract" }),
+  ).toBeDisabled();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
   const plan = await (
     await page.request.post(`${path}/plan`, { headers, data: {} })
   ).json();
@@ -55,16 +78,7 @@ test("a typed notify contract evaluates the approved mission without purchasing"
       })
     ).ok(),
   ).toBeTruthy();
-  await page.goto(`/missions/${mission.id}/contracts`);
-  await page.getByLabel("Contract name").fill("Notify under budget");
-  await page.getByLabel("Maximum contract spend (INR)").fill("20000");
-  const expiry = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16);
-  await page.getByLabel("Authorization expiry").fill(expiry);
-  await page.getByLabel("Maximum amount (INR)").fill("20000");
-  await page.getByRole("button", { name: "Save draft contract" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Notify under budget · Version 1" }),
-  ).toBeVisible();
+  await page.reload();
   await page.getByRole("button", { name: "Dry-run simulation" }).click();
   await expect(
     page.getByText("All conditions satisfied", { exact: true }),

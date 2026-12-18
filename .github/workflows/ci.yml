@@ -64,6 +64,8 @@ jobs:
         run: |
           alembic -c backend/alembic.ini upgrade head
           alembic -c backend/alembic.ini check
+          alembic -c backend/alembic.ini downgrade base
+          python -c "import os, psycopg; psycopg.connect(os.environ['NEXORA_DATABASE_URL'].replace('+psycopg', ''), autocommit=True).execute('DROP EXTENSION IF EXISTS vector')"
       - name: Run Pytest suite
         env:
           NEXORA_DATABASE_URL: postgresql+psycopg://postgres:ci-postgres-password@127.0.0.1:5432/nexora_test

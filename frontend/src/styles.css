@@ -2,11 +2,11 @@
 
 :root {
   --nx-font-heading:
-    "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system,
-    sans-serif;
+    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter Variable",
+    "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --nx-font-body:
-    "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
-    sans-serif;
+    "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system,
+    BlinkMacSystemFont, sans-serif;
   --nx-font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     monospace;
@@ -256,48 +256,58 @@
     @apply bg-indigo-50 font-semibold text-indigo-700;
   }
 
-  /* Transitional storefront classes preserved for Checkpoint 15.3 */
+  /* Storefront, catalogue & product detail */
   .shop-hero {
-    @apply grid overflow-hidden rounded-2xl bg-slate-900 text-white lg:grid-cols-[1fr_1fr];
+    @apply grid overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 text-white shadow-sm lg:grid-cols-[1.1fr_0.9fr];
   }
   .hero-copy {
-    @apply flex flex-col justify-center p-6 sm:p-11 xl:p-16;
+    @apply flex flex-col justify-center p-6 sm:p-10 xl:p-14;
   }
   .hero-image {
-    @apply h-60 w-full object-cover sm:h-80 lg:h-full;
+    @apply h-64 w-full object-cover sm:h-80 lg:h-full;
     background: #1e293b;
   }
   .hero-search {
-    @apply flex items-center gap-2 rounded-xl bg-white p-1.5 text-slate-900;
+    @apply flex items-center gap-2 rounded-xl bg-white p-1.5 text-slate-900 shadow-sm;
   }
   .hero-search input {
-    @apply min-w-0 flex-1 rounded-lg px-2 py-2 text-sm sm:px-3;
+    @apply min-w-0 flex-1 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none;
   }
   .hero-search button {
-    @apply rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700;
+    @apply rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700;
   }
   .domain-grid {
-    @apply grid gap-3 sm:grid-cols-2;
+    @apply grid gap-4 sm:grid-cols-2;
   }
   .domain-tile {
-    @apply flex min-h-20 items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-xl font-semibold text-slate-900 hover:border-indigo-300 hover:bg-indigo-50/40 sm:px-7 sm:text-2xl;
+    @apply flex min-h-20 items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-lg font-semibold text-slate-900 hover:border-indigo-300 hover:bg-indigo-50/40 sm:px-6 sm:text-xl;
     font-family: var(--nx-font-heading);
+    box-shadow: var(--nx-shadow-sm);
     transition:
       border-color var(--nx-duration) var(--nx-ease),
-      background-color var(--nx-duration) var(--nx-ease);
+      background-color var(--nx-duration) var(--nx-ease),
+      box-shadow var(--nx-duration) var(--nx-ease);
+  }
+  .domain-tile:hover {
+    box-shadow: var(--nx-shadow-md);
   }
   .domain-home {
     @apply bg-white;
   }
   .catalog-grid {
-    @apply grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4;
+    @apply grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4;
   }
   .product-card {
-    @apply min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white hover:border-indigo-300;
+    @apply flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white hover:border-indigo-300;
     box-shadow: var(--nx-shadow-sm);
     transition:
       border-color var(--nx-duration) var(--nx-ease),
-      box-shadow var(--nx-duration) var(--nx-ease);
+      box-shadow var(--nx-duration) var(--nx-ease),
+      transform var(--nx-duration) var(--nx-ease);
+  }
+  .product-card:hover {
+    box-shadow: var(--nx-shadow-md);
+    transform: translateY(-1px);
   }
   .product-media {
     @apply relative grid min-h-32 place-items-center overflow-hidden bg-slate-100;
@@ -305,6 +315,10 @@
   }
   .product-media img {
     @apply absolute inset-0 h-full w-full object-cover;
+    transition: transform var(--nx-duration) var(--nx-ease);
+  }
+  .product-card:hover .product-media img {
+    transform: scale(1.02);
   }
   .media-pc {
     @apply bg-slate-100;
@@ -313,26 +327,26 @@
     @apply bg-slate-100;
   }
   .placeholder {
-    @apply grid justify-items-center gap-2 px-1 py-3 text-center text-xs text-slate-500;
+    @apply grid justify-items-center gap-2 px-2 py-3 text-center text-xs text-slate-500;
   }
   .placeholder-mark {
     @apply text-4xl leading-none sm:text-5xl;
   }
   .shop-layout {
-    @apply grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)];
+    @apply grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)];
   }
   .catalog-filters {
-    @apply gap-3 rounded-xl;
+    @apply gap-3.5 rounded-xl lg:sticky lg:top-20;
   }
   .detail-layout {
-    @apply grid items-start gap-6 lg:grid-cols-2;
+    @apply grid items-start gap-8 lg:grid-cols-[1.05fr_0.95fr];
   }
   .detail-layout > div > .product-media {
-    @apply rounded-xl;
+    @apply rounded-2xl border border-slate-200;
   }
   .spec-list > div,
   .spec-list > li {
-    @apply flex justify-between gap-4 border-b border-slate-200 py-2 text-sm;
+    @apply flex justify-between gap-4 border-b border-slate-200 py-2.5 text-sm;
   }
   .spec-list dd {
     @apply text-right font-semibold text-slate-900;
@@ -340,6 +354,7 @@
   }
   .offer-row {
     @apply grid items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:p-5;
+    box-shadow: var(--nx-shadow-sm);
   }
   .platform-metrics {
     @apply grid grid-cols-2 gap-3 sm:grid-cols-5;

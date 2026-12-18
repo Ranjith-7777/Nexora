@@ -184,7 +184,7 @@ jobs:
           API_PID=$!
           python -m nexora.twins.worker &
           WORKER_PID=$!
-          npm --prefix frontend run preview -- --host 127.0.0.1 --port 4173 --strictPort &
+          (cd frontend && npx vite preview --host 127.0.0.1 --port 4173 --strictPort) &
           WEB_PID=$!
           trap "kill $API_PID $WORKER_PID $WEB_PID || true" EXIT
           READY=0

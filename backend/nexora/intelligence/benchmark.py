@@ -67,6 +67,28 @@ INDEPENDENT_INTENTS = {
     "decorative-accessories": "Small finishing accent to place on a nightstand",
 }
 
+GENERALIZATION_INTENTS = {
+    "processors": "Fast number crunching for a budget desktop that runs simulations",
+    "graphics-cards": "Make high resolution video exports finish sooner and increase gaming FPS",
+    "motherboards": "Where do the expansion slots and USB headers connect?",
+    "ram": "Keep my browser and virtual machines responsive at the same time",
+    "storage": "A nonvolatile place for my growing photo archive and operating system",
+    "power-supplies": "Convert wall electricity for the components of a gaming rig",
+    "cabinets": "Something sturdy to assemble all my desktop components inside",
+    "cooling-systems": "Dissipate excess warmth from the silicon chip under load",
+    "monitors": "A larger view of my spreadsheets and photo editing workspace",
+    "peripherals": "I want to control my PC and write messages quickly",
+    "beds": "Furniture for overnight guests to lie down and rest",
+    "sofas": "A shared cushioned spot in the lounge for family gatherings",
+    "tables": "A raised surface to eat dinner or spread out a puzzle",
+    "chairs": "One person's seat with back support for the dining area",
+    "wardrobes": "Hide a collection of coats and outfits behind doors",
+    "rugs": "Something patterned underneath the feet in the lounge",
+    "lighting": "Brighten a dim study area after sunset",
+    "shelves": "Arrange my novels in rows along a wall",
+    "decorative-accessories": "A little ornament to finish the look of a room",
+}
+
 
 def metrics(answers, relevant):
     hits = [int(answer in relevant) for answer in answers[:10]]
@@ -190,20 +212,24 @@ def dataset(db):
                 "split": "evaluation",
             }
         )
-    for category, intent in INDEPENDENT_INTENTS.items():
-        records.append(
-            {
-                "id": f"independent-{category}",
-                "modality": "independent_text",
-                "text": intent,
-                "reference": None,
-                "relevant": sorted(by_category[category]),
-                "filters": {},
-                "judgment": "Canonical category membership for a separately authored functional paraphrase",
-                "difficulty": "hard",
-                "split": "evaluation",
-            }
-        )
+    for cohort, intents in (
+        ("independent_text", INDEPENDENT_INTENTS),
+        ("generalization_text", GENERALIZATION_INTENTS),
+    ):
+        for category, intent in intents.items():
+            records.append(
+                {
+                    "id": f"{cohort}-{category}",
+                    "modality": cohort,
+                    "text": intent,
+                    "reference": None,
+                    "relevant": sorted(by_category[category]),
+                    "filters": {},
+                    "judgment": "Canonical category membership for a separately authored functional paraphrase",
+                    "difficulty": "hard",
+                    "split": "evaluation",
+                }
+            )
     for view in views:
         category = view["category"]
         if CATEGORIES[category].domain != "home" or not view["synthetic"]:
@@ -256,14 +282,28 @@ def run(factory, encoder, settings, keyword_only=False):
             "semantic",
             "constraint",
             "independent_text",
+            "generalization_text",
         }:
             continue
         with factory() as db:
-            if modality in {"keyword", "semantic", "constraint", "independent_text"}:
+            if modality in {
+                "keyword",
+                "semantic",
+                "constraint",
+                "independent_text",
+                "generalization_text",
+            }:
                 methods = (
                     ("keyword",)
                     if keyword_only
-                    else ("keyword", "semantic", "hybrid", "rrf", "adaptive")
+                    else (
+                        "keyword",
+                        "semantic",
+                        "hybrid",
+                        "rrf",
+                        "adaptive",
+                        "functional",
+                    )
                 )
                 image = None
             elif modality == "scene":
@@ -344,7 +384,7 @@ def run(factory, encoder, settings, keyword_only=False):
                         query=query,
                         image=image,
                         method=method
-                        if method in {"semantic", "rrf", "adaptive"}
+                        if method in {"semantic", "rrf", "adaptive", "functional"}
                         else "hybrid",
                         fusion="embedding" if method == "embedding_fusion" else "score",
                         image_catalogue={"demo-chairs-01", "demo-graphics-cards-01"}

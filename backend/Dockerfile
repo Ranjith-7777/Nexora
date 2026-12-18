@@ -19,7 +19,7 @@ COPY frontend/public/marketplace-cover.jpg ./marketplace-cover.jpg
 ENV NEXORA_CATALOGUE_IMAGES=/app/demo
 USER nexora
 EXPOSE 8000
-CMD ["uvicorn", "nexora.main:create_app", "--factory", "--host", "0.0.0.0"]
+CMD ["uvicorn", "nexora.main:create_app", "--factory", "--host", "0.0.0.0", "--no-access-log"]
 
 FROM dependencies AS intelligence-dependencies
 RUN --mount=type=cache,target=/root/.cache/pip pip install --index-url https://download.pytorch.org/whl/cpu torch==2.13.0 torchvision==0.28.0 \
@@ -30,4 +30,4 @@ COPY --from=runtime /app /app
 ENV NEXORA_CATALOGUE_IMAGES=/app/demo
 USER nexora
 EXPOSE 8000
-CMD ["uvicorn", "nexora.main:create_app", "--factory", "--host", "0.0.0.0"]
+CMD ["uvicorn", "nexora.main:create_app", "--factory", "--host", "0.0.0.0", "--no-access-log"]

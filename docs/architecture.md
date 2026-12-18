@@ -31,6 +31,7 @@ account management, and seller approval. See the
 | 13. Visual and Functional Product Substitution | Rank replacements against role, appearance, compatibility, and user preferences. |
 | 14. Programmable Shopping Contracts | Store versioned budget, substitution, and approval policies that govern permitted actions. |
 | 15. Post-Purchase Mission Recovery | Replan after a return, delay, defect, or seller cancellation within the applicable policy. |
+| 16. Reverse Marketplace | Customers publish requests and compare validated seller proposals. |
 | 17. Collaborative Seller Fulfillment | Coordinate vendors on reservations, delivery windows, and exceptions with scoped access. |
 | 18. Unified Multi-Vendor Checkout | Present one review flow and group seller-specific orders and tracking under the parent checkout. |
 | 19. Failure-Resilient Transactions | Apply idempotency, durable state, retries, and compensations across partial failures. |
@@ -168,8 +169,11 @@ An Alembic job runs before the API starts.
 | 6. Bundle optimization | Integer CP-SAT offer selection, approved compatibility, reusable items and measured comparison with the previous search. |
 | 7. Shopping Mission Control | Versioned private goals, explicit approval, shared simulated checkout, and requirement-level progress. See [missions](missions.md). |
 | 8. Shopping Time Machine | Replay mission events, compare recorded bundle evidence and restore requirements to a new draft. See [history replay and explanations](time-machine.md). |
-| Later. Durable orchestration | Mission control, revision replay, programmable contracts, digital twin, self-healing and post-purchase recovery. Exercise partial failures and recovery under injected faults. |
-| Later. Multi-seller coordination | Collaborative fulfillment, seller optimization, unified multi-vendor checkout, and failure-resilient seller order coordination. Verify audited seller boundaries and compensation before expanding integrations. |
+| 9. Shopping Digital Twin | Transactional queue, independent projection worker, live risks, history and measured geometry. |
+| 10. Recovery | Constraint-aware replacement proposals, explicit approval and idempotent simulated recovery. |
+| 11. Programmable contracts | Typed rules, authorization, simulation and execution ledger. |
+| 12. Multi-seller coordination | Reverse marketplace, collaborative fulfillment, seller optimization, unified multi-vendor checkout and resilient coordination. |
+| 13–14. Hardening and validation | Security, performance, reliability, UI, deployment and final engineering evidence. |
 
 ## Testing strategy
 

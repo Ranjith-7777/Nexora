@@ -113,7 +113,9 @@ def compatibility_key(option):
     return option.product.product_id if option.listing_id else option.product.id
 
 
-def solve_cp(pools, data, retained, room, validate, *, time_limit=3.0):
+def solve_cp(
+    pools, data, retained, room, validate, *, time_limit=3.0, fixed_sellers=frozenset()
+):
     deadline = monotonic() + time_limit
     model = cp_model.CpModel()
     evidence = Compatibility()
@@ -160,8 +162,10 @@ def solve_cp(pools, data, retained, room, validate, *, time_limit=3.0):
     for item_id, group in owners.items():
         model.add(sum(group) <= int(item_id not in retained_ids))
 
-    seller_flags = []
-    for i, group in enumerate(vendors.values()):
+    seller_flags = [model.new_constant(1) for _ in fixed_sellers]
+    for i, (seller, group) in enumerate(vendors.items()):
+        if seller in fixed_sellers:
+            continue
         flag = model.new_bool_var(f"seller_{i}")
         model.add_max_equality(flag, group)
         seller_flags.append(flag)
@@ -263,7 +267,10 @@ def solve_cp(pools, data, retained, room, validate, *, time_limit=3.0):
                     options,
                     sum((option.price for option in options), Decimal("0.00")),
                     max((option.days for option in options), default=0),
-                    len({option.seller_id for option in options if option.listing_id}),
+                    len(
+                        set(fixed_sellers)
+                        | {option.seller_id for option in options if option.listing_id}
+                    ),
                     sum(option.preferences for option in options)
                     + sum(item["matches"] for item in report["preferences"]),
                     len(retained)

@@ -1,0 +1,242 @@
+﻿{
+  "stock": {
+    "expected_feasible": true,
+    "median_wall_ms": 119.37,
+    "max_wall_ms": 223.41,
+    "discovery_rate": 1.0,
+    "runs": [
+      {
+        "wall_ms": 223.41,
+        "proposal_ms": 34.58,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 119.37,
+        "proposal_ms": 36.36,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 125.01,
+        "proposal_ms": 40.59,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 106.29,
+        "proposal_ms": 32.3,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 100.4,
+        "proposal_ms": 32.32,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      }
+    ]
+  },
+  "price": {
+    "expected_feasible": true,
+    "median_wall_ms": 106.27,
+    "max_wall_ms": 115.7,
+    "discovery_rate": 1.0,
+    "runs": [
+      {
+        "wall_ms": 99.58,
+        "proposal_ms": 34.47,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 106.78,
+        "proposal_ms": 37.16,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 97.59,
+        "proposal_ms": 32.96,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 115.7,
+        "proposal_ms": 37.37,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 106.27,
+        "proposal_ms": 33.79,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      }
+    ]
+  },
+  "delay": {
+    "expected_feasible": true,
+    "median_wall_ms": 106.3,
+    "max_wall_ms": 108.91,
+    "discovery_rate": 1.0,
+    "runs": [
+      {
+        "wall_ms": 98.68,
+        "proposal_ms": 32.09,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 106.3,
+        "proposal_ms": 36.5,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 108.81,
+        "proposal_ms": 34.56,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 90.34,
+        "proposal_ms": 30.56,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 108.91,
+        "proposal_ms": 35.62,
+        "solver_status": "OPTIMAL",
+        "alternatives": 1,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      }
+    ]
+  },
+  "reservation_expiry": {
+    "expected_feasible": true,
+    "median_wall_ms": 113.23,
+    "max_wall_ms": 124.67,
+    "discovery_rate": 1.0,
+    "runs": [
+      {
+        "wall_ms": 113.23,
+        "proposal_ms": 40.54,
+        "solver_status": "OPTIMAL",
+        "alternatives": 2,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 124.67,
+        "proposal_ms": 41.88,
+        "solver_status": "OPTIMAL",
+        "alternatives": 2,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 111.47,
+        "proposal_ms": 41.86,
+        "solver_status": "OPTIMAL",
+        "alternatives": 2,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 105.46,
+        "proposal_ms": 39.18,
+        "solver_status": "OPTIMAL",
+        "alternatives": 2,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 119.56,
+        "proposal_ms": 41.74,
+        "solver_status": "OPTIMAL",
+        "alternatives": 2,
+        "verified_feasible": true,
+        "hard_constraint_violations": 0
+      }
+    ]
+  },
+  "no_alternative": {
+    "expected_feasible": false,
+    "median_wall_ms": 108.91,
+    "max_wall_ms": 131.83,
+    "discovery_rate": 0.0,
+    "runs": [
+      {
+        "wall_ms": 100.93,
+        "proposal_ms": 30.5,
+        "solver_status": "INFEASIBLE",
+        "alternatives": 0,
+        "verified_feasible": false,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 117.7,
+        "proposal_ms": 40.86,
+        "solver_status": "INFEASIBLE",
+        "alternatives": 0,
+        "verified_feasible": false,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 108.85,
+        "proposal_ms": 32.84,
+        "solver_status": "INFEASIBLE",
+        "alternatives": 0,
+        "verified_feasible": false,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 131.83,
+        "proposal_ms": 38.26,
+        "solver_status": "INFEASIBLE",
+        "alternatives": 0,
+        "verified_feasible": false,
+        "hard_constraint_violations": 0
+      },
+      {
+        "wall_ms": 108.91,
+        "proposal_ms": 28.72,
+        "solver_status": "INFEASIBLE",
+        "alternatives": 0,
+        "verified_feasible": false,
+        "hard_constraint_violations": 0
+      }
+    ]
+  }
+}

@@ -236,3 +236,54 @@ Remaining measured limits are the independent paraphrase cohort, the
 synthetic visual ground truth and the optimizer's disclosed candidate and
 time bounds. See the [retrieval audit](docs/retrieval-hardening.md) and
 [solver comparison](docs/solver-hardening.md).
+
+## Handover and Phase 9
+
+The independent checkout audit is in [project-audit.md](docs/project-audit.md).
+The unchanged baseline passed 55 real-model backend tests and eight browser
+tests after Docker Desktop was restarted. Phase 9 added durable queue
+processing, versioned twin observations, risk and dependency evidence, and
+interactive PC and measured room layouts. Revision 0006 migrated the
+existing database with no schema drift. All 57 backend and eight browser
+tests passed, including actual stock and price changes, worker retry,
+duplicate projection suppression, and the browser twin after fulfillment.
+Ruff, ESLint, Prettier, TypeScript and production build passed. All six
+Compose runtime services were healthy, including the independent worker.
+
+## Phase 10 — Autonomous recovery
+
+Revision 0007 adds versioned recovery proposals driven by twin risks.
+Coverage includes stock, price, delivery, reservation expiry, cancellation,
+partial fulfillment, no alternatives, stale concurrent inventory and retry.
+The customer explicitly approves and applies new simulated purchases.
+All 60 backend tests and nine browser tests passed. The browser exercised
+automatic proposal generation after a stock change, approval and application.
+The [recovery benchmark](docs/recovery.md) found verified alternatives in
+20/20 feasible runs, with zero measured hard constraints violated and
+223.41 ms maximum proposal wall time. The infeasible case returned no
+bundle in five runs. Simultaneous application reused one checkout.
+
+## Phase 11 — Programmable shopping contracts
+
+Revision 0008 adds typed policy versions and evaluation history. Explicit
+authorization binds the current approved bundle, spending cap, expiry and
+delivery address. Worker-driven evaluation executes only authorized
+simulated purchases, or records a mission notification.
+Revocation, conflicting rules, waiting conditions and idempotence are
+covered by tests. The initial Phase 11 gate passed 62 real-model backend
+tests and ten Playwright tests, with migration drift and Compose health
+checks passing. See [contracts](docs/contracts.md).
+
+The expanded contract gate subsequently passed 63 real-model backend tests.
+
+## Phase 12 — Reverse marketplace and transaction orchestration
+
+Revision 0009 delivers buyer requirement requests, invitations, seller-owned
+bids, constrained cross-seller compositions, explicit acceptance, bounded
+idempotent simulated attempts and compensating cancellation. The integration
+test exercises two sellers, an actual simulated decline and successful retry,
+duplicate attempts, and cancellation of both orders. All 64 real-model
+backend tests and 11 Playwright journeys passed, including the mobile buyer
+request and seller bid flow. Ruff, ESLint, TypeScript and Vite passed. The
+intelligence Compose stack is healthy and Alembic reports no schema drift.
+See [sourcing](docs/sourcing.md).

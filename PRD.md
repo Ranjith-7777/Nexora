@@ -25,10 +25,9 @@ tracks budgets, simulated orders and fulfillment against specific requirements.
 Phase 8 makes the decision history replayable and allows a customer to compare
 plan evidence and restore older requirements as a new draft.
 
-Later phases cover cart recovery,
-shopping contracts, revision replay, digital twins and resilient multi-vendor
-fulfillment. Reverse bidding, buyer-request auctions, and manual seller
-quotation workflows are permanently excluded. Payments remain simulated.
+Phase 9 adds continuous digital twin observations. Subsequent phases cover
+cart and mission recovery, shopping contracts, reverse marketplace requests,
+seller offers and resilient multi-vendor fulfillment. Payments remain simulated.
 
 See [architecture](docs/architecture.md), [roadmap](PLANS.md) and
 [progress](PROGRESS.md).

@@ -3,12 +3,16 @@ from alembic import context
 from nexora.catalog import models as catalog_models
 from nexora.commerce import models as commerce_models
 from nexora.compatibility import models as compatibility_models
+from nexora.contracts import models as contract_models
 from nexora.core.config import Settings
 from nexora.db.base import Base
 from nexora.db.session import database_engine
 from nexora.identity import models as identity_models
 from nexora.intelligence import models as intelligence_models
 from nexora.missions import models as mission_models
+from nexora.recovery import models as recovery_models
+from nexora.sourcing import models as sourcing_models
+from nexora.twins import models as twin_models
 
 # Import the modules so every owned table is registered on Base.
 assert (
@@ -18,6 +22,10 @@ assert (
     is intelligence_models.Base
     is compatibility_models.Base
     is mission_models.Base
+    is recovery_models.Base
+    is contract_models.Base
+    is sourcing_models.Base
+    is twin_models.Base
     is Base
 )
 

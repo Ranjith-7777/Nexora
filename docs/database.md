@@ -216,6 +216,8 @@ uses composite foreign keys to require the same owner on both sides.
 Revision `0005` adds shopping missions, immutable plan versions, sequenced
 mission events, and checkout links. The history projection reads these
 existing records without adding a schema revision.
+Revision `0006` adds the twin queue and immutable observations, and revision
+`0007` adds versioned recovery proposals and explicit application records.
 Compose waits for healthy PostgreSQL, runs the revisions in
 its `migrate` job, then starts the API. SQLAlchemy uses a pre-ping connection
 pool. A request gets one transaction, commits before the HTTP response is

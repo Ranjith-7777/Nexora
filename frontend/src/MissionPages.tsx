@@ -807,6 +807,15 @@ export function MissionDetailPage() {
       <Link className="text-link ml-4" to={`/missions/${mission.id}/history`}>
         Shopping Time Machine
       </Link>
+      <Link className="text-link ml-4" to={`/missions/${mission.id}/twin`}>
+        Shopping Digital Twin
+      </Link>
+      <Link className="text-link ml-4" to={`/missions/${mission.id}/contracts`}>
+        Shopping Contracts
+      </Link>
+      <Link className="text-link ml-4" to={`/missions/${mission.id}/sourcing`}>
+        Seller requests
+      </Link>
       <header>
         <h1 className="font-serif text-5xl">{mission.title}</h1>
         <p className="mt-2">{mission.intent}</p>

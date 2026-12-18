@@ -1,0 +1,1 @@
+"""Durable shopping mission projections."""

@@ -42,14 +42,40 @@ fresh approval required for a simulated purchase.
 
 See the [history and explanations guide](docs/time-machine.md).
 
-## Later phases
+## Phase 9 — Shopping Digital Twin
 
-1. Add a separate Celery process and transactional outbox with the first
-   durable workflow. Introduce event-driven stock changes, a shopping digital
-   twin, and recovery policies as their use cases arrive.
-2. Extend the current simulated multi-seller checkout with independent vendor
-   reconciliation, compensation, and recovery when transactions cross service
-   boundaries. Keep real payment integration separately authorized.
+Persist synchronized mission observations using a transactional PostgreSQL
+queue, independent worker, version history, risk detection and interactive
+PC and measured room views.
+
+Delivered and verified at revision 0006. See [digital twin](docs/digital-twin.md).
+
+## Phase 10 — Self-healing cart and mission recovery
+
+Generate and version constrained substitutions from disruptions; retain
+committed products, validate current spend and obtain explicit approval.
+Measure idempotence, feasible-fixture discovery and proposal latency.
+
+Delivered and verified at revision 0007. See [recovery](docs/recovery.md).
+
+## Phase 11 — Programmable shopping contracts
+
+Version typed authorization rules with limits, simulation, evaluation and
+idempotent execution history.
+
+Delivered and verified at revision 0008. See [contracts](docs/contracts.md).
+
+## Phase 12 — Reverse marketplace and transaction orchestration
+
+Add customer requests, seller offers, explicit acceptance and unified
+checkout with auditable reservation, compensation and reconciliation.
+
+Delivered and verified at revision 0009. See [sourcing](docs/sourcing.md).
+
+## Phases 13–14 — Hardening and final delivery
+
+Complete security, performance, retrieval generalization, observability,
+testing, responsive design, deployment, documentation and engineering validation.
 
 ## Identity and operations
 

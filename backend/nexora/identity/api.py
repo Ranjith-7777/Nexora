@@ -102,15 +102,19 @@ def register(data: Registration, db: DatabaseSession) -> User:
 @router.post("/auth/login", response_model=UserView)
 def login(
     credentials: Login,
+    request: Request,
     db: DatabaseSession,
     response: Response,
     settings: AppSettings,
     access: AccessCookie = None,
     refresh: RefreshCookie = None,
 ) -> User:
+    throttle = request.app.state.login_throttle
+    key = throttle.acquire(str(credentials.email))
     user = service.verify_login(db, credentials)
     if user is None:
         raise HTTPException(401, "Email or password is incorrect")
+    throttle.clear(key)
     service.revoke_session(db, access, refresh)
     write_cookies(response, service.start_session(db, user, settings), settings)
     return user

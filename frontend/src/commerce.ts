@@ -105,7 +105,7 @@ const currency = new Intl.NumberFormat("en-IN", {
 export const inr = (value: string) => currency.format(Number(value));
 export const fieldLabel = (key: string) => key.replaceAll("_", " ");
 
-export function useRemote<T>(path: string) {
+export function useRemote<T>(path: string, retainDuringReload = false) {
   const [revision, setRevision] = useState(0);
   const request = `${path}|${revision}`;
   const [result, setResult] = useState<{
@@ -127,7 +127,11 @@ export function useRemote<T>(path: string) {
     };
   }, [path, request]);
   return {
-    data: result?.request === request ? result.data : undefined,
+    data:
+      result?.request === request ||
+      (retainDuringReload && result?.request.startsWith(`${path}|`))
+        ? result?.data
+        : undefined,
     error: result?.request === request ? result.error : undefined,
     loading: result?.request !== request,
     reload: () => setRevision((value) => value + 1),

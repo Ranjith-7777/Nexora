@@ -54,6 +54,21 @@ services:
       postgres:
         condition: service_healthy
 
+  twin-worker:
+    image: nexora-api:local
+    pull_policy: never
+    environment: *backend-environment
+    command: ["python", "-m", "nexora.twins.worker"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; from time import time; assert time() - Path('/tmp/nexora-twin-heartbeat').stat().st_mtime < 60"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   postgres:
     image: pgvector/pgvector:pg16
     environment:

@@ -37,7 +37,9 @@ class TextSearch(SearchFilters):
     query: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
     ]
-    method: Literal["semantic", "hybrid", "rrf", "adaptive"] = "adaptive"
+    method: Literal["semantic", "hybrid", "rrf", "adaptive", "functional"] = (
+        "functional"
+    )
 
 
 class ImageSearch(SearchFilters):

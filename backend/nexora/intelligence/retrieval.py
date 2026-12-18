@@ -5,7 +5,12 @@ from math import sqrt
 from sqlalchemy import func, select
 
 from nexora.catalog.service import catalogue_statement, product_views
-from nexora.intelligence.lexical import attribute_scores, category_intent, full_text
+from nexora.intelligence.lexical import (
+    attribute_scores,
+    category_intent,
+    full_text,
+    functional_intent,
+)
 from nexora.intelligence.models import ProductEmbedding
 from nexora.intelligence.text import product_text
 
@@ -48,7 +53,7 @@ def retrieve(
     query="",
     image=None,
     image_weight=0.65,
-    method="adaptive",
+    method="functional",
     fusion="score",
     image_catalogue=None,
 ):
@@ -112,11 +117,19 @@ def retrieve(
         else {}
     )
     candidates = visual.keys() if image_vector else semantic.keys()
-    inferred = category_intent(query) if method == "adaptive" else None
-    text_rank = full_text(db, ids, query) if method == "adaptive" and query else {}
-    structured = (
-        attribute_scores(query, eligible) if method == "adaptive" and query else {}
-    )
+    adaptive = method in {"adaptive", "functional"}
+    inferred = category_intent(query) if adaptive else None
+    inferred_from = "product_noun" if inferred else None
+    if method == "functional" and text_vector and not inferred and not image_vector:
+        inferred = functional_intent(
+            encoder,
+            identity,
+            text_vector,
+            {view["category"] for view in eligible.values()},
+        )
+        inferred_from = "semantic_purpose" if inferred else None
+    text_rank = full_text(db, ids, query) if adaptive and query else {}
+    structured = attribute_scores(query, eligible) if adaptive and query else {}
     semantic_rank = {
         key: position
         for position, key in enumerate(
@@ -161,7 +174,7 @@ def retrieve(
                 text_score if method == "semantic" else 0.8 * text_score + 0.2 * lexical
             )
         category_match = inferred is not None and view["category"] == inferred
-        if method == "adaptive" and query:
+        if adaptive and query:
             # Dense evidence remains within each category and dominates when no
             # unambiguous product noun was recognized.
             score += (0.20 if category_match else 0) + min(
@@ -185,6 +198,7 @@ def retrieve(
                     "in_stock": True,
                     "eligible_offers": offer_counts[key],
                     "inferred_category": inferred,
+                    "inferred_category_source": inferred_from,
                     "category_match": category_match,
                     "full_text_rank": round(float(text_rank.get(key, 0)), 5),
                     "soft_attribute_matches": structured.get(key, 0),

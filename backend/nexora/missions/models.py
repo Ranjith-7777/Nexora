@@ -37,7 +37,7 @@ class Mission(Identified, Created, Base):
     intent: Mapped[str] = mapped_column(Text)
     budget: Mapped[Decimal] = mapped_column(MONEY)
     deadline: Mapped[date]
-    state: Mapped[str] = mapped_column(String(24), server_default="DRAFT")
+    state: Mapped[str] = mapped_column(String(24), server_default="DRAFT", index=True)
     revision: Mapped[int] = mapped_column(server_default="1")
     approved_version: Mapped[int | None]
     requirements: Mapped[dict] = mapped_column(JSONB)

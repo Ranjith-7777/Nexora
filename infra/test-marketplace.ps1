@@ -6,6 +6,7 @@ $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $network = 'nexora-e2e-' + [guid]::NewGuid().ToString('N').Substring(0, 10)
 $db = $null
 $backend = $null
+$twinWorker = $null
 $frontend = $null
 $createdNetwork = $false
 $original = @{}
@@ -80,6 +81,8 @@ engine.dispose()
     $backend = docker run --rm -d --network $network --network-alias backend @dbEnv @aiEnv `
         -e NEXORA_PUBLIC_ORIGIN nexora-api:local
     if ($LASTEXITCODE -ne 0) { throw 'Could not start test backend' }
+    $twinWorker = docker run --rm -d --network $network @dbEnv nexora-api:local python -m nexora.twins.worker
+    if ($LASTEXITCODE -ne 0) { throw 'Could not start test twin worker' }
     $ready = $false
     for ($attempt = 0; $attempt -lt 15; $attempt++) {
         try {
@@ -95,6 +98,7 @@ engine.dispose()
         if ($LASTEXITCODE -ne 0) { throw 'Playwright marketplace tests failed' }
     } finally { Pop-Location }
 } finally {
+    if ($twinWorker) { docker stop $twinWorker | Out-Null }
     if ($backend) { docker stop $backend | Out-Null }
     if ($frontend) { docker stop $frontend | Out-Null }
     if ($db) { docker stop $db | Out-Null }

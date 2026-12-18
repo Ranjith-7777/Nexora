@@ -30,7 +30,7 @@ TRANSITIONS = {
     "APPROVED": {"DRAFT", "PLANNING", "PURCHASING", "FULFILLED", "CANCELLED"},
     "PURCHASING": {"PARTIALLY_FULFILLED", "FULFILLED", "AT_RISK", "FAILED"},
     "PARTIALLY_FULFILLED": {"FULFILLED", "AT_RISK"},
-    "AT_RISK": {"PARTIALLY_FULFILLED", "FULFILLED", "CANCELLED"},
+    "AT_RISK": {"PURCHASING", "PARTIALLY_FULFILLED", "FULFILLED", "CANCELLED"},
     "FAILED": {"DRAFT", "PLANNING", "CANCELLED"},
     "FULFILLED": set(),
     "CANCELLED": set(),
@@ -450,7 +450,11 @@ def financials(db, mission, orders=None):
     }
 
 
-def purchase(db, mission, data):
+def purchase(db, mission, data, *, sourced=False):
+    from nexora.sourcing import service as sourcing
+
+    if not sourced and sourcing.requires_orchestration(db, mission, data.version):
+        raise HTTPException(409, "Use the accepted seller composition checkout")
     scope = f"{mission.id}:{data.version}"
     checkout_input = CheckoutInput(
         address_id=data.address_id,
@@ -603,7 +607,7 @@ def reconcile(db, mission, orders=None):
             {"version": mission.approved_version},
             dedupe="completed",
         )
-    elif delayed or any(order.status == "cancelled" for order in orders):
+    elif delayed or any(item["status"] == "cancelled" for item in progress):
         move(db, mission, "AT_RISK")
         event(
             db,
@@ -614,6 +618,12 @@ def reconcile(db, mission, orders=None):
         )
     elif satisfied:
         move(db, mission, "PARTIALLY_FULFILLED")
+    elif (
+        mission.state == "AT_RISK"
+        and progress
+        and all(item["status"] in {"ordered", "shipped"} for item in progress)
+    ):
+        move(db, mission, "PURCHASING")
 
 
 def observe_order(db, order):
@@ -644,6 +654,9 @@ def observe_order(db, order):
             details["refund"] = format(sum(amounts, Decimal(0)), ".2f")
         event(db, mission, kind, details, dedupe=f"{kind}:{order.id}")
     reconcile(db, mission)
+    from nexora.sourcing import service as sourcing
+
+    sourcing.reconcile(db, mission)
 
 
 def cancel(db, mission):

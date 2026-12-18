@@ -15,6 +15,10 @@ import {
   NewMissionPage,
 } from "./MissionPages";
 import { MissionHistoryPage } from "./MissionHistoryPage";
+import { TwinPage } from "./TwinPage";
+import { RecoveryPage } from "./RecoveryPage";
+import { ContractsPage } from "./ContractsPage";
+import { SellerSourcingPage, SourcingPage } from "./SourcingPage";
 import { IntelligencePage } from "./IntelligencePage";
 import { CataloguePage, ProductPage, ShopHome } from "./CatalogPages";
 import {
@@ -220,6 +224,22 @@ export function App() {
             <Route path="/missions" element={<MissionListPage />} />
             <Route path="/missions/new" element={<NewMissionPage />} />
             <Route
+              path="/missions/:missionId/twin"
+              element={<TwinPage key={location.pathname} />}
+            />
+            <Route
+              path="/missions/:missionId/recovery"
+              element={<RecoveryPage key={location.pathname} />}
+            />
+            <Route
+              path="/missions/:missionId/contracts"
+              element={<ContractsPage key={location.pathname} />}
+            />
+            <Route
+              path="/missions/:missionId/sourcing"
+              element={<SourcingPage key={location.pathname} />}
+            />
+            <Route
               path="/missions/:missionId/history"
               element={<MissionHistoryPage key={location.pathname} />}
             />
@@ -240,6 +260,7 @@ export function App() {
           </Route>
           <Route element={<Protected roles={["SELLER"]} />}>
             <Route path="/seller/marketplace" element={<SellerMarket />} />
+            <Route path="/seller/sourcing" element={<SellerSourcingPage />} />
             <Route
               path="/seller/inventory"
               element={<SellerMarket inventoryOnly />}

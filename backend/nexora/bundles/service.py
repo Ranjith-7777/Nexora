@@ -32,7 +32,13 @@ OFFER_LIMIT = 120
 SLOT_LIMIT = 32
 
 
-def offers(db: Session, data: OptimizationInput, categories: set[str]):
+def offers(
+    db: Session,
+    data: OptimizationInput,
+    categories: set[str],
+    *,
+    listing_allowlist=None,
+):
     base = (
         offer_query()
         .join(Category, Product.category_id == Category.id)
@@ -48,6 +54,8 @@ def offers(db: Session, data: OptimizationInput, categories: set[str]):
     )
     if data.allowed_seller_ids:
         base = base.where(SellerListing.seller_id.in_(data.allowed_seller_ids))
+    if listing_allowlist is not None:
+        base = base.where(SellerListing.id.in_(listing_allowlist))
     rows = {}
     captured = {}
     for category in sorted(categories):
@@ -241,12 +249,22 @@ def bundle_view(bundle, retained):
     }
 
 
-def optimize(db: Session, owner: UUID, data: OptimizationInput, *, baseline=False):
+def optimize(
+    db: Session,
+    owner: UUID,
+    data: OptimizationInput,
+    *,
+    baseline=False,
+    fixed_components=(),
+    fixed_sellers=(),
+    preferred_products=None,
+    allowed_by_slot=None,
+):
     started = perf_counter()
     if any(category_spec(slot.category).domain != data.domain for slot in data.slots):
         raise HTTPException(422, "Bundle slots must belong to the selected domain")
     room = data.room
-    retained = []
+    retained = list(fixed_components)
     if data.configuration_id:
         saved = find_private(db, Configuration, owner, data.configuration_id)
         if saved.domain != data.domain:
@@ -258,16 +276,25 @@ def optimize(db: Session, owner: UUID, data: OptimizationInput, *, baseline=Fals
             raise HTTPException(
                 404, "An item marked for replacement is missing from the configuration"
             )
-        retained = [
+        retained.extend(
             item for item in existing if item.id not in data.replace_owned_product_ids
-        ]
+        )
         room = room or RoomConstraints(**saved.requirements)
     room = room or RoomConstraints()
     if len(retained) + len(data.slots) > 30:
         raise HTTPException(422, "Bundles support at most 30 total products")
 
     categories = {slot.category for slot in data.slots}
-    listed, captured = offers(db, data, categories) if categories else ({}, {})
+    listing_allowlist = (
+        {key for keys in allowed_by_slot.values() for key in keys}
+        if allowed_by_slot is not None
+        else None
+    )
+    listed, captured = (
+        offers(db, data, categories, listing_allowlist=listing_allowlist)
+        if categories
+        else ({}, {})
+    )
     personal = defaultdict(list)
     if (
         data.reuse_owned or any(slot.owned_product_id for slot in data.slots)
@@ -291,6 +318,12 @@ def optimize(db: Session, owner: UUID, data: OptimizationInput, *, baseline=Fals
         placement = slot.placement.model_dump()
         required = {**room.must_match.get(slot.category, {}), **slot.must_match}
         for option in [*personal[slot.category], *listed[slot.category]]:
+            if (
+                allowed_by_slot is not None
+                and option.listing_id
+                and option.listing_id not in allowed_by_slot.get(index + 1, set())
+            ):
+                continue
             if slot.owned_product_id and (
                 option.listing_id or option.product.id != slot.owned_product_id
             ):
@@ -318,7 +351,13 @@ def optimize(db: Session, owner: UUID, data: OptimizationInput, *, baseline=Fals
                 replace(
                     option,
                     product=product,
-                    preferences=matches(attrs, slot.prefer),
+                    preferences=matches(attrs, slot.prefer)
+                    + (
+                        2
+                        if preferred_products
+                        and preferred_products.get(index + 1) == product.product_id
+                        else 0
+                    ),
                     slot_index=index + 1,
                 )
             )
@@ -348,7 +387,9 @@ def optimize(db: Session, owner: UUID, data: OptimizationInput, *, baseline=Fals
     bundles, diagnostics = (
         solve(pools, data, retained, validate)
         if baseline
-        else solve_cp(pools, data, retained, room, validate)
+        else solve_cp(
+            pools, data, retained, room, validate, fixed_sellers=set(fixed_sellers)
+        )
     )
     truncated = any(slot["truncated"] for slot in availability)
     if not baseline and truncated:

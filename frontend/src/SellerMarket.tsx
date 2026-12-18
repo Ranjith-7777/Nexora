@@ -271,6 +271,9 @@ export function SellerMarket({
         <Link className="secondary" to="/seller/orders">
           Seller orders
         </Link>
+        <Link className="secondary" to="/seller/sourcing">
+          Buyer requests
+        </Link>
       </nav>
       <Feedback error={error} message={message} />
       {!catalogue.data ? (

@@ -1,4 +1,4 @@
-param([string]$Python = (Join-Path $PSScriptRoot '..\.venv\Scripts\python.exe'), [switch]$Planner)
+param([string]$Python = (Join-Path $PSScriptRoot '..\.venv\Scripts\python.exe'), [switch]$Planner, [switch]$Recovery, [switch]$Generalization)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -33,6 +33,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Benchmark migration failed' }
     & $Python -m nexora.identity.cli seed-marketplace
     if ($LASTEXITCODE -ne 0) { throw 'Benchmark seed failed' }
+    if ($Recovery) {
+        $comparison = & $Python -m nexora.recovery.benchmark
+        if ($LASTEXITCODE -ne 0) { throw 'Recovery benchmark failed' }
+        $comparison | Set-Content -LiteralPath docs/recovery-benchmark.json -Encoding utf8
+        'Recovery results saved to docs/recovery-benchmark.json'
+        return
+    }
     if ($Planner) {
         $comparison = & $Python -m nexora.bundles.verification
         if ($LASTEXITCODE -ne 0) { throw 'Planner benchmark failed' }
@@ -42,12 +49,14 @@ try {
     }
     $index = & $Python -m nexora.intelligence.cli index
     if ($LASTEXITCODE -ne 0) { throw 'Index generation failed' }
-    $index | Set-Content -LiteralPath docs/embedding-generation-expanded.json -Encoding utf8
+    $indexPath = if ($Generalization) { 'docs/embedding-generation-phase13.json' } else { 'docs/embedding-generation-expanded.json' }
+    $index | Set-Content -LiteralPath $indexPath -Encoding utf8
     $index
     $benchmark = & $Python -m nexora.intelligence.benchmark
     if ($LASTEXITCODE -ne 0) { throw 'Retrieval benchmark failed' }
-    $benchmark | Set-Content -LiteralPath docs/benchmark-results-expanded.json -Encoding utf8
-    'Benchmark results saved to docs/benchmark-results-expanded.json'
+    $benchmarkPath = if ($Generalization) { 'docs/benchmark-results-phase13.json' } else { 'docs/benchmark-results-expanded.json' }
+    $benchmark | Set-Content -LiteralPath $benchmarkPath -Encoding utf8
+    "Benchmark results saved to $benchmarkPath"
 } finally {
     if ($container) { docker stop $container | Out-Null }
     foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }

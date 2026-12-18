@@ -35,6 +35,7 @@ async def test_health(client):
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "nexora-api"}
+    assert response.headers["X-Request-ID"]
 
 
 @pytest.mark.parametrize(
@@ -74,3 +75,15 @@ def test_invalid_environment_rejects_startup(monkeypatch):
 
     with pytest.raises(ValidationError, match="environment"):
         create_app()
+
+
+@pytest.mark.anyio
+async def test_api_logs_route_templates_without_private_values(client, caplog):
+    response = await client.get("/test/number/private-value?secret=private-query")
+    assert response.status_code == 422
+    failure = await client.get("/test/failure")
+    assert failure.status_code == 500
+    assert "private-value" not in caplog.text
+    assert "private-query" not in caplog.text
+    assert "private failure detail" not in caplog.text
+    assert "RuntimeError" in caplog.text

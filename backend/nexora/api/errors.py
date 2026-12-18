@@ -33,7 +33,7 @@ def register_error_handlers(app: FastAPI) -> None:
     async def handle_unexpected_error(
         _request: Request, error: Exception
     ) -> JSONResponse:
-        logger.error("Unhandled API exception", exc_info=error)
+        logger.error("Unhandled API exception (%s)", type(error).__name__)
         return JSONResponse(
             {"error": {"code": "internal_error", "message": "Internal server error"}},
             status_code=500,

@@ -226,6 +226,18 @@ test("a customer versions, approves, purchases and fulfills a shopping mission",
     await expect(
       page.getByText("Mission Completed", { exact: true }),
     ).toBeVisible();
+    await page.getByRole("link", { name: "Shopping Digital Twin" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Shopping Digital Twin" }),
+    ).toBeVisible();
+    await expect(page.getByText(/FULFILLED · Mission revision/)).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(
+      page.getByRole("heading", { name: "Measured room layout" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: /Mission Workspace Chair/ }).click();
+    await expect(page.getByText("width cm", { exact: true })).toBeVisible();
   } finally {
     await seller.close();
     await admin.close();

@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from functools import lru_cache
 
 from sqlalchemy import func, literal_column, select
 
@@ -28,6 +29,49 @@ PHRASES = {
     "shelves": "shelf|shelves|shelving|bookcase|bookshelf",
     "decorative-accessories": "decorative object|decorative accessory|decorative accessories|vase|tray|ornament",
 }
+
+# Product-purpose descriptions are catalogue taxonomy metadata. They provide
+# a semantic category prior even where the query contains no product noun.
+PURPOSES = {
+    "processors": "A CPU executes program instructions, arithmetic and general computing tasks.",
+    "graphics-cards": "A GPU produces graphics, accelerates video, machine learning and game rendering.",
+    "motherboards": "The main printed circuit board connects chips, expansion cards, memory and ports.",
+    "ram": "Volatile working memory holds active programs and temporary data during operation.",
+    "storage": "A permanent data drive holds files, installed software and the operating system.",
+    "power-supplies": "An electrical converter delivers regulated power to computer components.",
+    "cabinets": "A protective computer housing mounts internal hardware and provides ventilation.",
+    "cooling-systems": "Thermal management removes heat from electronic hardware with fans or liquid cooling.",
+    "monitors": "An electronic display presents text, photos and moving pictures to the user.",
+    "peripherals": "Input devices let a user enter text, move a pointer and control a computer.",
+    "beds": "Bedroom furniture supports a mattress and provides a place to rest overnight.",
+    "sofas": "Upholstered living room furniture accommodates multiple seated people.",
+    "tables": "A raised horizontal furniture surface supports work, meals or other activities.",
+    "chairs": "Individual seating furniture supports a person's seated posture.",
+    "wardrobes": "Tall enclosed furniture organizes garments and personal belongings.",
+    "rugs": "A textile floor covering provides insulation, cushioning and visual decoration.",
+    "lighting": "A fixture or portable electric light illuminates indoor activities and spaces.",
+    "shelves": "Open horizontal tiers organize and display objects above the floor.",
+    "decorative-accessories": "Small ornamental home objects embellish furniture and interior spaces.",
+}
+
+
+@lru_cache(maxsize=4)
+def purpose_vectors(encoder, identity):
+    return dict(zip(PURPOSES, encoder.text(list(PURPOSES.values())), strict=True))
+
+
+def functional_intent(encoder, identity, vector, categories):
+    scores = sorted(
+        (
+            (sum(a * b for a, b in zip(vector, prototype, strict=True)), category)
+            for category, prototype in purpose_vectors(encoder, identity).items()
+            if category in categories
+        ),
+        reverse=True,
+    )
+    if len(scores) < 2 or scores[0][0] - scores[1][0] < 0.015:
+        return None
+    return scores[0][1]
 
 
 def category_intent(query):

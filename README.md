@@ -170,6 +170,28 @@ Open a mission and select **Shopping Time Machine** to replay a saved event,
 compare bundle decisions, or restore earlier requirements to a new draft.
 See the [history and explanations guide](docs/time-machine.md).
 
+## Phase 9–10 shopping twin and recovery
+
+Open a mission and follow **Shopping Digital Twin** to observe actual
+marketplace and fulfillment changes. Review recovery proposals to compare
+compatible outstanding replacements and explicitly approve and apply
+simulated recovery. See [digital twin](docs/digital-twin.md) and
+[recovery](docs/recovery.md).
+
+## Phase 11 shopping contracts
+
+Open **Shopping Contracts** from a mission to create a typed rule version,
+simulate its conditions, explicitly authorize it for an approved bundle,
+and review or revoke execution. See [contracts](docs/contracts.md).
+
+## Phase 12 seller coordination
+
+Publish an editable mission's requirements from **Seller requests**, invite
+approved vendors, compare offers and explicitly accept a composed bundle.
+Approved sellers submit quotes from **Buyer requests** in their marketplace.
+The coordinated checkout records simulated attempts, independent seller
+orders and compensating cancellation. See [sourcing](docs/sourcing.md).
+
 See the [marketplace API](docs/marketplace-api.md), [catalogue model](docs/catalogue-model.md),
 [inventory transaction notes](docs/inventory-transactions.md),
 [progress record](PROGRESS.md), and [next-phase plans](PLANS.md).

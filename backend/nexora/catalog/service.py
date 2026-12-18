@@ -157,7 +157,10 @@ def replace_description(
 
 def create_listing(db: Session, seller: SellerProfile, data: ListingInput) -> UUID:
     product = db.scalar(
-        select(Product).join(ProductVariant).where(ProductVariant.id == data.variant_id)
+        select(Product)
+        .join(ProductVariant)
+        .where(ProductVariant.id == data.variant_id)
+        .with_for_update(of=Product, read=True)
     )
     if product is None or (
         product.status != "approved" and product.owner_id != seller.id

@@ -13,7 +13,8 @@ from nexora.identity.api import ACCESS_COOKIE, REFRESH_COOKIE
 from nexora.identity.models import AuditLog, AuthSession, RoleName, User
 from nexora.identity.schemas import Registration
 from nexora.identity.security import hash_token, verify_password
-from nexora.identity.service import create_user
+from nexora.identity.service import create_user, prune_sessions
+from nexora.identity.throttle import DistributedThrottle
 from nexora.main import create_app
 from tests.conftest import alembic_config
 
@@ -287,3 +288,91 @@ async def test_administrator_approval_and_seller_isolation(clients, test_engine)
             UUID(profile) for profile in profiles
         }
         assert len(audit) == 2
+
+
+async def test_prune_sessions_removes_expired_and_old_revoked_only(test_engine):
+    with Session(test_engine) as db, db.begin():
+        command.upgrade(alembic_config(db.connection()), "head")
+    now = datetime.now(UTC)
+    with Session(test_engine) as db, db.begin():
+        user = create_user(
+            db,
+            Registration(
+                email="prune@example.com", display_name="Prune User", password=PASSWORD
+            ),
+        )
+        db.flush()
+        active = AuthSession(
+            user_id=user.id,
+            access_hash=hash_token("active-a"),
+            refresh_hash=hash_token("active-r"),
+            access_expires_at=now + timedelta(minutes=10),
+            expires_at=now + timedelta(days=7),
+        )
+        expired = AuthSession(
+            user_id=user.id,
+            access_hash=hash_token("exp-a"),
+            refresh_hash=hash_token("exp-r"),
+            access_expires_at=now - timedelta(hours=2),
+            expires_at=now - timedelta(hours=1),
+        )
+        old_revoked = AuthSession(
+            user_id=user.id,
+            access_hash=hash_token("old-rev-a"),
+            refresh_hash=hash_token("old-rev-r"),
+            access_expires_at=now + timedelta(minutes=10),
+            expires_at=now + timedelta(days=7),
+            revoked_at=now - timedelta(hours=48),
+        )
+        recent_revoked = AuthSession(
+            user_id=user.id,
+            access_hash=hash_token("rec-rev-a"),
+            refresh_hash=hash_token("rec-rev-r"),
+            access_expires_at=now + timedelta(minutes=10),
+            expires_at=now + timedelta(days=7),
+            revoked_at=now - timedelta(hours=1),
+        )
+        db.add_all([active, expired, old_revoked, recent_revoked])
+        db.flush()
+        active_id, recent_id = active.id, recent_revoked.id
+
+    with Session(test_engine) as db, db.begin():
+        assert prune_sessions(db, revoked_retention_hours=24, batch_limit=1) == 1
+    with Session(test_engine) as db, db.begin():
+        assert prune_sessions(db, revoked_retention_hours=24, batch_limit=1) == 1
+    with Session(test_engine) as db, db.begin():
+        assert prune_sessions(db, revoked_retention_hours=24, batch_limit=1) == 0
+        remaining = {row.id for row in db.scalars(select(AuthSession))}
+        assert remaining == {active_id, recent_id}
+
+
+async def test_auth_rate_limits_and_authorization_boundaries(clients, test_engine):
+    async with clients() as client:
+        # Tight limit to verify 429 enforcement on register and refresh without tripping other tests.
+        app = client._transport.app
+        app.state.register_throttle = DistributedThrottle(
+            "test-reg", attempts=2, window_seconds=60
+        )
+        app.state.refresh_throttle = DistributedThrottle(
+            "test-ref", attempts=2, window_seconds=60
+        )
+        assert (await register(client, "r1@example.com")).status_code == 201
+        assert (await register(client, "r2@example.com")).status_code == 201
+        limited_reg = await register(client, "r3@example.com")
+        assert limited_reg.status_code == 429
+        assert "Retry-After" in limited_reg.headers
+
+        assert (await client.post("/api/v1/auth/refresh")).status_code == 401
+        assert (await client.post("/api/v1/auth/refresh")).status_code == 401
+        assert (await client.post("/api/v1/auth/refresh")).status_code == 429
+
+        # Authorization & CSRF header boundaries.
+        assert (await login(client, "r1@example.com")).status_code == 200
+        assert (await client.get("/api/v1/admin/twin-events")).status_code == 403
+        assert (await client.get("/api/v1/seller/sourcing")).status_code == 403
+        no_header = await client.post(
+            "/api/v1/account/addresses",
+            json=ADDRESS,
+            headers={"Origin": ORIGIN, "X-Nexora-Request": "0"},
+        )
+        assert no_header.status_code == 403

@@ -5,11 +5,13 @@ from uuid import UUID
 from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
+    Index,
     LargeBinary,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -39,6 +41,13 @@ class Product(Identified, Created, Base):
         CheckConstraint(
             "status IN ('pending', 'approved', 'rejected', 'archived')",
             name="review_status",
+        ),
+        Index(
+            "ix_products_fts_gin",
+            text(
+                "to_tsvector('english'::regconfig, (name::text || ' '::text) || description)"
+            ),
+            postgresql_using="gin",
         ),
     )
 

@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Request as HttpRequest
 from sqlalchemy import or_, select
 
 from nexora.catalog.api import ApprovedSeller
@@ -85,7 +86,14 @@ def close(request_id: UUID, db: DatabaseSession, user: Customer):
 
 
 @router.post("/sourcing/{request_id}/compose")
-def compose(request_id: UUID, data: ComposeInput, db: DatabaseSession, user: Customer):
+def compose(
+    request_id: UUID,
+    data: ComposeInput,
+    request: HttpRequest,
+    db: DatabaseSession,
+    user: Customer,
+):
+    request.app.state.optimize_throttle.acquire(str(user.id))
     mission, row = service.buyer_request(db, user.id, request_id, write=True)
     return service.compose(db, mission, row, data)
 
@@ -99,7 +107,7 @@ def accept(
     user: Customer,
 ):
     mission, row = service.buyer_request(db, user.id, request_id, write=True)
-    item = service.composition_for(db, row, composition_id)
+    item = service.composition_for(db, row, composition_id, lock=True)
     service.accept(db, mission, row, item)
     return service.composition_view(db, item)
 
@@ -114,7 +122,11 @@ def purchase(
 ):
     mission, row = service.buyer_request(db, user.id, request_id, write=True)
     return service.purchase(
-        db, mission, row, service.composition_for(db, row, composition_id), data
+        db,
+        mission,
+        row,
+        service.composition_for(db, row, composition_id, lock=True),
+        data,
     )
 
 
@@ -126,9 +138,9 @@ def compensate(
     db: DatabaseSession,
     user: Customer,
 ):
-    mission, row = service.buyer_request(db, user.id, request_id)
+    mission, row = service.buyer_request(db, user.id, request_id, write=True)
     return service.compensate(
-        db, mission, service.composition_for(db, row, composition_id)
+        db, mission, service.composition_for(db, row, composition_id, lock=True)
     )
 
 

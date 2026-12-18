@@ -23,6 +23,7 @@ class TwinJob(Identified, Created, Base):
         CheckConstraint("attempts >= 0", name="attempts"),
         Index("ix_twin_jobs_status_available_at", "status", "available_at"),
         Index("ix_twin_jobs_mission_status", "mission_id", "status"),
+        Index("ix_twin_jobs_status_processed_at", "status", "processed_at"),
     )
 
     mission_id: Mapped[UUID] = mapped_column(index=True)

@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, errorMessage } from "./api";
-import { inr, useRemote } from "./commerce";
+import { inr, usePolled, useRemote } from "./commerce";
 import { Feedback } from "./forms";
 
 type Item = {
@@ -328,39 +327,27 @@ function TwinView({ revision }: { revision: Revision }) {
 export function TwinPage() {
   const { missionId } = useParams();
   const path = `/missions/${missionId}/twin`;
-  const [twin, setTwin] = useState<Twin>();
-  const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
   const [compare, setCompare] = useState("");
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
-      try {
-        const result = await api<Twin>(path);
-        if (alive) {
-          setTwin(result);
-          setError("");
-        }
-      } catch (failure) {
-        if (alive) setError(errorMessage(failure));
-      }
-      if (alive) timer = setTimeout(() => void poll(), 2000);
+  const { data: twin, error } = usePolled<Twin>(path, (result) => {
+    const state = result.current?.snapshot.state;
+    const settled =
+      result.status !== "syncing" &&
+      result.pending_events === 0 &&
+      result.current !== null;
+    if (settled && state && ["FULFILLED", "CANCELLED"].includes(state)) {
+      return null;
     }
-    void poll();
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [path]);
+    return settled ? 5000 : 2000;
+  });
   const revision = useRemote<Revision>(
-    selected ? `${path}/revisions/${selected}` : path,
+    selected ? `${path}/revisions/${selected}` : null,
   );
   const current = selected ? revision.data : twin?.current;
   const comparison = useRemote<Comparison>(
     compare && current
       ? `${path}/compare?previous=${compare}&current=${current.number}`
-      : path,
+      : null,
   );
   return (
     <section className="space-y-6 py-10">

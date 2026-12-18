@@ -89,18 +89,48 @@ GENERALIZATION_INTENTS = {
     "decorative-accessories": "A little ornament to finish the look of a room",
 }
 
+# Brand-new held-out cohort (never used for tuning taxonomy or weights).
+# Queries describe user scenarios and functional needs without naming the category noun.
+HOLDOUT_INTENTS = {
+    "processors": "Need strong single-thread and multi-core compute for building large C++ projects",
+    "graphics-cards": "Hardware to push 1440p textures and run local AI image inference faster",
+    "motherboards": "Backbone circuit panel with M.2 slots and VRMs for an AM5 workstation",
+    "ram": "Eliminate swap stutter when running Docker containers and a browser together",
+    "storage": "Boot my OS in seconds and keep 2TB of raw project files locally",
+    "power-supplies": "Clean 80-Plus Gold wattage to safely drive a high-draw desktop",
+    "cabinets": "Mesh-front tower enclosure with tidy cable routing and airflow",
+    "cooling-systems": "Keep silicon thermals low during long renders without loud humming",
+    "monitors": "Crisp anti-glare panel for reading side-by-side diffs all day",
+    "peripherals": "Tactile mechanical input and low-latency cursor tracking for long coding days",
+    "beds": "A supportive sleeping setup for a minimalist master bedroom",
+    "sofas": "Deep cushioned lounge piece where four friends can sit comfortably",
+    "tables": "Sturdy solid-wood work surface with legroom for a dual-screen setup",
+    "chairs": "Supportive posture seating so my lower back does not ache after eight hours",
+    "wardrobes": "Floor-standing closet with doors to keep winter jackets dust-free",
+    "rugs": "Textured woven underfoot accent to define the seating zone on hardwood",
+    "lighting": "Soft warm glow on the side table for late-night reading without glare",
+    "shelves": "Vertical open rack to store hardcovers, vinyl records, and small planters",
+    "decorative-accessories": "Minimalist ceramic centerpiece to style an entryway console",
+}
+
 
 def metrics(answers, relevant):
     hits = [int(answer in relevant) for answer in answers[:10]]
+    ideal5 = sum(1 / math.log2(index + 2) for index in range(min(5, len(relevant))))
+    ideal10 = sum(1 / math.log2(index + 2) for index in range(min(10, len(relevant))))
     return {
         "precision@1": sum(hits[:1]),
         "precision@5": sum(hits[:5]) / 5,
         "recall@5": sum(hits[:5]) / len(relevant) if relevant else 0,
         "recall@10": sum(hits) / len(relevant) if relevant else 0,
         "mrr": next((1 / (index + 1) for index, hit in enumerate(hits) if hit), 0),
+        "ndcg@5": sum(hit / math.log2(index + 2) for index, hit in enumerate(hits[:5]))
+        / ideal5
+        if ideal5
+        else 0,
         "ndcg@10": sum(hit / math.log2(index + 2) for index, hit in enumerate(hits))
-        / sum(1 / math.log2(index + 2) for index in range(min(10, len(relevant))))
-        if relevant
+        / ideal10
+        if ideal10
         else 0,
     }
 
@@ -215,6 +245,7 @@ def dataset(db):
     for cohort, intents in (
         ("independent_text", INDEPENDENT_INTENTS),
         ("generalization_text", GENERALIZATION_INTENTS),
+        ("holdout_text", HOLDOUT_INTENTS),
     ):
         for category, intent in intents.items():
             records.append(
@@ -283,6 +314,7 @@ def run(factory, encoder, settings, keyword_only=False):
             "constraint",
             "independent_text",
             "generalization_text",
+            "holdout_text",
         }:
             continue
         with factory() as db:
@@ -292,6 +324,7 @@ def run(factory, encoder, settings, keyword_only=False):
                 "constraint",
                 "independent_text",
                 "generalization_text",
+                "holdout_text",
             }:
                 methods = (
                     ("keyword",)

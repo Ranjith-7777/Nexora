@@ -1,1 +1,1 @@
-{"identity": "ViT-B-32-quickgelu/openai/40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af/3.3.0/0.28.0+cpu/rgb-exif-clip-eval-v1", "counts": {"text": 208, "image": 55}, "load_seconds": 6.56, "index_seconds": 9.25, "seconds": 15.81, "process_rss_mb": 1021.45}
+﻿{"identity": "ViT-B-32-quickgelu/openai/40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af/3.3.0/0.28.0+cpu/rgb-exif-clip-eval-v1", "counts": {"text": 208, "image": 55}, "load_seconds": 5.25, "index_seconds": 6.91, "seconds": 12.16, "process_rss_mb": 1026.38}

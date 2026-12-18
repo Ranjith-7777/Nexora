@@ -1,10 +1,12 @@
 import os
 from io import BytesIO
 from pathlib import Path
+from threading import enumerate as active_threads
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from PIL import Image
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from nexora.catalog.demo import demo_attributes, seed_demo
@@ -12,11 +14,19 @@ from nexora.catalog.models import Product
 from nexora.core.config import Settings
 from nexora.intelligence.images import ImageRejected, catalogue_image, decode_image
 from nexora.intelligence.model import OpenClipEncoder
-from nexora.intelligence.models import ProductEmbedding
-from nexora.intelligence.pipeline import index_batch, index_catalogue
+from nexora.intelligence.models import IndexRequest, ProductEmbedding
+from nexora.intelligence.pipeline import (
+    INDEX_LOCK_ID,
+    index_batch,
+    index_catalogue,
+    request_reindex,
+)
 from nexora.intelligence.retrieval import retrieve
 from nexora.intelligence.scene import SceneDetector, crop_image
 from nexora.intelligence.schemas import SearchFilters
+from nexora.intelligence.worker import run as run_index_worker
+from nexora.main import create_app
+from tests.test_identity import PASSWORD
 from tests.test_marketplace import approve, product
 from tests.test_marketplace import clients as clients
 from tests.test_marketplace import market as market
@@ -267,4 +277,100 @@ async def test_real_openclip_and_scene(market, test_engine):
                 )
             )
             != original_hash
+        )
+
+
+@pytest.mark.anyio
+async def test_standalone_intelligence_worker_reindex_and_advisory_lock(
+    market, test_engine, tmp_path
+):
+    item = await product(market)
+    await approve(market, item)
+    app = create_app(Settings(environment="test", intelligence_enabled=True))
+    app.state.session_factory = sessionmaker(test_engine, expire_on_commit=False)
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://127.0.0.1:5173",
+            headers={
+                "Origin": "http://127.0.0.1:5173",
+                "X-Nexora-Request": "1",
+            },
+        ) as admin_client,
+    ):
+        assert not any(
+            thread.name == "catalogue-embeddings" for thread in active_threads()
+        )
+        assert (
+            await admin_client.post(
+                "/api/v1/auth/login",
+                json={"email": "admin@example.com", "password": PASSWORD},
+            )
+        ).status_code == 200
+        assert (
+            await admin_client.post("/api/v1/admin/intelligence/reindex")
+        ).status_code == 202
+        assert (
+            await admin_client.post("/api/v1/admin/intelligence/reindex")
+        ).status_code == 202
+    with Session(test_engine) as db:
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(IndexRequest)
+                .where(IndexRequest.status == "pending")
+            )
+            == 1
+        )
+    factory = sessionmaker(test_engine)
+    encoder = ControlledEncoder()
+    settings = Settings(intelligence_enabled=True)
+    with Session(test_engine) as lock_db:
+        assert lock_db.scalar(select(text(f"pg_try_advisory_lock({INDEX_LOCK_ID})")))
+        try:
+            assert index_catalogue(factory, encoder, settings) == {"skipped_locked": 1}
+        finally:
+            lock_db.execute(select(text(f"pg_advisory_unlock({INDEX_LOCK_ID})")))
+    run_index_worker(
+        factory,
+        encoder,
+        settings,
+        once=True,
+        heartbeat_path=tmp_path / "index-hb",
+    )
+    with Session(test_engine) as db, db.begin():
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(IndexRequest)
+                .where(IndexRequest.status == "pending")
+            )
+            == 0
+        )
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(IndexRequest)
+                .where(IndexRequest.status == "processed")
+            )
+            == 1
+        )
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(ProductEmbedding)
+                .where(ProductEmbedding.status == "ready")
+            )
+            == 1
+        )
+        request_reindex(db)
+        request_reindex(db)
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(IndexRequest)
+                .where(IndexRequest.status == "pending")
+            )
+            == 1
         )

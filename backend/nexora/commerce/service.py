@@ -347,11 +347,25 @@ def find_order(
     seller_id: UUID | None = None,
     lock: bool = False,
 ):
-    statement = select(Order).where(Order.id == order_id)
+    filters = [Order.id == order_id]
     if buyer_id is not None:
-        statement = statement.where(Order.buyer_id == buyer_id)
+        filters.append(Order.buyer_id == buyer_id)
     if seller_id is not None:
-        statement = statement.where(Order.seller_id == seller_id)
+        filters.append(Order.seller_id == seller_id)
+    if lock:
+        from nexora.missions.models import Mission, Purchase
+
+        mission_id = db.scalar(
+            select(Mission.id)
+            .join(Purchase, Purchase.mission_id == Mission.id)
+            .join(Order, Order.checkout_id == Purchase.checkout_id)
+            .where(*filters)
+        )
+        if mission_id is not None:
+            db.execute(
+                select(Mission.id).where(Mission.id == mission_id).with_for_update()
+            ).one()
+    statement = select(Order).where(*filters)
     order = db.scalar(statement.with_for_update() if lock else statement)
     if order is None:
         raise HTTPException(404, "Order not found")

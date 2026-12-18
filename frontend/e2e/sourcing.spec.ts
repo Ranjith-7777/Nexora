@@ -30,6 +30,9 @@ test("buyer publishes and accepts an offer submitted through the seller UI", asy
     const product = await (
       await buyer.request.get("/api/v1/catalog/products/demo-chairs-03")
     ).json();
+    const tableProduct = await (
+      await buyer.request.get("/api/v1/catalog/products/demo-tables-01")
+    ).json();
     const listing = await seller.request.post("/api/v1/seller/listings", {
       headers,
       data: {
@@ -41,6 +44,17 @@ test("buyer publishes and accepts an offer submitted through the seller UI", asy
     });
     expect(listing.status()).toBe(201);
     const offer = await listing.json();
+    const tableListing = await seller.request.post("/api/v1/seller/listings", {
+      headers,
+      data: {
+        variant_id: tableProduct.variants[0].id,
+        unit_price: "4200",
+        delivery_days: 4,
+        stock: 3,
+      },
+    });
+    expect(tableListing.status()).toBe(201);
+    const tableOffer = await tableListing.json();
     const missionResponse = await buyer.request.post("/api/v1/missions", {
       headers,
       data: {
@@ -78,12 +92,21 @@ test("buyer publishes and accepts an offer submitted through the seller UI", asy
       buyer.getByRole("heading", { name: "Browser chair sourcing" }),
     ).toBeVisible();
     await seller.goto("/seller/sourcing");
-    const request = seller
-      .locator("section.panel")
-      .filter({
-        has: seller.getByRole("heading", { name: "Browser chair sourcing" }),
-      });
-    await request.getByRole("combobox").selectOption(offer.id);
+    const request = seller.locator("section.panel").filter({
+      has: seller.getByRole("heading", { name: "Browser chair sourcing" }),
+    });
+    const combobox = request.getByRole("combobox");
+    await expect(
+      combobox.locator(`option[value="${offer.id}"]`),
+    ).toBeAttached();
+    const optionValues = await combobox
+      .locator("option")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => (node as HTMLOptionElement).value),
+      );
+    expect(optionValues).toContain(offer.id);
+    expect(optionValues).not.toContain(tableOffer.id);
+    await combobox.selectOption(offer.id);
     await request
       .getByLabel("Bid expiry")
       .fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16));

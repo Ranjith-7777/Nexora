@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 
 from nexora.catalog.api import ApprovedSeller
@@ -31,8 +31,21 @@ def remove_item(listing_id: UUID, db: DatabaseSession, user: CurrentUser):
 
 
 @router.post("/checkout")
-def checkout(data: CheckoutInput, db: DatabaseSession, user: CurrentUser):
-    return service.checkout_cart(db, user.id, data)
+def checkout(
+    data: CheckoutInput, request: Request, db: DatabaseSession, user: CurrentUser
+):
+    try:
+        result = service.checkout_cart(db, user.id, data)
+    except Exception:
+        request.app.state.metrics.observe_checkout("failed")
+        raise
+    status = (
+        str(result.get("status", "succeeded"))
+        if isinstance(result, dict)
+        else "succeeded"
+    )
+    request.app.state.metrics.observe_checkout(status)
+    return result
 
 
 def order_page(db, predicate, page):

@@ -5,7 +5,7 @@ from hashlib import sha256
 from json import dumps
 
 from fastapi import HTTPException
-from sqlalchemy import func, literal, select
+from sqlalchemy import delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 
 from nexora.missions import service as missions
@@ -14,6 +14,7 @@ from nexora.twins.models import TwinJob, TwinRevision
 from nexora.twins.projection import project
 
 MAX_ATTEMPTS = 5
+SELF_EMITTED_KINDS = ("RecoveryProposed", "ContractEvaluated", "SourcingReconciled")
 
 
 def enqueue_clock(db):
@@ -58,7 +59,23 @@ def consume_one(db):
             mission = db.scalar(
                 select(Mission).where(Mission.id == job.mission_id).with_for_update()
             )
+            coalesced = list(
+                db.scalars(
+                    select(TwinJob)
+                    .where(
+                        TwinJob.mission_id == job.mission_id,
+                        TwinJob.id != job.id,
+                        TwinJob.status == "pending",
+                        TwinJob.attempts == 0,
+                        TwinJob.available_at <= func.clock_timestamp(),
+                    )
+                    .order_by(TwinJob.created_at, TwinJob.id)
+                    .with_for_update(skip_locked=True)
+                    .limit(100)
+                )
+            )
             if mission:
+                state_before = mission.state
                 # Reconcile time-based domain events before projecting live data.
                 missions.reconcile(db, mission)
                 snapshot = project(db, mission)
@@ -89,9 +106,26 @@ def consume_one(db):
                 from nexora.sourcing.service import reconcile
 
                 reconcile(db, mission)
-        job.status = "processed"
-        job.processed_at = datetime.now(UTC)
-        job.error_kind = None
+                db.flush()
+                if mission.state == state_before:
+                    coalesced.extend(
+                        db.scalars(
+                            select(TwinJob)
+                            .where(
+                                TwinJob.mission_id == job.mission_id,
+                                TwinJob.id != job.id,
+                                TwinJob.status == "pending",
+                                TwinJob.attempts == 0,
+                                TwinJob.source_kind.in_(SELF_EMITTED_KINDS),
+                            )
+                            .with_for_update(skip_locked=True)
+                        )
+                    )
+        now = datetime.now(UTC)
+        for row in (job, *coalesced):
+            row.status = "processed"
+            row.processed_at = now
+            row.error_kind = None
     except Exception as error:
         job.attempts += 1
         job.error_kind = type(error).__name__[:80]
@@ -100,6 +134,24 @@ def consume_one(db):
         else:
             job.available_at = datetime.now(UTC) + timedelta(seconds=2**job.attempts)
     return True
+
+
+def prune_processed(db, *, retention_hours: int = 24, batch_limit: int = 500) -> int:
+    cutoff = datetime.now(UTC) - timedelta(hours=retention_hours)
+    referenced = select(TwinRevision.id).where(TwinRevision.source_job_id == TwinJob.id)
+    victims = (
+        select(TwinJob.id)
+        .where(
+            TwinJob.status == "processed",
+            TwinJob.processed_at.is_not(None),
+            TwinJob.processed_at < cutoff,
+            ~referenced.exists(),
+        )
+        .order_by(TwinJob.processed_at, TwinJob.id)
+        .limit(batch_limit)
+    )
+    result = db.execute(delete(TwinJob).where(TwinJob.id.in_(victims)))
+    return result.rowcount or 0
 
 
 def revision_view(revision):

@@ -11,3 +11,35 @@ services:
       NEXORA_CLIP_CHECKPOINT: ${NEXORA_CLIP_CHECKPOINT:-openai}
     volumes:
       - ./.model-cache:/models
+  intelligence-worker:
+    image: nexora-api:local
+    pull_policy: never
+    command: ["python", "-m", "nexora.intelligence.worker"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NEXORA_ENVIRONMENT: ${NEXORA_ENVIRONMENT:-development}
+      NEXORA_LOG_LEVEL: ${NEXORA_LOG_LEVEL:-INFO}
+      NEXORA_PUBLIC_ORIGIN: ${NEXORA_PUBLIC_ORIGIN:-http://127.0.0.1:5173}
+      NEXORA_DB_HOST: postgres
+      NEXORA_DB_NAME: ${POSTGRES_DB:-nexora}
+      NEXORA_DB_USER: ${POSTGRES_USER:-nexora}
+      NEXORA_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      NEXORA_INTELLIGENCE_ENABLED: "true"
+      NEXORA_INTELLIGENCE_CACHE: /models
+      HF_HOME: /models/hf
+      NEXORA_CLIP_MODEL: ${NEXORA_CLIP_MODEL:-ViT-B-32-quickgelu}
+      NEXORA_CLIP_CHECKPOINT: ${NEXORA_CLIP_CHECKPOINT:-openai}
+    volumes:
+      - ./.model-cache:/models
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from pathlib import Path; from time import time; assert time() - Path('/tmp/nexora-index-heartbeat').stat().st_mtime < 60"
+      interval: 10s
+      timeout: 3s
+      retries: 5

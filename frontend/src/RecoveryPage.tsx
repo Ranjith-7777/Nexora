@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type Address } from "./api";
-import { inr, useRemote } from "./commerce";
+import { inr, usePolled, useRemote } from "./commerce";
 import { Feedback } from "./forms";
 
 type Alternative = {
@@ -214,40 +214,35 @@ function RecoveryCard({
 export function RecoveryPage() {
   const { missionId } = useParams();
   const path = `/missions/${missionId}/recovery`;
-  const [proposals, setProposals] = useState<Proposal[]>();
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
   const addresses = useRemote<Address[]>("/account/addresses");
-  useEffect(() => {
-    let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
-      try {
-        const result = await api<Proposal[]>(path);
-        if (active) setProposals(result);
-      } catch (failure) {
-        if (active) setError(errorMessage(failure));
-      }
-      if (active) timer = setTimeout(() => void poll(), 2000);
-    }
-    void poll();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [path]);
+  const mission = useRemote<{ state: string }>(`/missions/${missionId}`);
+  const terminal = Boolean(
+    mission.data && ["FULFILLED", "CANCELLED"].includes(mission.data.state),
+  );
+  const {
+    data: proposals,
+    setData: setProposals,
+    error: pollError,
+  } = usePolled<Proposal[]>(path, (items) => {
+    if (terminal) return null;
+    return items.length ? 5000 : 2000;
+  });
   async function action(suffix: string, body: object) {
     setBusy(true);
-    setError("");
+    setActionError("");
     try {
       await api(`${path}${suffix}`, "POST", body);
       setProposals(await api<Proposal[]>(path));
+      mission.reload();
     } catch (failure) {
-      setError(errorMessage(failure));
+      setActionError(errorMessage(failure));
     } finally {
       setBusy(false);
     }
   }
+  const error = actionError || pollError;
   return (
     <section className="grid gap-5 py-10">
       <Link className="text-link" to={`/missions/${missionId}/twin`}>

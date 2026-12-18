@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from nexora.catalog import service
 from nexora.catalog.inventory import adjust_stock
-from nexora.catalog.models import Product, SellerListing
+from nexora.catalog.models import Category, Product, SellerListing
 from nexora.catalog.schemas import (
     DescriptionUpdate,
     ImageUpdate,
@@ -119,14 +119,34 @@ def seller_catalog(db: DatabaseSession, seller: ApprovedSeller):
             .order_by(Product.created_at.desc(), Product.id)
         )
     )
-    offers = db.execute(
-        service.offer_query()
-        .where(SellerListing.seller_id == seller.id)
-        .order_by(SellerListing.created_at.desc(), SellerListing.id)
+    offers = list(
+        db.execute(
+            service.offer_query()
+            .where(SellerListing.seller_id == seller.id)
+            .order_by(SellerListing.created_at.desc(), SellerListing.id)
+        ).all()
+    )
+    offer_product_ids = {row[2].id for row in offers}
+    offer_categories = (
+        dict(
+            db.execute(
+                select(Product.id, Category.slug)
+                .join(Category, Product.category_id == Category.id)
+                .where(Product.id.in_(offer_product_ids))
+            ).all()
+        )
+        if offer_product_ids
+        else {}
     )
     return {
         "products": service.product_views(db, products),
-        "listings": [service.offer_view(row) for row in offers],
+        "listings": [
+            {
+                **service.offer_view(row),
+                "category": offer_categories.get(row[2].id),
+            }
+            for row in offers
+        ],
     }
 
 

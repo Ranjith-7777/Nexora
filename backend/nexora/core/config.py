@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     catalogue_images: Path = Path("frontend/public/demo")
     inference_device: Literal["cpu", "cuda"] = "cpu"
     inference_threads: Annotated[int, Field(ge=1, le=16)] = 4
+    redis_url: SecretStr | None = None
+    metrics_token: SecretStr | None = None
+    json_byte_limit: Annotated[int, Field(ge=10_000, le=10_000_000)] = 1_000_000
     image_byte_limit: Annotated[int, Field(ge=100_000, le=8_000_000)] = 8_000_000
     image_pixel_limit: Annotated[int, Field(ge=100_000, le=12_000_000)] = 12_000_000
 
@@ -50,6 +53,13 @@ class Settings(BaseSettings):
             )
         if self.database_url and self.db_url.drivername != "postgresql+psycopg":
             raise ValueError("database_url must use the postgresql+psycopg driver")
+        if self.redis_url:
+            redis_parts = urlsplit(self.redis_url.get_secret_value())
+            if (
+                redis_parts.scheme not in {"redis", "rediss"}
+                or not redis_parts.hostname
+            ):
+                raise ValueError("redis_url must use redis:// or rediss://")
         return self
 
     @property

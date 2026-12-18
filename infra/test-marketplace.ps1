@@ -7,6 +7,7 @@ $network = 'nexora-e2e-' + [guid]::NewGuid().ToString('N').Substring(0, 10)
 $db = $null
 $backend = $null
 $twinWorker = $null
+$indexWorker = $null
 $frontend = $null
 $createdNetwork = $false
 $original = @{}
@@ -45,10 +46,14 @@ try {
 
     docker run --rm --network $network @dbEnv nexora-api:local alembic upgrade head
     if ($LASTEXITCODE -ne 0) { throw 'Test schema migration failed' }
+    $apiImage = 'nexora-api:local'
     $aiEnv = @()
     if ($env:NEXORA_E2E_INTELLIGENCE -eq '1') {
+        docker build -f backend/Dockerfile --target intelligence -t nexora-api:intelligence $project
+        if ($LASTEXITCODE -ne 0) { throw 'Could not build intelligence API image' }
+        $apiImage = 'nexora-api:intelligence'
         $cachePath = Join-Path $project '.model-cache'
-        $aiEnv = @('-e','NEXORA_INTELLIGENCE_ENABLED=true','-e','NEXORA_INTELLIGENCE_CACHE=/models','-e','HF_HOME=/models/hf','-v',"${cachePath}:/models")
+        $aiEnv = @('-e','NEXORA_INTELLIGENCE_ENABLED=true','-e','NEXORA_INTELLIGENCE_CACHE=/models','-e','HF_HOME=/models/hf','-e','NEXORA_CATALOGUE_IMAGES=/app/demo','-v',"${cachePath}:/models")
     }
     $fixture = @'
 import os
@@ -79,10 +84,14 @@ engine.dispose()
     $fixture | docker run --rm -i --network $network @dbEnv -e NEXORA_E2E_PASSWORD nexora-api:local python -
     if ($LASTEXITCODE -ne 0) { throw 'Test data setup failed' }
     $backend = docker run --rm -d --network $network --network-alias backend @dbEnv @aiEnv `
-        -e NEXORA_PUBLIC_ORIGIN nexora-api:local
+        -e NEXORA_PUBLIC_ORIGIN $apiImage
     if ($LASTEXITCODE -ne 0) { throw 'Could not start test backend' }
     $twinWorker = docker run --rm -d --network $network @dbEnv nexora-api:local python -m nexora.twins.worker
     if ($LASTEXITCODE -ne 0) { throw 'Could not start test twin worker' }
+    if ($env:NEXORA_E2E_INTELLIGENCE -eq '1') {
+        $indexWorker = docker run --rm -d --network $network @dbEnv @aiEnv $apiImage python -m nexora.intelligence.worker
+        if ($LASTEXITCODE -ne 0) { throw 'Could not start test intelligence worker' }
+    }
     $ready = $false
     for ($attempt = 0; $attempt -lt 15; $attempt++) {
         try {
@@ -98,6 +107,7 @@ engine.dispose()
         if ($LASTEXITCODE -ne 0) { throw 'Playwright marketplace tests failed' }
     } finally { Pop-Location }
 } finally {
+    if ($indexWorker) { docker stop $indexWorker | Out-Null }
     if ($twinWorker) { docker stop $twinWorker | Out-Null }
     if ($backend) { docker stop $backend | Out-Null }
     if ($frontend) { docker stop $frontend | Out-Null }

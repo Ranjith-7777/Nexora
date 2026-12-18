@@ -287,3 +287,19 @@ backend tests and 11 Playwright journeys passed, including the mobile buyer
 request and seller bid flow. Ruff, ESLint, TypeScript and Vite passed. The
 intelligence Compose stack is healthy and Alembic reports no schema drift.
 See [sourcing](docs/sourcing.md).
+
+## Phases 13–14 — Hardening, performance, deployment & final acceptance
+
+Revisions `0010`–`0012` complete transaction lock-ordering hardening, scoped
+PostgreSQL twin triggers, standalone intelligence indexing worker, graceful
+worker shutdown, Redis-backed fail-closed rate limiting, Nginx/body-limit
+hardening, session pruning, pgvector HNSW + PostgreSQL FTS GIN indexes,
+calibrated soft-prior functional retrieval (`89.5%` / `92.6%` / `88.4%` P@5 on
+independent, generalization, and blind held-out cohorts), React route-level
+code splitting, GitHub Actions CI, `compose.prod.yaml`, Prometheus metrics,
+and deployment/acceptance documentation. All **77** real-model Pytest tests
+(`NEXORA_REAL_MODEL_TESTS=1`) and all **11** real-model Playwright E2E tests
+(`NEXORA_E2E_INTELLIGENCE=1`) passed with zero schema drift at `0012 (head)`.
+See [Phase 13 hardening](docs/phase13-hardening.md),
+[Phase 14 acceptance](docs/phase14-acceptance.md), and
+[final benchmark report](docs/final-benchmark-report.md).

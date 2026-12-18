@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "./api";
 
 export type Category = {
@@ -30,6 +30,7 @@ export type Offer = {
   variant_id: string;
   sku: string;
   product_slug: string;
+  category?: string;
   name: string;
   seller: string;
   unit_price: string;
@@ -105,15 +106,16 @@ const currency = new Intl.NumberFormat("en-IN", {
 export const inr = (value: string) => currency.format(Number(value));
 export const fieldLabel = (key: string) => key.replaceAll("_", " ");
 
-export function useRemote<T>(path: string, retainDuringReload = false) {
+export function useRemote<T>(path: string | null, retainDuringReload = false) {
   const [revision, setRevision] = useState(0);
-  const request = `${path}|${revision}`;
+  const request = path ? `${path}|${revision}` : null;
   const [result, setResult] = useState<{
     request: string;
     data?: T;
     error?: string;
   }>();
   useEffect(() => {
+    if (!path || !request) return;
     let active = true;
     void api<T>(path)
       .then((data) => {
@@ -126,6 +128,14 @@ export function useRemote<T>(path: string, retainDuringReload = false) {
       active = false;
     };
   }, [path, request]);
+  if (!path || !request) {
+    return {
+      data: undefined,
+      error: undefined,
+      loading: false,
+      reload: () => setRevision((value) => value + 1),
+    };
+  }
   return {
     data:
       result?.request === request ||
@@ -136,4 +146,75 @@ export function useRemote<T>(path: string, retainDuringReload = false) {
     loading: result?.request !== request,
     reload: () => setRevision((value) => value + 1),
   };
+}
+
+export function usePolled<T>(
+  path: string,
+  nextDelayMs: (data: T) => number | null,
+) {
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState("");
+  const delayRef = useRef(nextDelayMs);
+  useEffect(() => {
+    delayRef.current = nextDelayMs;
+  }, [nextDelayMs]);
+
+  useEffect(() => {
+    let alive = true;
+    let inFlight = false;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    function schedule(delayMs: number | null) {
+      clearTimeout(timer);
+      if (
+        !alive ||
+        stopped ||
+        delayMs === null ||
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      timer = setTimeout(() => void poll(), delayMs);
+    }
+
+    async function poll() {
+      if (!alive || inFlight || stopped) return;
+      inFlight = true;
+      let delayMs: number | null = 2000;
+      try {
+        const result = await api<T>(path);
+        if (!alive) return;
+        setData(result);
+        setError("");
+        delayMs = delayRef.current(result);
+        if (delayMs === null) {
+          stopped = true;
+        }
+      } catch (failure) {
+        if (alive) setError(errorMessage(failure));
+      } finally {
+        inFlight = false;
+        schedule(delayMs);
+      }
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        clearTimeout(timer);
+      } else {
+        void poll();
+      }
+    }
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void poll();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [path]);
+
+  return { data, setData, error, setError };
 }

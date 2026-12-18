@@ -125,7 +125,17 @@ test("owned furnishings use real room validation, harmony, impact and graph APIs
     ).toBeVisible();
 
     await page.getByRole("link", { name: "PC Compatibility Builder" }).click();
+    await expect(page).toHaveURL(/\/builder\/pc$/);
+    await expect(
+      page.getByRole("heading", { name: "PC Compatibility Builder" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Create configuration" }),
+    ).toBeVisible();
     await page.getByLabel("Configuration name").fill("Workstation browser");
+    await expect(page.getByLabel("Configuration name")).toHaveValue(
+      "Workstation browser",
+    );
     await page.getByRole("button", { name: "Save configuration" }).click();
     await page
       .getByRole("button", { name: "Validate saved configuration" })

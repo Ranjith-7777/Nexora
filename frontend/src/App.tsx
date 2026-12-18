@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import {
   Link,
   Route,
@@ -7,32 +7,92 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { AccessPage, Unauthorized } from "./AccessPages";
-import { AccountPage } from "./AccountPage";
-import { BundlePage } from "./BundlePage";
-import {
-  MissionDetailPage,
-  MissionListPage,
-  NewMissionPage,
-} from "./MissionPages";
-import { MissionHistoryPage } from "./MissionHistoryPage";
-import { TwinPage } from "./TwinPage";
-import { RecoveryPage } from "./RecoveryPage";
-import { ContractsPage } from "./ContractsPage";
-import { SellerSourcingPage, SourcingPage } from "./SourcingPage";
-import { IntelligencePage } from "./IntelligencePage";
 import { CataloguePage, ProductPage, ShopHome } from "./CatalogPages";
-import {
-  ConfigurationPage,
-  DependencyPage,
-  HarmonyPage,
-  OwnedProductsPage,
-} from "./CompatibilityPages";
-import { AdminPage, Dashboard, SellerPage } from "./MarketplacePages";
-import { CartPage, CheckoutPage, OrderPage, OrdersPage } from "./OrderPages";
-import { AdminCatalogue, SellerMarket } from "./SellerMarket";
 import { errorMessage } from "./api";
 import { Protected, useAuth } from "./auth";
 import { Page } from "./forms";
+
+const AccountPage = lazy(() =>
+  import("./AccountPage").then((m) => ({ default: m.AccountPage })),
+);
+const BundlePage = lazy(() =>
+  import("./BundlePage").then((m) => ({ default: m.BundlePage })),
+);
+const MissionDetailPage = lazy(() =>
+  import("./MissionPages").then((m) => ({ default: m.MissionDetailPage })),
+);
+const MissionListPage = lazy(() =>
+  import("./MissionPages").then((m) => ({ default: m.MissionListPage })),
+);
+const NewMissionPage = lazy(() =>
+  import("./MissionPages").then((m) => ({ default: m.NewMissionPage })),
+);
+const MissionHistoryPage = lazy(() =>
+  import("./MissionHistoryPage").then((m) => ({
+    default: m.MissionHistoryPage,
+  })),
+);
+const TwinPage = lazy(() =>
+  import("./TwinPage").then((m) => ({ default: m.TwinPage })),
+);
+const RecoveryPage = lazy(() =>
+  import("./RecoveryPage").then((m) => ({ default: m.RecoveryPage })),
+);
+const ContractsPage = lazy(() =>
+  import("./ContractsPage").then((m) => ({ default: m.ContractsPage })),
+);
+const SourcingPage = lazy(() =>
+  import("./SourcingPage").then((m) => ({ default: m.SourcingPage })),
+);
+const SellerSourcingPage = lazy(() =>
+  import("./SourcingPage").then((m) => ({ default: m.SellerSourcingPage })),
+);
+const IntelligencePage = lazy(() =>
+  import("./IntelligencePage").then((m) => ({ default: m.IntelligencePage })),
+);
+const ConfigurationPage = lazy(() =>
+  import("./CompatibilityPages").then((m) => ({
+    default: m.ConfigurationPage,
+  })),
+);
+const DependencyPage = lazy(() =>
+  import("./CompatibilityPages").then((m) => ({ default: m.DependencyPage })),
+);
+const HarmonyPage = lazy(() =>
+  import("./CompatibilityPages").then((m) => ({ default: m.HarmonyPage })),
+);
+const OwnedProductsPage = lazy(() =>
+  import("./CompatibilityPages").then((m) => ({
+    default: m.OwnedProductsPage,
+  })),
+);
+const AdminPage = lazy(() =>
+  import("./MarketplacePages").then((m) => ({ default: m.AdminPage })),
+);
+const Dashboard = lazy(() =>
+  import("./MarketplacePages").then((m) => ({ default: m.Dashboard })),
+);
+const SellerPage = lazy(() =>
+  import("./MarketplacePages").then((m) => ({ default: m.SellerPage })),
+);
+const CartPage = lazy(() =>
+  import("./OrderPages").then((m) => ({ default: m.CartPage })),
+);
+const CheckoutPage = lazy(() =>
+  import("./OrderPages").then((m) => ({ default: m.CheckoutPage })),
+);
+const OrderPage = lazy(() =>
+  import("./OrderPages").then((m) => ({ default: m.OrderPage })),
+);
+const OrdersPage = lazy(() =>
+  import("./OrderPages").then((m) => ({ default: m.OrdersPage })),
+);
+const AdminCatalogue = lazy(() =>
+  import("./SellerMarket").then((m) => ({ default: m.AdminCatalogue })),
+);
+const SellerMarket = lazy(() =>
+  import("./SellerMarket").then((m) => ({ default: m.SellerMarket })),
+);
 
 type Health = "checking" | "online" | "unavailable";
 
@@ -187,108 +247,119 @@ export function App() {
             {error}
           </p>
         )}
-        <Routes>
-          <Route path="/" element={<ShopHome />} />
-          <Route path="/shop" element={<CataloguePage />} />
-          <Route path="/discover" element={<IntelligencePage />} />
-          <Route path="/dependency/:productId" element={<DependencyPage />} />
-          <Route
-            path="/shop/:slug"
-            element={<ProductPage key={location.pathname} />}
-          />
-          <Route
-            path="/register"
-            element={<AccessPage key="register" register />}
-          />
-          <Route path="/login" element={<AccessPage key="login" />} />
-          <Route path="/unauthorized" element={<Unauthorized />} />
-          <Route element={<Protected />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
+        <Suspense
+          fallback={
+            <Page title="Loading">
+              <p className="text-sm text-stone-600">Loading view…</p>
+            </Page>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<ShopHome />} />
+            <Route path="/shop" element={<CataloguePage />} />
+            <Route path="/discover" element={<IntelligencePage />} />
+            <Route path="/dependency/:productId" element={<DependencyPage />} />
             <Route
-              path="/orders"
-              element={<OrdersPage key="customer-orders" />}
+              path="/shop/:slug"
+              element={<ProductPage key={location.pathname} />}
             />
             <Route
-              path="/orders/:orderId"
-              element={<OrderPage key="customer-order" />}
+              path="/register"
+              element={<AccessPage key="register" register />}
             />
-          </Route>
-          <Route element={<Protected roles={["CUSTOMER", "SELLER"]} />}>
-            <Route path="/seller/onboarding" element={<SellerPage />} />
-          </Route>
-          <Route element={<Protected roles={["CUSTOMER"]} />}>
-            <Route path="/bundles" element={<BundlePage />} />
-            <Route path="/missions" element={<MissionListPage />} />
-            <Route path="/missions/new" element={<NewMissionPage />} />
+            <Route path="/login" element={<AccessPage key="login" />} />
+            <Route path="/unauthorized" element={<Unauthorized />} />
+            <Route element={<Protected />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route
+                path="/orders"
+                element={<OrdersPage key="customer-orders" />}
+              />
+              <Route
+                path="/orders/:orderId"
+                element={<OrderPage key="customer-order" />}
+              />
+            </Route>
+            <Route element={<Protected roles={["CUSTOMER", "SELLER"]} />}>
+              <Route path="/seller/onboarding" element={<SellerPage />} />
+            </Route>
+            <Route element={<Protected roles={["CUSTOMER"]} />}>
+              <Route path="/bundles" element={<BundlePage />} />
+              <Route path="/missions" element={<MissionListPage />} />
+              <Route path="/missions/new" element={<NewMissionPage />} />
+              <Route
+                path="/missions/:missionId/twin"
+                element={<TwinPage key={location.pathname} />}
+              />
+              <Route
+                path="/missions/:missionId/recovery"
+                element={<RecoveryPage key={location.pathname} />}
+              />
+              <Route
+                path="/missions/:missionId/contracts"
+                element={<ContractsPage key={location.pathname} />}
+              />
+              <Route
+                path="/missions/:missionId/sourcing"
+                element={<SourcingPage key={location.pathname} />}
+              />
+              <Route
+                path="/missions/:missionId/history"
+                element={<MissionHistoryPage key={location.pathname} />}
+              />
+              <Route
+                path="/missions/:missionId"
+                element={<MissionDetailPage key={location.pathname} />}
+              />
+              <Route path="/owned" element={<OwnedProductsPage />} />
+              <Route
+                path="/builder/pc"
+                element={<ConfigurationPage domain="pc" key="pc" />}
+              />
+              <Route
+                path="/builder/room"
+                element={<ConfigurationPage domain="home" key="home" />}
+              />
+              <Route path="/harmony" element={<HarmonyPage />} />
+            </Route>
+            <Route element={<Protected roles={["SELLER"]} />}>
+              <Route path="/seller/marketplace" element={<SellerMarket />} />
+              <Route path="/seller/sourcing" element={<SellerSourcingPage />} />
+              <Route
+                path="/seller/inventory"
+                element={<SellerMarket inventoryOnly />}
+              />
+              <Route
+                path="/seller/orders"
+                element={<OrdersPage seller key="seller-orders" />}
+              />
+              <Route
+                path="/seller/orders/:orderId"
+                element={<OrderPage seller key="seller-order" />}
+              />
+            </Route>
+            <Route element={<Protected roles={["ADMIN"]} />}>
+              <Route
+                path="/admin/seller-applications"
+                element={<AdminPage />}
+              />
+              <Route path="/admin/catalog" element={<AdminCatalogue />} />
+            </Route>
             <Route
-              path="/missions/:missionId/twin"
-              element={<TwinPage key={location.pathname} />}
+              path="*"
+              element={
+                <Page title="Page not found">
+                  <Link className="text-link" to="/">
+                    Return to Nexora
+                  </Link>
+                </Page>
+              }
             />
-            <Route
-              path="/missions/:missionId/recovery"
-              element={<RecoveryPage key={location.pathname} />}
-            />
-            <Route
-              path="/missions/:missionId/contracts"
-              element={<ContractsPage key={location.pathname} />}
-            />
-            <Route
-              path="/missions/:missionId/sourcing"
-              element={<SourcingPage key={location.pathname} />}
-            />
-            <Route
-              path="/missions/:missionId/history"
-              element={<MissionHistoryPage key={location.pathname} />}
-            />
-            <Route
-              path="/missions/:missionId"
-              element={<MissionDetailPage key={location.pathname} />}
-            />
-            <Route path="/owned" element={<OwnedProductsPage />} />
-            <Route
-              path="/builder/pc"
-              element={<ConfigurationPage domain="pc" key="pc" />}
-            />
-            <Route
-              path="/builder/room"
-              element={<ConfigurationPage domain="home" key="home" />}
-            />
-            <Route path="/harmony" element={<HarmonyPage />} />
-          </Route>
-          <Route element={<Protected roles={["SELLER"]} />}>
-            <Route path="/seller/marketplace" element={<SellerMarket />} />
-            <Route path="/seller/sourcing" element={<SellerSourcingPage />} />
-            <Route
-              path="/seller/inventory"
-              element={<SellerMarket inventoryOnly />}
-            />
-            <Route
-              path="/seller/orders"
-              element={<OrdersPage seller key="seller-orders" />}
-            />
-            <Route
-              path="/seller/orders/:orderId"
-              element={<OrderPage seller key="seller-order" />}
-            />
-          </Route>
-          <Route element={<Protected roles={["ADMIN"]} />}>
-            <Route path="/admin/seller-applications" element={<AdminPage />} />
-            <Route path="/admin/catalog" element={<AdminCatalogue />} />
-          </Route>
-          <Route
-            path="*"
-            element={
-              <Page title="Page not found">
-                <Link className="text-link" to="/">
-                  Return to Nexora
-                </Link>
-              </Page>
-            }
-          />
-        </Routes>
+          </Routes>
+        </Suspense>
       </main>
       <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-stone-300 py-5">
         <Link to="/" className="font-semibold">

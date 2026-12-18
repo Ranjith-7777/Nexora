@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -126,6 +126,27 @@ def revoke_session(db: Session, access: str | None, refresh: str | None) -> None
     for session in sessions:
         session.revoked_at = now
         audit(db, "session.revoked", session.user_id, session.id)
+
+
+def prune_sessions(
+    db: Session, *, revoked_retention_hours: int = 24, batch_limit: int = 500
+) -> int:
+    now = datetime.now(UTC)
+    revoked_cutoff = now - timedelta(hours=revoked_retention_hours)
+    victims = (
+        select(AuthSession.id)
+        .where(
+            or_(
+                AuthSession.expires_at < now,
+                (AuthSession.revoked_at.is_not(None))
+                & (AuthSession.revoked_at < revoked_cutoff),
+            )
+        )
+        .order_by(AuthSession.expires_at, AuthSession.id)
+        .limit(batch_limit)
+    )
+    result = db.execute(delete(AuthSession).where(AuthSession.id.in_(victims)))
+    return result.rowcount or 0
 
 
 def lookup_user(db: Session, access: str) -> User | None:

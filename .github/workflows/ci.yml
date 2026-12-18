@@ -1,0 +1,203 @@
+name: Nexora CI
+
+on:
+  push:
+    branches:
+      - main
+      - development
+      - develop
+      - phase13-14-hardening
+  pull_request:
+    branches:
+      - main
+      - development
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend Lint, Migrations & Pytest
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-password
+          POSTGRES_DB: nexora_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexora_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./backend[dev]
+      - name: Run Ruff lint and format check
+        run: |
+          ruff check backend
+          ruff format --check backend
+      - name: Verify Alembic migrations
+        env:
+          NEXORA_DATABASE_URL: postgresql+psycopg://postgres:ci-postgres-password@127.0.0.1:5432/nexora_test
+          NEXORA_ENVIRONMENT: test
+        run: |
+          alembic -c backend/alembic.ini upgrade head
+          alembic -c backend/alembic.ini check
+          alembic -c backend/alembic.ini downgrade base
+          python -c "import os, psycopg; psycopg.connect(os.environ['NEXORA_DATABASE_URL'].replace('+psycopg', ''), autocommit=True).execute('DROP EXTENSION IF EXISTS vector')"
+      - name: Run Pytest suite
+        env:
+          NEXORA_TEST_DATABASE_URL: postgresql+psycopg://postgres:ci-postgres-password@127.0.0.1:5432/nexora_test
+          NEXORA_INTELLIGENCE_ENABLED: "false"
+        run: pytest backend/tests -rs
+
+  frontend:
+    name: Frontend Lint, Build & Playwright Smoke
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-password
+          POSTGRES_DB: nexora_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexora_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Run ESLint, Prettier, TypeScript, and Vite build
+        working-directory: frontend
+        run: |
+          npm run lint
+          npm run format:check
+          npm run build
+      - name: Install backend and Playwright Chromium
+        run: |
+          pip install -e ./backend
+          npx --prefix frontend playwright install --with-deps chromium
+      - name: Run Playwright smoke tests
+        env:
+          NEXORA_DATABASE_URL: postgresql+psycopg://postgres:ci-postgres-password@127.0.0.1:5432/nexora_e2e
+          NEXORA_REDIS_URL: redis://127.0.0.1:6379/0
+          NEXORA_ENVIRONMENT: development
+          NEXORA_PUBLIC_ORIGIN: http://127.0.0.1:4173
+          NEXORA_INTELLIGENCE_ENABLED: "false"
+          NEXORA_E2E_ORIGIN: http://127.0.0.1:4173
+          NEXORA_E2E_PASSWORD: ci-e2e-password-123
+        run: |
+          alembic -c backend/alembic.ini upgrade head
+          python - <<'EOF'
+          import os
+          from datetime import UTC, datetime
+          from sqlalchemy.orm import Session
+          from nexora.catalog.demo import seed_demo
+          from nexora.core.config import Settings
+          from nexora.db.session import database_engine
+          from nexora.identity.models import RoleName, SellerProfile
+          from nexora.identity.schemas import Registration
+          from nexora.identity.service import create_user
+
+          engine = database_engine(Settings().db_url)
+          with Session(engine) as db, db.begin():
+              password = os.environ["NEXORA_E2E_PASSWORD"]
+              accounts = {
+                  role: create_user(
+                      db,
+                      Registration(
+                          email=f"{role.lower()}-e2e@example.com",
+                          password=password,
+                          display_name=f"{role.title()} E2E",
+                      ),
+                      role,
+                  )
+                  for role in (RoleName.ADMIN, RoleName.SELLER)
+              }
+              create_user(
+                  db,
+                  Registration(
+                      email="buyer-e2e@example.com",
+                      password=password,
+                      display_name="Browser Buyer",
+                  ),
+              )
+              db.add(
+                  SellerProfile(
+                      user_id=accounts[RoleName.SELLER].id,
+                      business_name="Browser Vendor",
+                      description="Disposable browser fixture",
+                      status="approved",
+                      approved_at=datetime.now(UTC),
+                      approved_by=accounts[RoleName.ADMIN].id,
+                  )
+              )
+              seed_demo(db)
+          engine.dispose()
+          EOF
+          uvicorn nexora.main:create_app --factory --app-dir backend --host 127.0.0.1 --port 8000 &
+          API_PID=$!
+          python -m nexora.twins.worker &
+          WORKER_PID=$!
+          (cd frontend && npx vite preview --host 127.0.0.1 --port 4173 --strictPort) &
+          WEB_PID=$!
+          trap "kill $API_PID $WORKER_PID $WEB_PID || true" EXIT
+          READY=0
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4173/api/v1/ready; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          test "$READY" -eq 1
+          npm --prefix frontend run test:e2e
+      - name: Print Playwright failure context
+        if: failure()
+        run: |
+          find frontend/test-results -name "error-context.md" -exec head -n 120 {} + || true

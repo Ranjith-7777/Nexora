@@ -15,26 +15,29 @@ import {
   type Order,
   type PageResult,
 } from "./commerce";
-import { Feedback, Field } from "./forms";
+import { Badge, EmptyState, Feedback, Field } from "./forms";
 
 function PriceSummary({ cart }: { cart: Cart }) {
   return (
     <div className="panel">
-      <h2 className="font-serif text-3xl">Order summary</h2>
+      <div className="flex w-full items-center justify-between gap-2">
+        <h2 className="text-xl font-bold text-slate-900">Order summary</h2>
+        <Badge tone="neutral">Simulated</Badge>
+      </div>
       <dl className="spec-list w-full">
         <div>
-          <dt>Items subtotal</dt>
+          <dt className="text-slate-600">Items subtotal</dt>
           <dd>{inr(cart.subtotal)}</dd>
         </div>
         <div>
-          <dt>Simulated delivery</dt>
+          <dt className="text-slate-600">Simulated delivery</dt>
           <dd>{inr(cart.delivery_charge)}</dd>
         </div>
         <div>
-          <dt>Simulated tax</dt>
+          <dt className="text-slate-600">Simulated tax</dt>
           <dd>{inr(cart.tax)}</dd>
         </div>
-        <div className="font-semibold">
+        <div className="font-semibold text-slate-900">
           <dt>Total</dt>
           <dd>{inr(cart.total)}</dd>
         </div>
@@ -59,7 +62,7 @@ function CartItem({
           <Link className="text-link" to={`/shop/${line.product_slug}`}>
             {line.name}
           </Link>
-          <p className="mt-1 text-sm text-stone-600">
+          <p className="mt-1 text-sm text-slate-600">
             {line.seller} · {line.delivery_days} delivery days
           </p>
         </div>
@@ -140,18 +143,21 @@ export function CartPage() {
     }
   }
   return (
-    <section className="py-10">
-      <h1 className="mb-6 font-serif text-5xl">Shopping cart</h1>
+    <section className="py-8 sm:py-10">
+      <h1 className="nx-page-title mb-6">Shopping cart</h1>
       <Feedback error={error} />
       {!cart ? (
         <Loading error={request.error} retry={request.reload} />
       ) : !cart.lines.length ? (
-        <div className="panel">
-          <p>Your cart is empty.</p>
-          <Link className="action" to="/shop">
-            Browse marketplace
-          </Link>
-        </div>
+        <EmptyState
+          title="Your cart is empty"
+          description="Browse the marketplace or try AI Discovery to find compatible products."
+          action={
+            <Link className="action" to="/shop">
+              Browse marketplace
+            </Link>
+          }
+        />
       ) : (
         <div className="detail-layout">
           <div className="grid gap-3">
@@ -232,8 +238,8 @@ export function CheckoutPage() {
   }
 
   return (
-    <section className="py-10">
-      <h1 className="mb-6 font-serif text-5xl">Simulated checkout</h1>
+    <section className="py-8 sm:py-10">
+      <h1 className="nx-page-title mb-6">Simulated checkout</h1>
       <Feedback error={error} />
       {!cart.data || !addresses.data ? (
         <Loading
@@ -262,7 +268,9 @@ export function CheckoutPage() {
               </div>
             ) : (
               <form className="panel" onSubmit={(event) => void submit(event)}>
-                <h2 className="font-serif text-3xl">Delivery and payment</h2>
+                <h2 className="text-xl font-bold text-slate-900">
+                  Delivery and payment
+                </h2>
                 <label className="field">
                   Delivery address
                   <select name="address_id" required>
@@ -280,7 +288,7 @@ export function CheckoutPage() {
                     <option value="failure">Simulate decline</option>
                   </select>
                 </label>
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-slate-600">
                   No money will be collected.
                 </p>
                 <button className="action" disabled={busy}>
@@ -312,28 +320,48 @@ export function OrdersPage({ seller = false }: { seller?: boolean }) {
     `${base}?page=${params.get("page") ?? "1"}`,
   );
   return (
-    <section className="py-10">
-      <h1 className="mb-6 font-serif text-5xl">
+    <section className="py-8 sm:py-10">
+      <h1 className="nx-page-title mb-6">
         {seller ? "Seller orders" : "Your orders"}
       </h1>
       {!result.data ? (
         <Loading error={result.error} retry={result.reload} />
       ) : (
         <>
-          {!result.data.items.length && <p>No orders yet.</p>}
+          {!result.data.items.length && (
+            <EmptyState
+              title="No orders yet"
+              description="Orders will appear here after simulated checkout."
+            />
+          )}
           <div className="grid gap-3">
             {result.data.items.map((order) => (
               <article key={order.id} className="offer-row">
                 <div>
-                  <Link className="text-link" to={`${base}/${order.id}`}>
+                  <Link
+                    className="text-link font-semibold"
+                    to={`${base}/${order.id}`}
+                  >
                     Order {order.id.slice(0, 8).toUpperCase()}
                   </Link>
-                  <p className="mt-1 text-sm text-stone-600">
+                  <p className="mt-1 text-sm text-slate-600">
                     {order.items.map((item) => item.name).join(", ")}
                   </p>
                 </div>
-                <span className="capitalize">{order.status}</span>
-                <strong>{inr(order.total)}</strong>
+                <Badge
+                  tone={
+                    order.status === "delivered"
+                      ? "success"
+                      : order.status === "cancelled"
+                        ? "danger"
+                        : "accent"
+                  }
+                >
+                  <span className="capitalize">{order.status}</span>
+                </Badge>
+                <strong className="nx-num text-slate-900">
+                  {inr(order.total)}
+                </strong>
               </article>
             ))}
           </div>
@@ -379,7 +407,7 @@ export function OrderPage({ seller = false }: { seller?: boolean }) {
       <Link className="text-link" to={base}>
         Back to orders
       </Link>
-      <h1 className="my-5 font-serif text-5xl">
+      <h1 className="nx-page-title my-5">
         Order {order.id.slice(0, 8).toUpperCase()}
       </h1>
       <Feedback error={error} />
@@ -417,7 +445,9 @@ export function OrderPage({ seller = false }: { seller?: boolean }) {
           )}
         </div>
         <div className="panel">
-          <h2 className="font-serif text-3xl">Delivery and tracking</h2>
+          <h2 className="text-xl font-bold text-slate-900">
+            Delivery and tracking
+          </h2>
           <address className="not-italic">
             {[
               "recipient",

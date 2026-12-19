@@ -200,5 +200,6 @@ orders and compensating cancellation. See [sourcing](docs/sourcing.md).
 
 See the [marketplace API](docs/marketplace-api.md), [catalogue model](docs/catalogue-model.md),
 [inventory transaction notes](docs/inventory-transactions.md),
+[Phase 15 UI/UX report](docs/phase15-final-report.md),
 [progress record](PROGRESS.md), and [next-phase plans](PLANS.md).
 Payments, delivery charges, and taxes in Phase 3 are simulated.

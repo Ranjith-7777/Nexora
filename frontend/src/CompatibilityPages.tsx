@@ -654,7 +654,7 @@ function ConfigurationEditor({
             {categories.map((category) => (
               <fieldset
                 key={category.slug}
-                className="my-2 grid gap-2 border-t border-stone-200 pt-2"
+                className="my-2 grid gap-2 border-t border-slate-200 pt-2"
               >
                 <legend className="font-semibold">{category.name}</legend>
                 <label>
@@ -695,7 +695,7 @@ function ConfigurationEditor({
           </Link>
         )}
         {owned.map((item) => (
-          <div key={item.id} className="rounded-lg border border-stone-200 p-2">
+          <div key={item.id} className="rounded-lg border border-slate-200 p-2">
             <label className="flex gap-2">
               <input
                 type="checkbox"
@@ -797,7 +797,7 @@ function Evidence({ value }: { value: unknown }) {
     );
   if (typeof value === "object")
     return (
-      <dl className="ml-2 border-l border-stone-300 pl-2">
+      <dl className="ml-2 border-l border-slate-300 pl-2">
         {Object.entries(value).map(([key, entry]) => (
           <div key={key}>
             <dt className="font-medium">{fieldLabel(key)}</dt>
@@ -853,7 +853,7 @@ function ReportView({
           ))}
         </ul>
       )}
-      <ul className="divide-y divide-stone-200">
+      <ul className="divide-y divide-slate-200">
         {report.findings.map((finding, index) => (
           <li key={`${finding.rule}:${index}`} className="py-2">
             <details>
@@ -1267,7 +1267,7 @@ export function HarmonyPage() {
               : `Harmony score ${Math.round(100 * result.score)} / 100`}{" "}
             · Evidence coverage {Math.round(100 * result.evidence_coverage)}%
           </p>
-          <ul className="divide-y divide-stone-200">
+          <ul className="divide-y divide-slate-200">
             {result.components.map((component) => (
               <li className="py-2" key={component.feature}>
                 <strong className="capitalize">

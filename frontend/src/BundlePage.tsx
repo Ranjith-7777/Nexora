@@ -476,7 +476,7 @@ export function BundlePage() {
             {slots.map((slot, index) => (
               <fieldset
                 key={slot.key}
-                className="grid gap-3 rounded-lg border border-stone-200 p-3"
+                className="grid gap-3 rounded-lg border border-slate-200 p-3"
               >
                 <legend className="font-semibold">
                   Bundle item {index + 1}

@@ -383,7 +383,7 @@ function ContractCard({
         >
           {contract.mode === "simulate_purchase" &&
             (addresses.length === 0 ? (
-              <p className="text-sm text-stone-700">
+              <p className="text-sm text-slate-600">
                 No saved delivery address.{" "}
                 <Link className="text-link" to="/account">
                   Add a delivery address in Account
@@ -508,7 +508,7 @@ export function ContractsPage() {
         message={message}
       />
       {(mission.loading || contracts.loading) && !contracts.data && (
-        <p className="text-sm text-stone-600">Loading mission contracts…</p>
+        <p className="text-sm text-slate-500">Loading mission contracts…</p>
       )}
       {mission.data &&
         !["FULFILLED", "CANCELLED"].includes(mission.data.state) && (
@@ -530,7 +530,7 @@ export function ContractsPage() {
         Refresh execution history
       </button>
       {!contracts.loading && contracts.data?.length === 0 && (
-        <p className="text-sm text-stone-700">
+        <p className="text-sm text-slate-600">
           No contract versions created for this mission yet.
         </p>
       )}

@@ -241,7 +241,7 @@ function MissionForm({
   }
   return (
     <form className="panel" onSubmit={onSubmit}>
-      <h2 className="font-serif text-3xl">
+      <h2 className="text-2xl font-bold text-slate-900">
         {mission || requirementsStep
           ? "Mission requirements"
           : "Your shopping goal"}
@@ -402,7 +402,7 @@ function MissionForm({
             {rows.map((slot, index) => (
               <fieldset
                 key={slot.key}
-                className="grid gap-2 rounded-lg border border-stone-200 p-3"
+                className="grid gap-2 rounded-lg border border-slate-200 p-3"
               >
                 <legend className="font-semibold">
                   Requirement {index + 1}
@@ -1075,7 +1075,7 @@ export function MissionDetailPage() {
         </div>
         <div className="grid content-start gap-4">
           <section className="panel">
-            <h2 className="font-serif text-3xl">Mission plan</h2>
+            <h2 className="text-2xl font-bold text-slate-900">Mission plan</h2>
             {mission.missing_requirements.length > 0 && (
               <ul className="list-disc pl-5">
                 {mission.missing_requirements.map((item) => (
@@ -1190,7 +1190,7 @@ export function MissionDetailPage() {
             )}
           </section>
           <section className="panel">
-            <h2 className="font-serif text-3xl">
+            <h2 className="text-2xl font-bold text-slate-900">
               Requirements and dependencies
             </h2>
             {mission.progress.length ? (
@@ -1200,7 +1200,7 @@ export function MissionDetailPage() {
                     key={item.slot}
                     className="flex flex-wrap items-center gap-2"
                   >
-                    <span className="rounded border border-stone-300 px-2 py-1">
+                    <span className="rounded border border-slate-300 px-2 py-1">
                       Requirement {item.slot} · {label(item.category)}
                     </span>
                     {item.name && (
@@ -1226,7 +1226,9 @@ export function MissionDetailPage() {
             )}
           </section>
           <section className="panel">
-            <h2 className="font-serif text-3xl">Orders and shipments</h2>
+            <h2 className="text-2xl font-bold text-slate-900">
+              Orders and shipments
+            </h2>
             {mission.orders.length ? (
               <ul className="grid gap-2">
                 {mission.orders.map((order) => (
@@ -1253,7 +1255,9 @@ export function MissionDetailPage() {
         </div>
       </div>
       <section className="grid gap-4">
-        <h2 className="font-serif text-4xl">Bundle version history</h2>
+        <h2 className="text-2xl font-bold text-slate-900">
+          Bundle version history
+        </h2>
         {!latest && (
           <p>Generate a plan to compare bundles and review compatibility.</p>
         )}
@@ -1292,8 +1296,10 @@ export function MissionDetailPage() {
         </div>
       </section>
       <section className="panel">
-        <h2 className="font-serif text-3xl">Mission event timeline</h2>
-        <ol className="divide-y divide-stone-200">
+        <h2 className="text-2xl font-bold text-slate-900">
+          Mission event timeline
+        </h2>
+        <ol className="divide-y divide-slate-200">
           {mission.events.map((event) => (
             <li key={event.id} className="py-2">
               <strong>{event.kind.replace(/([a-z])([A-Z])/g, "$1 $2")}</strong>{" "}

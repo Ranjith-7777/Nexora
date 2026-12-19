@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage, type SellerProfile } from "./api";
 import { useAuth } from "./auth";
-import { Feedback, Field, Page } from "./forms";
+import { Badge, EmptyState, Feedback, Field, Page } from "./forms";
 
 const workspace = {
   CUSTOMER: { title: "Seller onboarding", path: "/seller/onboarding" },
@@ -19,7 +19,7 @@ export function Dashboard() {
   const entry = workspace[user.role_name];
   return (
     <Page title="Your dashboard">
-      <p className="mb-6 text-stone-700">
+      <p className="mb-6 text-slate-600">
         {user.display_name} · {user.role_name.toLowerCase()}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -119,7 +119,12 @@ export function SellerPage() {
         <p role="status">Loading seller profile…</p>
       ) : profile?.status === "pending" ? (
         <div className="panel max-w-lg">
-          <h2 className="font-serif text-2xl">{profile.business_name}</h2>
+          <div className="flex w-full items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-slate-900">
+              {profile.business_name}
+            </h2>
+            <Badge tone="warning">Pending review</Badge>
+          </div>
           <p>Your application is awaiting administrator approval.</p>
           <button className="action" disabled={pending} onClick={checkStatus}>
             Check application status
@@ -209,11 +214,21 @@ export function AdminPage() {
     <Page title="Seller applications">
       <Feedback error={error} message={message} />
       {!applications && !error && <p role="status">Loading applications…</p>}
-      {applications?.length === 0 && <p>There are no pending applications.</p>}
+      {applications?.length === 0 && (
+        <EmptyState
+          title="No pending applications"
+          description="All seller onboarding requests have been reviewed."
+        />
+      )}
       <div className="grid gap-4">
         {applications?.map((application) => (
           <article className="panel" key={application.id}>
-            <h2 className="font-serif text-2xl">{application.business_name}</h2>
+            <div className="flex w-full items-center justify-between gap-2">
+              <h2 className="text-xl font-bold text-slate-900">
+                {application.business_name}
+              </h2>
+              <Badge tone="warning">Pending</Badge>
+            </div>
             {application.description && <p>{application.description}</p>}
             <button
               className="action"

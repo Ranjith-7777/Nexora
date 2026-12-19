@@ -146,7 +146,7 @@ function HealthIndicator() {
       </span>
       {health === "unavailable" && (
         <button
-          className="rounded-full border border-stone-400 px-3 py-1 font-semibold hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="rounded-full border border-slate-300 px-3 py-1 font-semibold hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2"
           onClick={() => {
             setHealth("checking");
             setAttempt((previous) => previous + 1);
@@ -436,7 +436,7 @@ export function App() {
         <Suspense
           fallback={
             <Page title="Loading">
-              <p className="text-sm text-stone-600">Loading view…</p>
+              <p className="text-sm text-slate-600">Loading view…</p>
             </Page>
           }
         >

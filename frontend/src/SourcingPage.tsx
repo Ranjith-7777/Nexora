@@ -133,7 +133,7 @@ function CompositionCard({
       {canCheckout && (
         <>
           {addresses.length === 0 ? (
-            <p className="text-sm text-stone-700">
+            <p className="text-sm text-slate-600">
               No saved delivery address.{" "}
               <Link className="text-link" to="/account">
                 Add a delivery address in Account
@@ -369,10 +369,10 @@ export function SourcingPage() {
         Refresh requests
       </button>
       {remote.loading && !remote.data && (
-        <p className="text-sm text-stone-600">Loading seller requests…</p>
+        <p className="text-sm text-slate-500">Loading seller requests…</p>
       )}
       {!remote.loading && remote.data?.length === 0 && (
-        <p className="text-sm text-stone-700">
+        <p className="text-sm text-slate-600">
           No seller requests published for this mission yet.
         </p>
       )}
@@ -444,7 +444,7 @@ function SellerRequest({
                   ))}
                 </select>
                 {matchingOffers.length === 0 && (
-                  <span className="text-sm text-stone-600">
+                  <span className="text-sm text-slate-500">
                     No active stocked listings match {slot.category}.
                   </span>
                 )}
@@ -502,7 +502,7 @@ export function SellerSourcingPage() {
         Refresh requests
       </button>
       {remote.loading && !remote.data && (
-        <p className="text-sm text-stone-600">Loading buyer requests…</p>
+        <p className="text-sm text-slate-500">Loading buyer requests…</p>
       )}
       {!remote.loading && remote.data?.length === 0 && (
         <p>No available buyer requests.</p>

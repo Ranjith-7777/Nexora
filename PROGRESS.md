@@ -303,3 +303,13 @@ and deployment/acceptance documentation. All **77** real-model Pytest tests
 See [Phase 13 hardening](docs/phase13-hardening.md),
 [Phase 14 acceptance](docs/phase14-acceptance.md), and
 [final benchmark report](docs/final-benchmark-report.md).
+
+## Phase 15 — Premium UI/UX Transformation
+
+Completed across Checkpoints 15.1–15.5 on branch `phase15-ui-transformation`:
+
+- Introduced a unified light-first design system (`styles.css`, `forms.tsx`) with self-hosted **Plus Jakarta Sans Variable** and **Inter Variable** fonts, `tabular-nums`, semantic status badges, empty states, skeletons, and confirmation dialogs.
+- Redesigned the responsive app shell (`App.tsx`) with a `64px` desktop header and accessible `< 1024px` mobile navigation drawer.
+- Redesigned the storefront, catalogue, product details, AI Discovery workspace, Autonomous Mission Suite (Mission Control, Bundle Planner, Compatibility, Digital Twin, Time Machine, Recovery, Contracts, Reverse Marketplace), Seller/Admin workspaces, Cart/Checkout/Orders, and Account/Access views.
+- Final gate: Ruff passed, **77/77** real-model Pytest tests passed (`NEXORA_REAL_MODEL_TESTS=1`), ESLint/Prettier/TypeScript/Vite build passed (`index` JS `299.11 kB` / `93.44 kB` gzip), and **11/11** real-model Playwright E2E tests passed (`NEXORA_E2E_INTELLIGENCE=1`).
+- See [the Phase 15 design spec](docs/phase15-design-spec.md) and [Phase 15 final report](docs/phase15-final-report.md).

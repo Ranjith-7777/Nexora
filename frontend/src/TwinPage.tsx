@@ -228,72 +228,7 @@ function TwinView({ revision }: { revision: Revision }) {
   const snapshot = revision.snapshot;
   const [selected, setSelected] = useState<Item>();
   return (
-    <div className="grid gap-5">
-      <section className="panel">
-        <div className="flex w-full flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Revision {revision.number}
-            </h2>
-            <p className="nx-num mt-0.5 text-sm text-slate-600">
-              {snapshot.state} · Mission revision {snapshot.mission_revision} ·
-              Plan {snapshot.plan_version ?? "pending"}
-            </p>
-          </div>
-          <Badge tone={snapshot.risks.length ? "warning" : "success"}>
-            {pretty(revision.source_kind)}
-          </Badge>
-        </div>
-        <p className="nx-num text-xs text-slate-500">
-          Observed {new Date(revision.observed_at).toLocaleString()}
-        </p>
-        <dl className="spec-list w-full">
-          {Object.entries(snapshot.budget)
-            .filter(([, value]) => typeof value === "string")
-            .map(([key, value]) => (
-              <div key={key}>
-                <dt className="capitalize text-slate-600">{pretty(key)}</dt>
-                <dd>{inr(String(value))}</dd>
-              </div>
-            ))}
-          <div>
-            <dt className="text-slate-600">Outstanding observed cost</dt>
-            <dd>{inr(snapshot.outstanding_observed_cost)}</dd>
-          </div>
-        </dl>
-      </section>
-      <section className="panel">
-        <h2 className="text-2xl font-bold text-slate-900">Mission risks</h2>
-        {snapshot.risks.length ? (
-          <ul className="w-full list-disc space-y-1 pl-5 text-sm text-amber-800">
-            {snapshot.risks.map((risk, index) => (
-              <li key={index}>
-                {risk.slot != null && `Requirement ${risk.slot} · `}
-                {risk.message}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-slate-600">
-            No disruption observed in this revision.
-          </p>
-        )}
-        {snapshot.orders.length > 0 && (
-          <ul className="grid w-full gap-2 text-sm">
-            {snapshot.orders.map((order) => (
-              <li
-                key={order.id}
-                className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
-              >
-                <Link className="text-link" to={`/orders/${order.id}`}>
-                  Order {order.id.slice(0, 8)}
-                </Link>
-                <Badge tone="neutral">{order.status}</Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+    <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_0.75fr]">
       <section className="panel">
         <h2 className="text-2xl font-bold text-slate-900">
           {snapshot.domain === "pc"
@@ -355,45 +290,117 @@ function TwinView({ revision }: { revision: Revision }) {
           </ul>
         )}
       </section>
-      <section className="panel">
-        <h2 className="text-2xl font-bold text-slate-900">
-          Live offer observations
-        </h2>
-        <ul className="w-full divide-y divide-slate-200">
-          {snapshot.items.map((item, index) => (
-            <li
-              key={index}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-            >
-              <div>
-                <strong className="text-slate-900">
-                  {item.name ?? pretty(item.category)}
-                </strong>{" "}
-                <span className="text-slate-500">· {pretty(item.status)}</span>
-                {item.observation ? (
-                  <p className="nx-num mt-0.5 text-slate-600">
-                    {inr(item.observation.unit_price)} ·{" "}
-                    {item.observation.available} available ·{" "}
-                    {item.observation.delivery_days} delivery days
-                  </p>
-                ) : item.owned_product_id ? (
-                  <p className="text-emerald-700">Owned item</p>
-                ) : item.observation === null ? (
-                  <p className="text-red-700">Offer unavailable</p>
-                ) : null}
-              </div>
-              {item.product_id && (
-                <Link
-                  className="text-link"
-                  to={`/dependency/${item.product_id}`}
+
+      <div className="grid gap-5">
+        <section className="panel">
+          <div className="flex w-full flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Revision {revision.number}
+              </h2>
+              <p className="nx-num mt-0.5 text-sm text-slate-600">
+                {snapshot.state} · Mission revision {snapshot.mission_revision}{" "}
+                · Plan {snapshot.plan_version ?? "pending"}
+              </p>
+            </div>
+            <Badge tone={snapshot.risks.length ? "warning" : "success"}>
+              {pretty(revision.source_kind)}
+            </Badge>
+          </div>
+          <p className="nx-num text-xs text-slate-500">
+            Observed {new Date(revision.observed_at).toLocaleString()}
+          </p>
+          <dl className="spec-list w-full">
+            {Object.entries(snapshot.budget)
+              .filter(([, value]) => typeof value === "string")
+              .map(([key, value]) => (
+                <div key={key}>
+                  <dt className="capitalize text-slate-600">{pretty(key)}</dt>
+                  <dd>{inr(String(value))}</dd>
+                </div>
+              ))}
+            <div>
+              <dt className="text-slate-600">Outstanding observed cost</dt>
+              <dd>{inr(snapshot.outstanding_observed_cost)}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="panel">
+          <h2 className="text-xl font-bold text-slate-900">Mission risks</h2>
+          {snapshot.risks.length ? (
+            <ul className="w-full list-disc space-y-1 pl-5 text-sm text-amber-800">
+              {snapshot.risks.map((risk, index) => (
+                <li key={index}>
+                  {risk.slot != null && `Requirement ${risk.slot} · `}
+                  {risk.message}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600">
+              No disruption observed in this revision.
+            </p>
+          )}
+          {snapshot.orders.length > 0 && (
+            <ul className="grid w-full gap-2 text-sm">
+              {snapshot.orders.map((order) => (
+                <li
+                  key={order.id}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
                 >
-                  Dependency graph
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+                  <Link className="text-link" to={`/orders/${order.id}`}>
+                    Order {order.id.slice(0, 8)}
+                  </Link>
+                  <Badge tone="neutral">{order.status}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel">
+          <h2 className="text-xl font-bold text-slate-900">
+            Live offer observations
+          </h2>
+          <ul className="w-full divide-y divide-slate-200">
+            {snapshot.items.map((item, index) => (
+              <li
+                key={index}
+                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+              >
+                <div>
+                  <strong className="text-slate-900">
+                    {item.name ?? pretty(item.category)}
+                  </strong>{" "}
+                  <span className="text-slate-500">
+                    · {pretty(item.status)}
+                  </span>
+                  {item.observation ? (
+                    <p className="nx-num mt-0.5 text-slate-600">
+                      {inr(item.observation.unit_price)} ·{" "}
+                      {item.observation.available} available ·{" "}
+                      {item.observation.delivery_days} delivery days
+                    </p>
+                  ) : item.owned_product_id ? (
+                    <p className="text-emerald-700">Owned item</p>
+                  ) : item.observation === null ? (
+                    <p className="text-red-700">Offer unavailable</p>
+                  ) : null}
+                </div>
+                {item.product_id && (
+                  <Link
+                    className="text-link"
+                    to={`/dependency/${item.product_id}`}
+                  >
+                    Dependency graph
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }
@@ -442,7 +449,7 @@ export function TwinPage() {
           : "Connecting to twin…"}
       </p>
       {twin && (
-        <div className="flex flex-wrap gap-4">
+        <div className="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
           <label className="field">
             Twin revision
             <select

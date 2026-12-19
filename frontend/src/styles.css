@@ -327,7 +327,7 @@
     @apply bg-slate-100;
   }
   .placeholder {
-    @apply grid justify-items-center gap-2 px-2 py-3 text-center text-xs text-slate-500;
+    @apply grid justify-items-center gap-2 px-2 py-3 text-center text-xs text-slate-600;
   }
   .placeholder-mark {
     @apply text-4xl leading-none sm:text-5xl;

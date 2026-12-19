@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type Address } from "./api";
 import { inr, useRemote } from "./commerce";
-import { Feedback, Field } from "./forms";
+import { Badge, Feedback, Field } from "./forms";
 import type { Mission } from "./MissionPages";
 
 type RuleKind =
@@ -125,7 +125,9 @@ function ContractForm({
   }
   return (
     <form className="panel" onSubmit={save}>
-      <h2 className="font-serif text-3xl">Create contract version</h2>
+      <h2 className="text-2xl font-bold text-slate-900">
+        Create contract version
+      </h2>
       <Field label="Contract name" name="name" required maxLength={120} />
       <label className="field">
         Authorized action
@@ -298,16 +300,30 @@ function ContractCard({
   const [address, setAddress] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   return (
-    <article className="panel">
-      <h2 className="font-serif text-3xl">
-        {contract.name} · Version {contract.version}
-      </h2>
-      <p className="capitalize">
-        {contract.state} · {pretty(contract.mode)} ·{" "}
-        {inr(contract.spending_limit)}
-      </p>
-      <p>Expires {new Date(contract.expires_at).toLocaleString()}</p>
-      <ul className="list-disc pl-5">
+    <article className="panel space-y-3">
+      <div className="flex w-full flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">
+            {contract.name} · Version {contract.version}
+          </h2>
+          <p className="nx-num mt-0.5 text-sm text-slate-600">
+            {pretty(contract.mode)} · {inr(contract.spending_limit)} · Expires{" "}
+            {new Date(contract.expires_at).toLocaleString()}
+          </p>
+        </div>
+        <Badge
+          tone={
+            contract.state === "authorized"
+              ? "success"
+              : contract.state === "revoked"
+                ? "danger"
+                : "neutral"
+          }
+        >
+          <span className="capitalize">{contract.state}</span>
+        </Badge>
+      </div>
+      <ul className="w-full list-disc space-y-1 rounded-xl bg-slate-50 p-3 pl-7 text-sm text-slate-700">
         {contract.rules.map((rule, index) => (
           <li key={index}>
             {kinds[rule.kind as RuleKind]} ·{" "}
@@ -319,7 +335,8 @@ function ContractCard({
         ))}
       </ul>
       <button
-        className="secondary"
+        type="button"
+        className="secondary justify-self-start"
         disabled={busy}
         onClick={() =>
           void act(`/${contract.version}/dry-run`, undefined, "GET").then(
@@ -333,8 +350,8 @@ function ContractCard({
       </button>
       {trial && <Results evidence={trial} />}
       {contract.state === "draft" && mission.state !== "APPROVED" && (
-        <div className="grid gap-2">
-          <p className="text-sm text-stone-700">
+        <div className="grid w-full gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-sm text-amber-900">
             Authorization requires an APPROVED mission (current state:{" "}
             {mission.state}). Approve a planned bundle on the{" "}
             <Link className="text-link" to={`/missions/${mission.id}`}>
@@ -366,7 +383,7 @@ function ContractCard({
         >
           {contract.mode === "simulate_purchase" &&
             (addresses.length === 0 ? (
-              <p className="text-sm text-stone-700">
+              <p className="text-sm text-slate-600">
                 No saved delivery address.{" "}
                 <Link className="text-link" to="/account">
                   Add a delivery address in Account
@@ -483,7 +500,7 @@ export function ContractsPage() {
       <Link className="text-link" to={`/missions/${missionId}`}>
         Shopping mission
       </Link>
-      <h1 className="font-serif text-5xl">Shopping contracts</h1>
+      <h1 className="nx-page-title">Shopping contracts</h1>
       <Feedback
         error={
           error || mission.error || contracts.error || addresses.error || ""
@@ -491,7 +508,7 @@ export function ContractsPage() {
         message={message}
       />
       {(mission.loading || contracts.loading) && !contracts.data && (
-        <p className="text-sm text-stone-600">Loading mission contracts…</p>
+        <p className="text-sm text-slate-500">Loading mission contracts…</p>
       )}
       {mission.data &&
         !["FULFILLED", "CANCELLED"].includes(mission.data.state) && (
@@ -513,7 +530,7 @@ export function ContractsPage() {
         Refresh execution history
       </button>
       {!contracts.loading && contracts.data?.length === 0 && (
-        <p className="text-sm text-stone-700">
+        <p className="text-sm text-slate-600">
           No contract versions created for this mission yet.
         </p>
       )}

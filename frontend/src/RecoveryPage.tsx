@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type Address } from "./api";
 import { inr, usePolled, useRemote } from "./commerce";
-import { Feedback } from "./forms";
+import { Badge, Feedback } from "./forms";
 
 type Alternative = {
   cost: string;
@@ -63,18 +63,28 @@ function RecoveryCard({
     ? proposal.result.bundles[proposal.approved_alternative - 1]
     : undefined;
   return (
-    <article className="panel">
-      <div className="flex flex-wrap justify-between gap-2">
-        <h2 className="font-serif text-3xl">
+    <article className="panel space-y-4">
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl font-bold text-slate-900">
           Recovery proposal {proposal.number}
         </h2>
-        <strong className="capitalize">{proposal.state}</strong>
+        <Badge
+          tone={
+            proposal.state === "applied"
+              ? "success"
+              : proposal.state === "rejected"
+                ? "neutral"
+                : "warning"
+          }
+        >
+          <span className="capitalize">{proposal.state}</span>
+        </Badge>
       </div>
-      <p>
+      <p className="nx-num text-xs text-slate-500">
         {proposal.result.solver_status} · Twin revision {proposal.twin_revision}{" "}
         · {proposal.elapsed_ms.toFixed(1)} ms
       </p>
-      <ul className="list-disc pl-5">
+      <ul className="w-full list-disc space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 pl-7 text-sm text-amber-900">
         {proposal.risks.map((risk, index) => (
           <li key={index}>{risk.message}</li>
         ))}
@@ -100,15 +110,17 @@ function RecoveryCard({
       {proposal.result.bundles.map((bundle, index) => (
         <section
           key={index}
-          className="grid gap-2 border border-stone-300 rounded-xl p-4"
+          className="grid w-full gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
         >
-          <h3 className="font-serif text-2xl">
-            Alternative {index + 1} · {inr(bundle.cost)}
-          </h3>
-          <p>
-            {bundle.delivery_days} delivery days · {bundle.vendor_count} sellers
-            in the resulting mission
-          </p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="nx-num text-xl font-bold text-slate-900">
+              Alternative {index + 1} · {inr(bundle.cost)}
+            </h3>
+            <Badge tone="neutral">
+              {bundle.delivery_days} delivery days · {bundle.vendor_count}{" "}
+              sellers
+            </Badge>
+          </div>
           {bundle.preserved_slots.length > 0 && (
             <p>Preserved requirements {bundle.preserved_slots.join(", ")}</p>
           )}
@@ -248,7 +260,7 @@ export function RecoveryPage() {
       <Link className="text-link" to={`/missions/${missionId}/twin`}>
         Shopping Digital Twin
       </Link>
-      <h1 className="font-serif text-5xl">Mission recovery</h1>
+      <h1 className="nx-page-title">Mission recovery</h1>
       <Feedback error={error || addresses.error || ""} />
       {proposals ? (
         proposals.length ? (

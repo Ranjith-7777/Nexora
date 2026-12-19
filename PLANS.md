@@ -81,6 +81,12 @@ See [Phase 13 hardening](docs/phase13-hardening.md),
 [security audit](docs/security-audit.md), and
 [deployment runbook](docs/deployment-runbook.md).
 
+## Phase 15 — Premium UI/UX Transformation
+
+Completed and verified across Checkpoints 15.1–15.5 on branch `phase15-ui-transformation`.
+See [Phase 15 design spec](docs/phase15-design-spec.md) and
+[Phase 15 final report](docs/phase15-final-report.md).
+
 ## Identity and operations (future deployment integrations)
 
 - Add email ownership verification, password recovery, and MFA according to

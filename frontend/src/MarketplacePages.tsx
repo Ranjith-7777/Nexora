@@ -2,7 +2,17 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage, type SellerProfile } from "./api";
 import { useAuth } from "./auth";
-import { Feedback, Field, Page } from "./forms";
+import { inr, useRemote, type Order, type PageResult } from "./commerce";
+import { Badge, EmptyState, Feedback, Field, Page, Skeleton } from "./forms";
+
+type MissionSummary = {
+  id: string;
+  title: string;
+  domain: "pc" | "home";
+  budget: string;
+  state: string;
+  deadline: string;
+};
 
 const workspace = {
   CUSTOMER: { title: "Seller onboarding", path: "/seller/onboarding" },
@@ -15,13 +25,22 @@ const workspace = {
 
 export function Dashboard() {
   const { user } = useAuth();
+  const isCustomer = user?.role_name === "CUSTOMER";
+  const missions = useRemote<MissionSummary[]>(isCustomer ? "/missions" : null);
+  const orders = useRemote<PageResult<Order>>(
+    isCustomer ? "/orders?page=1" : null,
+  );
   if (!user) return null;
   const entry = workspace[user.role_name];
   return (
     <Page title="Your dashboard">
-      <p className="mb-6 text-stone-700">
-        {user.display_name} · {user.role_name.toLowerCase()}
-      </p>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <p className="text-slate-600">{user.display_name}</p>
+        <Badge tone="accent">
+          <span className="capitalize">{user.role_name.toLowerCase()}</span>
+        </Badge>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Link className="panel text-link" to="/account">
           Account profile
@@ -40,6 +59,167 @@ export function Dashboard() {
           </Link>
         )}
       </div>
+
+      {isCustomer && (
+        <div className="mt-8 space-y-8">
+          <section aria-label="Shopping shortcuts" className="space-y-3">
+            <h2 className="text-lg font-bold text-slate-900">
+              Shopping shortcuts
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Link className="panel p-4 hover:border-indigo-300" to="/shop">
+                <span className="font-semibold text-slate-900">
+                  Browse catalogue
+                </span>
+                <span className="text-xs text-slate-600">
+                  PC parts &amp; home furnishings
+                </span>
+              </Link>
+              <Link
+                className="panel p-4 hover:border-indigo-300"
+                to="/discover"
+              >
+                <span className="font-semibold text-slate-900">
+                  AI Discovery
+                </span>
+                <span className="text-xs text-slate-600">
+                  Intent, visual &amp; scene search
+                </span>
+              </Link>
+              <Link className="panel p-4 hover:border-indigo-300" to="/bundles">
+                <span className="font-semibold text-slate-900">
+                  Bundle Planner
+                </span>
+                <span className="text-xs text-slate-600">
+                  Optimize multi-item builds
+                </span>
+              </Link>
+              <Link
+                className="panel p-4 hover:border-indigo-300"
+                to="/missions/new"
+              >
+                <span className="font-semibold text-slate-900">
+                  New mission
+                </span>
+                <span className="text-xs text-slate-600">
+                  Plan with budget &amp; deadline
+                </span>
+              </Link>
+            </div>
+          </section>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="panel space-y-4">
+              <div className="flex w-full items-baseline justify-between gap-2">
+                <h2 className="text-lg font-bold text-slate-900">
+                  Shopping missions
+                  {missions.data ? ` (${missions.data.length})` : ""}
+                </h2>
+                <Link className="text-link text-sm" to="/missions">
+                  View all
+                </Link>
+              </div>
+              {missions.error ? (
+                <p className="text-sm text-red-700" role="alert">
+                  {missions.error}
+                </p>
+              ) : !missions.data ? (
+                <Skeleton lines={3} />
+              ) : missions.data.length === 0 ? (
+                <EmptyState
+                  title="No active missions"
+                  description="Create a mission to track budgets, bundles, and Digital Twin health."
+                  action={
+                    <Link className="action" to="/missions/new">
+                      Create mission
+                    </Link>
+                  }
+                />
+              ) : (
+                <ul className="w-full divide-y divide-slate-200">
+                  {missions.data.slice(0, 3).map((mission) => (
+                    <li
+                      key={mission.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <Link
+                          className="text-link font-medium"
+                          to={`/missions/${mission.id}`}
+                        >
+                          {mission.title}
+                        </Link>
+                        <p className="nx-num text-xs text-slate-500">
+                          Due {mission.deadline} · {inr(mission.budget)}
+                        </p>
+                      </div>
+                      <Badge tone="accent">
+                        {mission.state.replaceAll("_", " ")}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="panel space-y-4">
+              <div className="flex w-full items-baseline justify-between gap-2">
+                <h2 className="text-lg font-bold text-slate-900">
+                  Recent orders
+                  {orders.data ? ` (${orders.data.total})` : ""}
+                </h2>
+                <Link className="text-link text-sm" to="/orders">
+                  View all
+                </Link>
+              </div>
+              {orders.error ? (
+                <p className="text-sm text-red-700" role="alert">
+                  {orders.error}
+                </p>
+              ) : !orders.data ? (
+                <Skeleton lines={3} />
+              ) : orders.data.items.length === 0 ? (
+                <EmptyState
+                  title="No orders yet"
+                  description="Simulated orders placed from your cart or missions appear here."
+                />
+              ) : (
+                <ul className="w-full divide-y divide-slate-200">
+                  {orders.data.items.slice(0, 3).map((order) => (
+                    <li
+                      key={order.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <Link
+                          className="text-link font-medium"
+                          to={`/orders/${order.id}`}
+                        >
+                          Order {order.id.slice(0, 8).toUpperCase()}
+                        </Link>
+                        <p className="nx-num text-xs text-slate-500">
+                          {order.seller} · {inr(order.total)}
+                        </p>
+                      </div>
+                      <Badge
+                        tone={
+                          order.status === "delivered"
+                            ? "success"
+                            : order.status === "cancelled"
+                              ? "danger"
+                              : "neutral"
+                        }
+                      >
+                        <span className="capitalize">{order.status}</span>
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
     </Page>
   );
 }
@@ -119,7 +299,12 @@ export function SellerPage() {
         <p role="status">Loading seller profile…</p>
       ) : profile?.status === "pending" ? (
         <div className="panel max-w-lg">
-          <h2 className="font-serif text-2xl">{profile.business_name}</h2>
+          <div className="flex w-full items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-slate-900">
+              {profile.business_name}
+            </h2>
+            <Badge tone="warning">Pending review</Badge>
+          </div>
           <p>Your application is awaiting administrator approval.</p>
           <button className="action" disabled={pending} onClick={checkStatus}>
             Check application status
@@ -209,11 +394,21 @@ export function AdminPage() {
     <Page title="Seller applications">
       <Feedback error={error} message={message} />
       {!applications && !error && <p role="status">Loading applications…</p>}
-      {applications?.length === 0 && <p>There are no pending applications.</p>}
+      {applications?.length === 0 && (
+        <EmptyState
+          title="No pending applications"
+          description="All seller onboarding requests have been reviewed."
+        />
+      )}
       <div className="grid gap-4">
         {applications?.map((application) => (
           <article className="panel" key={application.id}>
-            <h2 className="font-serif text-2xl">{application.business_name}</h2>
+            <div className="flex w-full items-center justify-between gap-2">
+              <h2 className="text-xl font-bold text-slate-900">
+                {application.business_name}
+              </h2>
+              <Badge tone="warning">Pending</Badge>
+            </div>
             {application.description && <p>{application.description}</p>}
             <button
               className="action"

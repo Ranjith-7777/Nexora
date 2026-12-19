@@ -104,7 +104,7 @@ export function AccountPage() {
     <Page title="Account profile">
       <Feedback error={error} message={message} />
       <form className="panel mb-10 max-w-lg" onSubmit={saveProfile}>
-        <p className="text-sm text-stone-700">{user?.email}</p>
+        <p className="text-sm text-slate-600">{user?.email}</p>
         <Field
           label="Display name"
           name="display_name"
@@ -118,7 +118,7 @@ export function AccountPage() {
       </form>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-serif text-3xl">Addresses</h2>
+        <h2 className="text-2xl font-bold text-slate-900">Addresses</h2>
         <button
           className="text-link"
           disabled={pending}
@@ -128,7 +128,7 @@ export function AccountPage() {
         </button>
       </div>
       {addresses.length === 0 && !editor && (
-        <p className="text-stone-700">You have no saved addresses.</p>
+        <p className="text-slate-600">You have no saved addresses.</p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         {addresses.map((address) => (
@@ -170,7 +170,7 @@ export function AccountPage() {
           key={editor === "new" ? editor : editor.id}
           onSubmit={saveAddress}
         >
-          <h3 className="font-serif text-2xl">
+          <h3 className="text-xl font-bold text-slate-900">
             {editor === "new" ? "New address" : "Edit address"}
           </h3>
           {addressFields.map((field) => (

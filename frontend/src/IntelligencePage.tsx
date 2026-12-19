@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "./api";
 import { Loading, Pagination } from "./CatalogPages";
@@ -9,7 +9,7 @@ import {
   type Category,
   type Product,
 } from "./commerce";
-import { Feedback, Field } from "./forms";
+import { Badge, EmptyState, Feedback, Field } from "./forms";
 
 type Mode = "text" | "image" | "scene";
 type Detection = {
@@ -47,6 +47,7 @@ export function IntelligencePage() {
   const [mode, setMode] = useState<Mode>("text");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
+  const [imageWeight, setImageWeight] = useState(0.65);
   const [category, setCategory] = useState("");
   const [objects, setObjects] = useState<Detection[]>([]);
   const [crop, setCrop] = useState("");
@@ -54,20 +55,36 @@ export function IntelligencePage() {
   const [result, setResult] = useState<SearchResponse>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const [criteria, setCriteria] = useState<Record<string, unknown>>({});
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const categories = useRemote<Category[]>("/catalog/categories");
   const status = useRemote<ServiceStatus>("/intelligence/status");
   const fields =
     categories.data?.find((item) => item.slug === category)?.fields ?? {};
 
   useEffect(() => {
-    if (!file) return;
+    if (!file) {
+      setPreview("");
+      return;
+    }
     const url = URL.createObjectURL(file);
     setPreview(url);
     return () => {
       URL.revokeObjectURL(url);
     };
   }, [file]);
+
+  function clearImage() {
+    setFile(null);
+    setObjects([]);
+    setCrop("");
+    setResult(undefined);
+    setError("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
 
   async function run(filters: Record<string, unknown>, page = 1) {
     setBusy(true);
@@ -129,7 +146,7 @@ export function IntelligencePage() {
       minimum_dimensions_cm,
       sort: form.get("sort") || "relevance",
       ...(mode !== "text" && {
-        image_weight: Number(form.get("weight") ?? 0.65),
+        image_weight: Number(form.get("weight") ?? imageWeight),
       }),
     };
     setCriteria(filters);
@@ -139,6 +156,7 @@ export function IntelligencePage() {
   async function analyze() {
     if (!file) return;
     setError("");
+    setAnalyzing(true);
     setBusy(true);
     setObjects([]);
     setCrop("");
@@ -152,55 +170,85 @@ export function IntelligencePage() {
         body,
       );
       setObjects(data.objects);
-      if (!data.objects.length)
+      if (!data.objects.length) {
         setError(
           "No supported objects were detected. Select a crop manually or use the whole image.",
         );
+      }
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
+      setAnalyzing(false);
       setBusy(false);
     }
   }
 
+  const modelState =
+    status.data?.model.state ?? (status.error ? "unavailable" : "checking");
+  const modelTone =
+    modelState === "ready"
+      ? "success"
+      : modelState === "disabled" || modelState === "unavailable"
+        ? "warning"
+        : "neutral";
+
   return (
-    <section className="py-10">
+    <section className="py-8 sm:py-10">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-5xl sm:text-6xl">
-            Discover by intent
-          </h1>
-          <p className="mt-3 text-stone-700">
-            Search with a goal, a reference photo, or a room you want to
-            furnish.
+          <h1 className="nx-page-title">Discover by intent</h1>
+          <p className="mt-2 max-w-2xl text-base text-slate-600">
+            Search by functional goal, upload a reference photo, or detect
+            individual objects inside a room scene.
           </p>
         </div>
         <Link className="secondary" to="/shop">
           Conventional catalogue
         </Link>
       </div>
-      <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
-        <span role="status">
-          Intelligence:{" "}
-          {status.data?.model.state.replaceAll("_", " ") ??
-            (status.error ? "unavailable" : "checking")}
-        </span>
-        <button className="text-link" onClick={status.reload}>
+
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone={modelTone}>
+            <span role="status">
+              Intelligence: {modelState.replaceAll("_", " ")}
+            </span>
+          </Badge>
+          {status.data?.model.model && (
+            <span className="text-xs font-medium text-slate-500">
+              {status.data.model.model}
+            </span>
+          )}
+          {status.data?.embeddings
+            .filter((item) => item.status === "ready")
+            .map((item) => (
+              <span
+                key={item.modality}
+                className="nx-num rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+              >
+                {item.count} {item.modality} embeddings
+              </span>
+            ))}
+        </div>
+        <button
+          type="button"
+          className="text-link text-xs"
+          onClick={status.reload}
+        >
           Refresh status
         </button>
-        {status.data?.embeddings
-          .filter((item) => item.status === "ready")
-          .map((item) => (
-            <span key={item.modality}>
-              {item.count} {item.modality} embeddings
-            </span>
-          ))}
       </div>
-      <div className="mb-5 flex flex-wrap gap-2" aria-label="Search mode">
+
+      <div
+        className="mb-6 inline-flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-1.5"
+        role="group"
+        aria-label="Search mode"
+      >
         {(["text", "image", "scene"] as Mode[]).map((value) => (
           <button
             key={value}
-            className={mode === value ? "action" : "secondary"}
+            type="button"
+            className={mode === value ? "action" : "secondary border-0"}
             aria-pressed={mode === value}
             disabled={busy}
             onClick={() => {
@@ -217,16 +265,18 @@ export function IntelligencePage() {
           </button>
         ))}
       </div>
-      <div className="detail-layout">
-        <form className="panel" onSubmit={submit}>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[24rem_minmax(0,1fr)]">
+        <form className="panel lg:sticky lg:top-20" onSubmit={submit}>
           {mode !== "text" && (
-            <>
+            <div className="w-full space-y-3">
               <label className="field">
                 Reference image
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  required
+                  required={!file}
                   onChange={(event) => {
                     const selected = event.target.files?.[0];
                     if (selected && selected.size > 8_000_000) {
@@ -242,78 +292,123 @@ export function IntelligencePage() {
                   }}
                 />
               </label>
+
               {file && preview && (
-                <div className="relative w-full overflow-hidden rounded-xl bg-stone-200">
-                  <img
-                    className="w-full"
-                    src={preview}
-                    alt="Reference preview"
-                  />
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden">
+                    <img
+                      className="h-full w-full object-cover"
+                      src={preview}
+                      alt="Reference preview"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-2 text-xs">
+                    <span className="truncate font-medium text-slate-700">
+                      {file.name}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        className="text-link text-xs"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        className="text-xs font-medium text-red-600 hover:underline"
+                        onClick={clearImage}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
+
               {mode === "scene" && (
-                <>
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <button
-                    className="secondary"
+                    className="secondary w-full"
                     type="button"
                     disabled={busy || !file}
                     onClick={() => void analyze()}
                   >
-                    Analyze scene
+                    {analyzing ? "Analyzing scene…" : "Analyze scene"}
                   </button>
-                  <div className="grid w-full gap-2">
-                    {objects.map((object, index) => (
-                      <button
-                        key={index}
-                        type="button"
-                        className="secondary"
-                        onClick={() => {
-                          setCrop(
-                            object.box
-                              .map((coordinate) => coordinate.toFixed(3))
-                              .join(","),
-                          );
-                          setCategory(object.category);
-                        }}
-                      >
-                        {object.label} · detector score{" "}
-                        {object.confidence.toFixed(2)} ·{" "}
-                        {object.colour_estimate}
-                      </button>
-                    ))}
+                  {objects.length > 0 && (
+                    <div className="grid w-full gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Detected objects
+                      </p>
+                      {objects.map((object, index) => {
+                        const serialized = object.box
+                          .map((coordinate) => coordinate.toFixed(3))
+                          .join(",");
+                        const isSelected = crop === serialized;
+                        return (
+                          <button
+                            key={index}
+                            type="button"
+                            className={`${isSelected ? "action" : "secondary"} justify-start text-left text-xs`}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setCrop(serialized);
+                              setCategory(object.category);
+                            }}
+                          >
+                            {object.label} · detector score{" "}
+                            {object.confidence.toFixed(2)} ·{" "}
+                            {object.colour_estimate}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
                     <button
-                      className="text-link text-left"
+                      className="text-link text-left text-xs"
                       type="button"
                       onClick={() => setCrop("")}
                     >
                       Use whole image
                     </button>
-                    <label className="field">
-                      Crop bounds (0–1, left top right bottom)
-                      <input
-                        value={crop}
-                        placeholder="0,0,1,1"
-                        onChange={(event) => {
-                          setCrop(event.target.value);
-                        }}
-                      />
-                    </label>
                   </div>
-                </>
+                  <label className="field">
+                    Crop bounds (0–1, left top right bottom)
+                    <input
+                      value={crop}
+                      placeholder="0,0,1,1"
+                      onChange={(event) => {
+                        setCrop(event.target.value);
+                      }}
+                    />
+                  </label>
+                </div>
               )}
+
               <label className="field">
-                Image weight{" "}
+                <span className="flex items-center justify-between">
+                  <span>Image weight</span>
+                  <span className="nx-num text-xs font-semibold text-indigo-700">
+                    {imageWeight.toFixed(2)}
+                  </span>
+                </span>
                 <input
                   name="weight"
                   type="range"
                   min="0"
                   max="1"
                   step=".05"
-                  defaultValue=".65"
+                  value={imageWeight}
+                  onChange={(event) =>
+                    setImageWeight(Number(event.target.value))
+                  }
                 />
               </label>
-            </>
+            </div>
           )}
+
           <label className="field">
             {mode === "text" ? "What are you looking for?" : "Text refinement"}
             <textarea
@@ -325,8 +420,9 @@ export function IntelligencePage() {
               placeholder="A comfortable chair for long coding sessions"
             />
           </label>
+
           <label className="field">
-            Category{" "}
+            Category
             <select
               value={category}
               onChange={(event) => setCategory(event.target.value)}
@@ -339,6 +435,7 @@ export function IntelligencePage() {
               ))}
             </select>
           </label>
+
           <div className="grid w-full grid-cols-2 gap-2">
             <Field
               label="Min ₹"
@@ -355,91 +452,149 @@ export function IntelligencePage() {
               step=".01"
             />
           </div>
-          <details className="w-full">
-            <summary className="cursor-pointer">
+
+          <details className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-800">
               Hard attribute and dimension constraints
             </summary>
-            {Object.keys(fields).map((key) => (
-              <Field
-                key={key}
-                label={fieldLabel(key)}
-                name={`attribute.${key}`}
-              />
-            ))}
-            {["width_cm", "height_cm", "depth_cm"].map((key) => (
-              <Field
-                key={key}
-                label={`Minimum ${fieldLabel(key)}`}
-                name={key}
-                type="number"
-                min=".01"
-                step=".01"
-              />
-            ))}
+            <div className="mt-3 grid gap-2.5">
+              {Object.keys(fields).map((key) => (
+                <Field
+                  key={key}
+                  label={fieldLabel(key)}
+                  name={`attribute.${key}`}
+                />
+              ))}
+              {["width_cm", "height_cm", "depth_cm"].map((key) => (
+                <Field
+                  key={key}
+                  label={`Minimum ${fieldLabel(key)}`}
+                  name={key}
+                  type="number"
+                  min=".01"
+                  step=".01"
+                />
+              ))}
+            </div>
           </details>
+
           <label className="field">
-            Sort{" "}
+            Sort
             <select name="sort">
               <option value="relevance">Relevance</option>
               <option value="price_asc">Price ascending</option>
               <option value="price_desc">Price descending</option>
             </select>
           </label>
-          <button className="action" disabled={busy}>
+
+          <button className="action w-full" disabled={busy}>
             {busy ? "Searching…" : "Find products"}
           </button>
-          <p className="text-xs text-stone-600">
+
+          <p className="text-xs leading-relaxed text-slate-500">
             Only available seller offers qualify. Reference uploads are held
-            only for the discovery request. Provide actual dimensions and price
-            constraints above.
+            only for the discovery request.
           </p>
         </form>
-        <div>
+
+        <div className="min-w-0 space-y-4">
           <Feedback error={error} />
-          {busy && <Loading retry={() => undefined} />}
+          {busy && <Loading variant="grid" retry={() => undefined} />}
+          {!busy && !result && !error && (
+            <EmptyState
+              title="Ready for multimodal discovery"
+              description="Describe what you need in natural language, or upload a photo to retrieve verified, in-stock products with ranking evidence."
+            />
+          )}
           {result && (
             <>
-              <p role="status" className="mb-3">
-                {result.total} indexed results · {result.eligible} eligible
-                products
-              </p>
-              <p className="mb-4 text-sm text-stone-600">{result.notice}</p>
-              {!result.items.length && (
-                <p>No indexed products satisfy these constraints.</p>
-              )}
-              <div className="grid gap-3">
-                {result.items.map((item) => (
-                  <article className="panel" key={item.id}>
-                    {item.images[0] && (
-                      <img
-                        className="h-32 w-40 rounded object-cover"
-                        src={item.images[0].url}
-                        alt={item.images[0].alt_text}
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    <Link
-                      className="text-link text-lg"
-                      to={`/shop/${item.slug}`}
-                    >
-                      {item.name}
-                    </Link>
-                    <strong>{item.from_price && inr(item.from_price)}</strong>
-                    <p className="text-sm">
-                      In stock · {item.evidence.eligible_offers} eligible offers
-                      · constraints satisfied
-                      {item.evidence.matching_attributes.length > 0 &&
-                        ` · ${item.evidence.matching_attributes.join(", ")}`}
-                    </p>
-                    <p className="text-sm text-stone-600">
-                      {item.evidence.semantic_similarity !== null &&
-                        `Semantic cosine ${item.evidence.semantic_similarity.toFixed(3)}. `}
-                      {item.evidence.visual_similarity !== null &&
-                        `Visual cosine ${item.evidence.visual_similarity.toFixed(3)}.`}
-                    </p>
-                  </article>
-                ))}
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                <p
+                  role="status"
+                  className="nx-num text-sm font-semibold text-slate-900"
+                >
+                  {result.total} indexed results · {result.eligible} eligible
+                  products
+                </p>
+                <p className="mt-1 text-sm text-slate-600">{result.notice}</p>
               </div>
+              {!result.items.length ? (
+                <EmptyState
+                  title="No indexed products satisfy these constraints"
+                  description="Try relaxing your price ceiling, category, or dimension constraints."
+                />
+              ) : (
+                <div className="grid gap-4">
+                  {result.items.map((item) => (
+                    <article
+                      className="panel flex-col gap-4 sm:flex-row sm:items-start"
+                      key={item.id}
+                    >
+                      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:w-44">
+                        {item.images[0] ? (
+                          <img
+                            className="h-full w-full object-cover"
+                            src={item.images[0].url}
+                            alt={item.images[0].alt_text}
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="placeholder h-full">
+                            <span
+                              aria-hidden="true"
+                              className="text-2xl text-slate-400"
+                            >
+                              {item.domain === "pc" ? "▤" : "◫"}
+                            </span>
+                            <span>Photo unavailable</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-medium capitalize text-slate-500">
+                              {item.category.replaceAll("-", " ")}
+                            </p>
+                            <Link
+                              className="text-lg font-semibold text-slate-900 hover:text-indigo-700 hover:underline"
+                              to={`/shop/${item.slug}`}
+                            >
+                              {item.name}
+                            </Link>
+                          </div>
+                          {item.from_price && (
+                            <strong className="nx-num text-base font-bold text-slate-900">
+                              {inr(item.from_price)}
+                            </strong>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="success">
+                            In stock · {item.evidence.eligible_offers} eligible
+                            offers
+                          </Badge>
+                          {item.evidence.hard_filters_satisfied && (
+                            <Badge tone="accent">Constraints satisfied</Badge>
+                          )}
+                          {item.evidence.matching_attributes.map((attr) => (
+                            <Badge key={attr} tone="neutral">
+                              {attr}
+                            </Badge>
+                          ))}
+                        </div>
+                        <p className="nx-num text-xs text-slate-600">
+                          {item.evidence.semantic_similarity !== null &&
+                            `Semantic cosine ${item.evidence.semantic_similarity.toFixed(3)}. `}
+                          {item.evidence.visual_similarity !== null &&
+                            `Visual cosine ${item.evidence.visual_similarity.toFixed(3)}. `}
+                          {`Fusion score ${item.evidence.score.toFixed(3)}.`}
+                        </p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
               <Pagination
                 {...result}
                 change={(page) => void run(criteria, page)}

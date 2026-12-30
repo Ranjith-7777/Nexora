@@ -1,7 +1,15 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import (
+    APIRouter,
+    Cookie,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
 
 from nexora.core.config import Settings
 from nexora.db.session import DatabaseSession
@@ -11,7 +19,10 @@ from nexora.identity.schemas import (
     AddressInput,
     AddressView,
     Login,
+    PasswordChange,
     ProfileUpdate,
+    RecoveryCompletion,
+    RecoveryRequest,
     Registration,
     SellerInput,
     SellerView,
@@ -118,7 +129,8 @@ def login(
         raise HTTPException(401, "Email or password is incorrect")
     throttle.clear(key)
     service.revoke_session(db, access, refresh)
-    write_cookies(response, service.start_session(db, user, settings), settings)
+    device = request.headers.get("user-agent", "")[:160] or None
+    write_cookies(response, service.start_session(db, user, settings, device), settings)
     return user
 
 
@@ -159,6 +171,53 @@ def logout(
 @router.get("/auth/me", response_model=UserView)
 def me(user: CurrentUser) -> User:
     return user
+
+
+@router.post("/auth/recovery", status_code=202)
+def request_recovery(data: RecoveryRequest, request: Request, db: DatabaseSession):
+    request.app.state.recovery_throttle.acquire(client_ip(request))
+    service.request_recovery(db, str(data.email))
+    return {"status": "received"}
+
+
+@router.post("/auth/recovery/complete", status_code=204)
+def complete_recovery(data: RecoveryCompletion, request: Request, db: DatabaseSession):
+    request.app.state.recovery_throttle.acquire(client_ip(request))
+    if not service.complete_recovery(db, data.token, data.new_password):
+        raise HTTPException(410, "This recovery link has expired or was already used")
+
+
+@router.put("/account/password", status_code=204)
+def change_password(
+    data: PasswordChange,
+    request: Request,
+    db: DatabaseSession,
+    user: CurrentUser,
+    access: AccessCookie = None,
+):
+    request.app.state.recovery_throttle.acquire(str(user.id))
+    if not service.change_password(
+        db, user, data.current_password, data.new_password, access
+    ):
+        raise HTTPException(403, "The current password is not correct")
+
+
+@router.get("/account/sessions")
+def sessions(db: DatabaseSession, user: CurrentUser, access: AccessCookie = None):
+    return service.active_sessions(db, user.id, access)
+
+
+@router.delete("/account/sessions/{session_id}", status_code=204)
+def end_session(session_id: UUID, db: DatabaseSession, user: CurrentUser):
+    if not service.end_sessions(db, user.id, session_id=session_id):
+        raise HTTPException(404, "Session not found")
+
+
+@router.delete("/account/sessions", status_code=204)
+def end_other_sessions(
+    db: DatabaseSession, user: CurrentUser, access: AccessCookie = None
+):
+    service.end_sessions(db, user.id, keep_access=access)
 
 
 @router.patch("/account/profile", response_model=UserView)
@@ -255,3 +314,39 @@ def approve_seller(
     if profile is None:
         raise HTTPException(404, "Seller application not found")
     return profile
+
+
+@router.get("/admin/recovery")
+def recovery_requests(db: DatabaseSession, _admin: Admin):
+    return service.recovery_requests(db)
+
+
+@router.post("/admin/recovery/{request_id}/link")
+def issue_recovery(
+    request_id: UUID, db: DatabaseSession, admin: Admin, settings: AppSettings
+):
+    issued = service.issue_recovery(db, admin, request_id)
+    if issued is None:
+        raise HTTPException(404, "Recovery request not found")
+    token, expires_at = issued
+    # The token sits after "#", so it never reaches a server log.
+    return {
+        "link": f"{settings.public_origin}/recover#{token}",
+        "expires_at": expires_at,
+    }
+
+
+@router.delete("/admin/recovery/{request_id}", status_code=204)
+def dismiss_recovery(request_id: UUID, db: DatabaseSession, admin: Admin):
+    if not service.dismiss_recovery(db, admin, request_id):
+        raise HTTPException(404, "Recovery request not found")
+
+
+@router.get("/admin/audit")
+def audit_history(
+    db: DatabaseSession,
+    _admin: Admin,
+    action: Annotated[str | None, Query(max_length=40)] = None,
+    page: Annotated[int, Query(ge=1, le=10000)] = 1,
+):
+    return service.audit_page(db, action, page)

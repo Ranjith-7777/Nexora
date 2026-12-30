@@ -55,3 +55,25 @@ class OptimizationInput(Input):
         if self.room and self.domain != "home":
             raise ValueError("Room requirements apply only to furnishings")
         return self
+
+
+class PreviewItem(Input):
+    category: Key
+    product_id: UUID | None = None
+    prefer: Attributes = Field(default_factory=dict)
+    must_match: Attributes = Field(default_factory=dict)
+
+
+class PreviewInput(Input):
+    budget: Annotated[
+        Decimal, Field(ge=0, le=1_000_000_000, decimal_places=2, allow_inf_nan=False)
+    ]
+    items: list[PreviewItem] = Field(min_length=1, max_length=12)
+    max_delivery_days: Annotated[int, Field(ge=1, le=60)] = 60
+    priority: Literal["price", "delivery", "quality", "preferences"] = "price"
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if len({item.category for item in self.items}) != len(self.items):
+            raise ValueError("Choose each kind of item once")
+        return self

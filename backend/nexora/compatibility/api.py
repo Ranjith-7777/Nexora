@@ -9,14 +9,20 @@ from nexora.compatibility import graph, harmony, service
 from nexora.compatibility.models import Configuration, OwnedProduct, Relationship
 from nexora.compatibility.schemas import (
     ChangeInput,
+    CheckInput,
     ConfigurationInput,
     HarmonyInput,
     OwnedInput,
     RelationshipInput,
 )
 from nexora.db.session import DatabaseSession
-from nexora.identity.api import Admin, Customer, protect_browser_requests
-from nexora.identity.service import audit
+from nexora.identity.api import (
+    AccessCookie,
+    Admin,
+    Customer,
+    protect_browser_requests,
+)
+from nexora.identity.service import audit, lookup_user
 from nexora.intelligence.api import uploaded_image
 from nexora.intelligence.images import encode_jpeg
 
@@ -158,6 +164,12 @@ def replacement_impact(
     return service.impact(
         db, service.find_private(db, Configuration, user.id, config_id), data
     )
+
+
+@router.post("/check")
+def check_products(data: CheckInput, db: DatabaseSession, access: AccessCookie = None):
+    user = lookup_user(db, access) if access and data.include_owned else None
+    return service.check_products(db, data, user.id if user else None)
 
 
 @router.post("/harmony")

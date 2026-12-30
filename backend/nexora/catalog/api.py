@@ -9,6 +9,7 @@ from nexora.catalog import service
 from nexora.catalog.inventory import adjust_stock
 from nexora.catalog.models import Category, Product, SellerListing
 from nexora.catalog.schemas import (
+    CategoryUpdate,
     DescriptionUpdate,
     ImageUpdate,
     ListingInput,
@@ -16,14 +17,12 @@ from nexora.catalog.schemas import (
     ProductInput,
     Review,
     StockUpdate,
+    VariantInput,
 )
-from nexora.catalog.specifications import (
-    CATEGORIES,
-    optional_fields,
-    validate_attributes,
-)
+from nexora.catalog.specifications import validate_attributes
 from nexora.commerce.models import Order
 from nexora.db.session import DatabaseSession
+from nexora.engagement.service import evaluate_listings
 from nexora.identity.api import Admin, Seller, protect_browser_requests
 from nexora.identity.models import SellerProfile
 from nexora.identity.service import audit
@@ -32,75 +31,135 @@ router = APIRouter(prefix="/api/v1", dependencies=[Depends(protect_browser_reque
 
 
 @router.get("/catalog/categories")
-def categories():
-    return [
-        {
-            "slug": slug,
-            "name": spec.name,
-            "domain": spec.domain,
-            "fields": spec.fields,
-            "optional_fields": optional_fields(slug, spec),
-        }
-        for slug, spec in CATEGORIES.items()
-    ]
+def categories(db: DatabaseSession):
+    return service.category_views(db)
+
+
+def catalogue_filters(
+    q: Annotated[str, Query(max_length=120)] = "",
+    category: Annotated[str | None, Query(max_length=80)] = None,
+    domain: Literal["pc", "home"] | None = None,
+    minimum: Annotated[Decimal | None, Query(ge=0, le=1_000_000_000)] = None,
+    maximum: Annotated[Decimal | None, Query(ge=0, le=1_000_000_000)] = None,
+    available: bool = False,
+    attribute: Annotated[list[str] | None, Query(max_length=24)] = None,
+    brand: Annotated[list[str] | None, Query(max_length=12)] = None,
+    rating: Annotated[int | None, Query(ge=1, le=5)] = None,
+    loose: bool = False,
+) -> dict:
+    return {
+        "search": q.strip(),
+        "category": category,
+        "domain": domain,
+        "minimum": minimum,
+        "maximum": maximum,
+        "available": available,
+        "filters": attribute or [],
+        "brands": brand,
+        "rating": rating,
+        "loose": loose,
+    }
+
+
+Filters = Annotated[dict, Depends(catalogue_filters)]
 
 
 @router.get("/catalog/products")
 def products(
     db: DatabaseSession,
-    q: Annotated[str, Query(max_length=120)] = "",
-    category: Annotated[str | None, Query(max_length=80)] = None,
-    domain: Literal["pc", "home"] | None = None,
+    filters: Filters,
     page: Annotated[int, Query(ge=1, le=10000)] = 1,
     size: Annotated[int, Query(ge=1, le=48)] = 16,
-    minimum: Annotated[Decimal | None, Query(ge=0, le=1_000_000_000)] = None,
-    maximum: Annotated[Decimal | None, Query(ge=0, le=1_000_000_000)] = None,
-    available: bool = False,
-    sort: Literal["relevance", "newest", "price_asc", "price_desc"] = "relevance",
-    attribute: Annotated[list[str] | None, Query(max_length=12)] = None,
+    sort: Literal[
+        "relevance", "newest", "price_asc", "price_desc", "rating"
+    ] = "relevance",
 ):
-    return service.browse(
-        db,
-        search=q.strip(),
-        category=category,
-        domain=domain,
-        page=page,
-        size=size,
-        minimum=minimum,
-        maximum=maximum,
-        available=available,
-        sort=sort,
-        filters=attribute or [],
+    return service.browse(db, page=page, size=size, sort=sort, **filters)
+
+
+@router.get("/catalog/facets")
+def facets(db: DatabaseSession, filters: Filters):
+    return service.facets(db, **filters)
+
+
+@router.get("/catalog/suggest")
+def suggest(
+    db: DatabaseSession, q: Annotated[str, Query(min_length=2, max_length=120)]
+):
+    return service.suggest(db, q.strip())
+
+
+def detail_views(db, found: list[Product]) -> list[dict]:
+    from nexora.commerce.pricing import policies
+
+    offers = service.public_offers(db, [product.id for product in found])
+    terms = policies(
+        db, [offer["seller_id"] for rows in offers.values() for offer in rows]
     )
+    views = []
+    for view in service.storefront_views(db, found):
+        rows = []
+        for offer in offers[view["id"]]:
+            policy = terms.get(offer["seller_id"])
+            rows.append(
+                {
+                    **offer,
+                    "return_days": policy.return_days if policy else None,
+                    "warranty": policy.warranty if policy else None,
+                    "express_fee": format(policy.express_fee, ".2f")
+                    if policy and policy.express_fee is not None
+                    else None,
+                    "express_days": policy.express_days if policy else None,
+                }
+            )
+        views.append({**view, "offers": rows})
+    return views
+
+
+@router.get("/catalog/compare")
+def compare(
+    db: DatabaseSession, slug: Annotated[list[str], Query(min_length=2, max_length=4)]
+):
+    if len(set(slug)) != len(slug):
+        raise HTTPException(422, "Choose different products to compare")
+    return detail_views(db, [service.published(db, key) for key in slug])
 
 
 @router.get("/catalog/products/{slug}")
 def product_detail(slug: str, db: DatabaseSession):
-    product = db.scalar(
-        select(Product).where(Product.slug == slug, Product.status == "approved")
-    )
-    if product is None:
-        raise HTTPException(404, "Product not found")
-    offers = []
-    for row in db.execute(
-        service.offer_query()
-        .where(
-            Product.id == product.id,
-            SellerListing.active,
-            SellerListing.currency == "INR",
-            SellerProfile.status == "approved",
-        )
-        .order_by(SellerListing.unit_price, SellerListing.id)
-    ):
-        offer = service.offer_view(row)
-        offers.append(
-            {
-                key: value
-                for key, value in offer.items()
-                if key not in {"on_hand", "reserved"}
-            }
-        )
-    return {**service.product_views(db, [product])[0], "offers": offers}
+    return detail_views(db, [service.published(db, slug)])[0]
+
+
+@router.get("/catalog/products/{slug}/related")
+def related_products(slug: str, db: DatabaseSession):
+    return service.related(db, service.published(db, slug))
+
+
+@router.get("/catalog/products/{slug}/prices")
+def product_prices(slug: str, db: DatabaseSession):
+    return service.price_history(db, service.published(db, slug))
+
+
+@router.get("/catalog/products/{slug}/serviceability")
+def product_serviceability(
+    slug: str,
+    db: DatabaseSession,
+    pin: Annotated[str, Query(pattern="^[1-9][0-9]{5}$")],
+):
+    from nexora.commerce.pricing import policies, serviceable
+
+    product = service.published(db, slug)
+    offers = service.public_offers(db, [product.id])[product.id]
+    terms = policies(db, [offer["seller_id"] for offer in offers])
+    return [
+        {
+            "listing_id": offer["id"],
+            "seller": offer["seller"],
+            "delivery_days": offer["delivery_days"],
+            "serviceable": serviceable(terms.get(offer["seller_id"]), pin),
+        }
+        for offer in offers
+    ]
 
 
 def seller_profile(db: DatabaseSession, seller: Seller) -> SellerProfile:
@@ -175,9 +234,18 @@ def change_description(
     return service.product_views(db, [product])[0]
 
 
+@router.post("/seller/products/{product_id}/variants", status_code=201)
+def create_variant(
+    product_id: UUID, data: VariantInput, db: DatabaseSession, seller: ApprovedSeller
+):
+    product = service.create_variant(db, seller.id, product_id, data)
+    return service.product_views(db, [product])[0]
+
+
 @router.post("/seller/listings", status_code=201)
 def create_listing(data: ListingInput, db: DatabaseSession, seller: ApprovedSeller):
     listing = service.create_listing(db, seller, data)
+    evaluate_listings(db, [listing])
     return service.offer_view(
         db.execute(service.offer_query().where(SellerListing.id == listing)).one()
     )
@@ -204,6 +272,9 @@ def update_listing(data: ListingUpdate, db: DatabaseSession, listing: OwnedListi
     listing.unit_price = data.unit_price
     listing.delivery_days = data.delivery_days
     listing.active = data.active
+    service.record_price(db, listing.id, data.unit_price)
+    db.flush()
+    evaluate_listings(db, [listing.id])
     return service.offer_view(
         db.execute(service.offer_query().where(SellerListing.id == listing.id)).one()
     )
@@ -212,6 +283,8 @@ def update_listing(data: ListingUpdate, db: DatabaseSession, listing: OwnedListi
 @router.put("/seller/listings/{listing_id}/inventory")
 def set_inventory(data: StockUpdate, db: DatabaseSession, listing: OwnedListing):
     adjust_stock(db, listing.id, data.stock)
+    db.flush()
+    evaluate_listings(db, [listing.id])
     return service.offer_view(
         db.execute(service.offer_query().where(SellerListing.id == listing.id)).one()
     )
@@ -234,6 +307,18 @@ def overview(db: DatabaseSession, _admin: Admin):
         ),
         "orders": db.scalar(select(func.count()).select_from(Order)),
     }
+
+
+@router.get("/admin/categories")
+def admin_categories(db: DatabaseSession, _admin: Admin):
+    return service.category_views(db, include_hidden=True)
+
+
+@router.put("/admin/categories/{slug}")
+def update_category(slug: str, data: CategoryUpdate, db: DatabaseSession, admin: Admin):
+    key = service.update_category(db, slug, data.name, data.hidden)
+    audit(db, "category.hidden" if data.hidden else "category.updated", admin.id, key)
+    return service.category_views(db, include_hidden=True)
 
 
 @router.get("/admin/catalog")

@@ -91,6 +91,28 @@ class AuthSession(Identified, Created, Base):
     access_expires_at: Mapped[datetime]
     expires_at: Mapped[datetime] = mapped_column(index=True)
     revoked_at: Mapped[datetime | None]
+    device: Mapped[str | None] = mapped_column(String(160))
+
+
+class PasswordRecovery(Identified, Created, Base):
+    """A customer's request to regain access. An operator issues the link."""
+
+    __tablename__ = "password_recoveries"
+    __table_args__ = (
+        CheckConstraint(
+            "(token_hash IS NULL) = (expires_at IS NULL)", name="link_has_expiry"
+        ),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    issued_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    expires_at: Mapped[datetime | None]
+    used_at: Mapped[datetime | None]
 
 
 class AuditLog(Identified, Created, Base):

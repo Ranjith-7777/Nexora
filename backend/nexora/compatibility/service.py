@@ -19,6 +19,7 @@ from nexora.compatibility.models import (
 )
 from nexora.compatibility.schemas import (
     ChangeInput,
+    CheckInput,
     ConfigurationInput,
     OwnedInput,
     RoomConstraints,
@@ -394,4 +395,71 @@ def impact(db: Session, row: Configuration, data: ChangeInput):
         **replacement_candidates(
             db, row, items, original, graph.records(db, linked_products(current))
         ),
+    }
+
+
+def check_products(db: Session, data: CheckInput, owner: UUID | None) -> dict:
+    """Check PC parts against each other. Furniture has no pairwise fit rule."""
+    parts = [
+        catalogue_component(canonical(db, key))
+        for key in dict.fromkeys(data.product_ids)
+    ]
+    chosen = {part.id for part in parts}
+    parts = [part for part in parts if category_spec(part.category).domain == "pc"]
+    if data.include_owned and owner is not None and parts:
+        # A part being considered takes the place of an owned part of its kind.
+        replaced = {part.category for part in parts}
+        parts.extend(
+            owned_component(item)
+            for item in db.scalars(
+                select(OwnedProduct)
+                .where(OwnedProduct.owner_id == owner)
+                .order_by(OwnedProduct.name, OwnedProduct.id)
+            )
+            if category_spec(item.category).domain == "pc"
+            and item.category not in replaced
+        )
+    names = {part.id: part for part in parts}
+    report = evaluate(
+        "pc",
+        parts,
+        RoomConstraints(),
+        graph.records(db, linked_products(parts), outgoing=True),
+    )
+    # Missing parts of a full build are not a problem between these products.
+    findings = [
+        finding
+        for finding in report["findings"]
+        if len(finding.items) > 1 and chosen.intersection(finding.items)
+    ]
+    return {
+        "status": summary(findings) if findings else "not_checked",
+        "checked": [
+            {"id": part.id, "name": part.name, "owned": part.id not in chosen}
+            for part in parts
+        ],
+        "findings": [
+            {
+                "rule": finding.rule,
+                "status": finding.status,
+                "explanation": finding.explanation,
+                "items": [
+                    {
+                        "id": key,
+                        "name": names[key].name,
+                        "category": names[key].category,
+                        "values": finding.attributes.get(str(key), {}),
+                    }
+                    for key in finding.items
+                    if key in names
+                ],
+                "missing": finding.missing,
+            }
+            for finding in sorted(
+                findings,
+                key=lambda finding: ("incompatible", "unknown", "compatible").index(
+                    finding.status
+                ),
+            )
+        ],
     }

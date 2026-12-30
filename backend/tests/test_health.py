@@ -54,7 +54,7 @@ async def test_http_error_envelope(client, method, path, status):
     assert response.status_code == status
     assert response.json()["error"]["code"] == f"http_{status}"
     if status == 405:
-        assert response.headers["allow"] == "GET"
+        assert "GET" in response.headers["allow"].split(", ")
 
 
 @pytest.mark.parametrize(

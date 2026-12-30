@@ -80,6 +80,10 @@ test("seller submits a product and fulfils a buyer's simulated order", async ({
     await seller.getByRole("button", { name: "Create listing" }).click();
     await expect(seller.getByText("Listing created.")).toBeVisible();
     await seller.getByRole("link", { name: "Inventory", exact: true }).click();
+    // The page being left has a stock field too, so wait for the new one.
+    await expect(
+      seller.getByRole("heading", { name: "Inventory", exact: true }),
+    ).toBeVisible();
     await seller.getByLabel("On-hand stock").fill("3");
     await seller.getByRole("button", { name: "Adjust stock" }).click();
     await expect(seller.getByText("3 available · 0 reserved")).toBeVisible();

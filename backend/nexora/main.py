@@ -6,6 +6,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import sessionmaker
 
@@ -35,6 +36,7 @@ from nexora.recovery.api import router as recovery_router
 from nexora.sourcing.api import router as sourcing_router
 from nexora.twins.api import admin_router as twin_admin_router
 from nexora.twins.api import router as twin_router
+from nexora.twins.inline import InlineTwinWorker
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +104,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         message="Too many optimization requests; retry shortly",
     )
     app.state.metrics = MetricsRegistry()
+    inline_twins = (
+        InlineTwinWorker(factory) if settings.inline_twin_worker and factory else None
+    )
     request_id_pattern = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
     @app.middleware("http")
@@ -159,7 +164,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             request._receive = bounded_receive
             try:
+                if inline_twins and inline_twins.before(request):
+                    await run_in_threadpool(inline_twins.drain)
                 response = await call_next(request)
+                if inline_twins and inline_twins.after(request, response.status_code):
+                    await run_in_threadpool(inline_twins.drain)
             except Exception as error:
                 if too_large or isinstance(error, _BodyTooLarge):
                     response = JSONResponse(

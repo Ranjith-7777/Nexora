@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 /* Flat illustrations shared by the home page and the page headers. Each object
    is drawn in three tones: a lit left edge, the body, and a shaded right edge. */
 
-export type Scene = "day" | "dawn" | "gold" | "evening" | "receipt";
+export type Scene = "day" | "pc" | "home" | "saved" | "basket" | "closing";
 type Art = ComponentProps<"svg">;
 
 export function Mark(props: Art) {
@@ -391,33 +391,42 @@ const props: Partial<Record<string, () => React.JSX.Element>> = {
   ),
 };
 
-/** Chooses the time of day and the objects for a workspace from its address. */
+/** Chooses the palette and the objects for a page from its address. */
 export function sceneFor(
   path: string,
   search = "",
 ): { scene: Scene; art: string } {
-  const domain = new URLSearchParams(search).get("domain");
-  if (/^\/(seller|admin)/.test(path)) return { scene: "gold", art: "stall" };
+  const params = new URLSearchParams(search);
+  const domain = params.get("domain");
+  if (/^\/(seller|admin)/.test(path)) return { scene: "home", art: "none" };
+  if (/^\/sellers\//.test(path)) return { scene: "home", art: "stall" };
   if (/^\/(cart|checkout|orders)/.test(path))
-    return { scene: "receipt", art: "order" };
+    return {
+      scene: "basket",
+      art: /^\/orders\/./.test(path) ? "none" : "order",
+    };
   if (/^\/missions/.test(path))
     return {
-      scene: "evening",
+      scene: "saved",
       // a mission's own page opens with a full-width sheet, so nothing stands there
       art: /^\/missions\/(?!new$)[^/]+$/.test(path) ? "none" : "mission",
     };
+  if (/^\/saved/.test(path)) return { scene: "saved", art: "home" };
   if (/^\/(discover|dependency)/.test(path))
-    return { scene: "dawn", art: "discover" };
-  if (/^\/builder\/room|^\/(harmony|owned)/.test(path))
-    return { scene: "gold", art: "home" };
-  if (/^\/(builder|bundles)/.test(path)) return { scene: "gold", art: "pc" };
+    return { scene: "day", art: "discover" };
+  if (/^\/builder\/room|^\/(harmony|owned|furniture)/.test(path))
+    return { scene: "home", art: "home" };
+  if (/^\/(builder|bundles|build|fit|pcs)/.test(path))
+    return { scene: "pc", art: "pc" };
   if (/^\/shop\//.test(path)) return { scene: "day", art: "none" };
   if (/^\/shop/.test(path))
     return {
-      scene: domain === "home" ? "evening" : "day",
+      scene: domain === "home" ? "home" : domain === "pc" ? "pc" : "day",
       art: domain === "pc" ? "pc" : domain === "home" ? "home" : "shop",
     };
-  return { scene: "evening", art: "home" };
+  if (/^\/(help|support|compare)/.test(path))
+    return { scene: "day", art: "none" };
+  return { scene: "saved", art: "home" };
 }
 
 export function SceneBand({ scene, art }: { scene: Scene; art: string }) {

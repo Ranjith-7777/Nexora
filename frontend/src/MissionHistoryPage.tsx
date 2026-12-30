@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage } from "./api";
-import { Loading } from "./CatalogPages";
+import { Loading } from "./products";
 import { inr, useRemote } from "./commerce";
 import { Feedback, Field } from "./forms";
 import type { Mission } from "./MissionPages";

@@ -130,6 +130,14 @@ async def test_search_facets_recovery_and_suggestions(clients, test_engine):
             await guest.get(f"{API}/catalog/facets?category=nope")
         ).status_code == 422
 
+        # Everyday words lead to the right shelf, and "desk" is not "desktop".
+        desks = await get("/catalog/products", q="desk", size=48)
+        assert desks["total"] == 12
+        assert {item["category"] for item in desks["items"]} == {"tables"}
+        assert (await get("/catalog/suggest", q="gpus"))["categories"][0][
+            "slug"
+        ] == "graphics-cards"
+
         ideas = await get("/catalog/suggest", q="chai")
         assert ideas["categories"][0]["slug"] == "chairs" and ideas["products"]
         first = words["items"][0]["slug"]

@@ -1,4 +1,6 @@
+@layer theme, base, components, shop, utilities;
 @import "tailwindcss";
+@import "./shop.css" layer(shop);
 
 /* One palette for the scenery, the furniture and the interface. Tailwind's
    default colours are cleared so a stray `bg-slate-50` fails visibly. */
@@ -6,31 +8,36 @@
   --color-*: initial;
   --color-white: #ffffff;
 
-  --color-ink: #1d1322;
-  --color-plum: #3a1030;
-  --color-soft: #55405a;
-  --color-faint: #6f5b70;
+  --color-ink: #30142d;
+  --color-plum: #30142d;
+  --color-soft: #5b4459;
+  --color-faint: #6c566b;
 
-  --color-cream: #fff6e4;
-  --color-plate: #fff1c9;
-  --color-shelf: #f4e0c4;
+  --color-cream: #fff9ef;
+  --color-plate: #ffe9a9;
+  --color-shelf: #f6e7cf;
   --color-ledge: #dcb88f;
-  --color-line: #eddcc0;
-  --color-line-strong: #a98e78;
+  --color-line: #eee0ca;
+  --color-line-strong: #a58d7c;
 
-  --color-red: #c8452f;
-  --color-red-light: #e07f69;
-  --color-red-deep: #a33524;
-  --color-red-dark: #762319;
+  --color-red: #a63721;
+  --color-red-light: #e58a70;
+  --color-red-deep: #862a18;
+  --color-red-dark: #641d0f;
 
-  --color-blue: #34437f;
-  --color-blue-deep: #232f5e;
-  --color-blue-soft: #e6e9f6;
-  --color-blue-line: #a9b3d9;
+  --color-cord: #d45b3d;
+  --color-mulberry: #642757;
+  --color-amber: #ffd486;
+  --color-stage: #f4f1ec;
 
-  --color-leaf: #14664d;
-  --color-leaf-soft: #e0f1e6;
-  --color-leaf-line: #9fd0b6;
+  --color-blue: #304999;
+  --color-blue-deep: #1f3273;
+  --color-blue-soft: #e8ebfa;
+  --color-blue-line: #a9b5e4;
+
+  --color-leaf: #175747;
+  --color-leaf-soft: #e2f1e6;
+  --color-leaf-line: #9fccb4;
   --color-marigold: #84500a;
   --color-marigold-soft: #ffeec2;
   --color-marigold-line: #edc66c;
@@ -82,55 +89,55 @@
   initial-value: #c9acbf;
 }
 
-/* Times of day. Every scene keeps its hills light enough for plum text. */
-[data-scene] {
-  background: linear-gradient(var(--sky), var(--low));
-  transition:
-    --sky 0.9s,
-    --low 0.9s,
-    --far 0.9s,
-    --mid 0.9s,
-    --near 0.9s;
+/* One room over a day. The shopper's place in the shop sets the light, and the
+   interface, the drawings and the 3D scene all read these values. */
+[data-scene="day"] {
+  --sky: #d9eaf4;
+  --low: #ffe9a9;
+  --far: #c9e0e2;
+  --mid: #b5d3c6;
+  --near: #9cc1ad;
+  --accent: #a63721;
 }
-[data-scene="day"],
-[data-header-scene="day"] {
-  --sky: #cfe0ec;
-  --low: #fdebcd;
-  --far: #e0dadf;
-  --mid: #dfc8d1;
-  --near: #cfb0c1;
+[data-scene="pc"] {
+  --sky: #dadff8;
+  --low: #eef0fc;
+  --far: #c6cef3;
+  --mid: #aebaeb;
+  --near: #93a3e0;
+  --accent: #304999;
 }
-[data-scene="dawn"],
-[data-header-scene="dawn"] {
-  --sky: #d5cfee;
-  --low: #fbe0d8;
-  --far: #e4cbe0;
-  --mid: #d3b2d4;
-  --near: #bf98c3;
+[data-scene="home"] {
+  --sky: #f8d6ba;
+  --low: #fdeedd;
+  --far: #ecd2ac;
+  --mid: #d3d3ad;
+  --near: #bbd4bb;
+  --accent: #a63721;
 }
-[data-scene="gold"],
-[data-header-scene="gold"] {
-  --sky: #ffe2ad;
-  --low: #fdf0dc;
-  --far: #f9d3ae;
-  --mid: #f1b795;
-  --near: #e3967c;
+[data-scene="saved"] {
+  --sky: #eae1f5;
+  --low: #f8f3fc;
+  --far: #dccdec;
+  --mid: #ccb7e0;
+  --near: #b99fd1;
+  --accent: #642757;
 }
-[data-scene="evening"],
-[data-header-scene="evening"] {
-  --sky: #f9cfb4;
-  --low: #fdebcd;
-  --far: #f2b9a2;
-  --mid: #e3a297;
-  --near: #cd8590;
+[data-scene="basket"] {
+  --sky: #fff9ef;
+  --low: #fff9ef;
+  --far: #dcebdf;
+  --mid: #c2ddcb;
+  --near: #a5cbb5;
+  --accent: #175747;
 }
-[data-scene="receipt"],
-[data-header-scene="receipt"] {
-  --sky: #b9d0e2;
-  --low: #f8e6d0;
-  --far: #e9cdb8;
-  --mid: #dfb39d;
-  --near: #cc9289;
+[data-scene="closing"] {
+  --sky: #301b39;
+  --low: #5b3350;
+  --far: #3d2347;
+  --mid: #4a2b52;
+  --near: #5a3459;
+  --accent: #ffd486;
 }
 
 @layer base {
@@ -201,77 +208,6 @@
     background: var(--color-cream);
   }
 
-  .site-header {
-    @apply sticky top-0 z-30;
-    background: var(--sky);
-    color: var(--color-plum);
-  }
-
-  /* On the home page the header floats over the story, then takes the colour of
-     the section below it. */
-  .site-header.floating {
-    @apply fixed inset-x-0;
-    background: transparent;
-    pointer-events: none;
-    transition: background-color 0.3s;
-  }
-  .site-header.floating :is(a, button) {
-    pointer-events: auto;
-  }
-  .site-header.over-story .nav-pill {
-    background: var(--air, var(--sky));
-  }
-
-  .site-bar {
-    @apply flex h-[4.5rem] items-center justify-between gap-4;
-  }
-
-  .brand {
-    @apply inline-flex shrink-0 items-center gap-2 text-[1.4rem] text-plum;
-    font-weight: 800;
-    font-stretch: 125%;
-    letter-spacing: -0.01em;
-  }
-  .brand svg {
-    width: 2rem;
-    height: 2rem;
-  }
-
-  .nav-pill {
-    @apply flex items-center gap-1 rounded-full border-2 border-plum p-1;
-  }
-
-  .header-link {
-    @apply inline-flex cursor-pointer items-center whitespace-nowrap rounded-full px-3 py-1.5 text-base text-plum;
-    font-weight: 640;
-  }
-  .header-link:hover {
-    background: color-mix(in oklab, var(--color-plum), transparent 90%);
-  }
-  .header-link[aria-current="page"] {
-    @apply bg-plum text-white;
-  }
-  .nav-pill .header-link.join {
-    @apply bg-red text-white;
-  }
-  .nav-pill .header-link.join:hover {
-    @apply bg-red-deep;
-  }
-
-  .drawer-links .header-link {
-    @apply text-2xl;
-    font-weight: 760;
-    font-stretch: 112%;
-  }
-  .drawer-links hr {
-    @apply my-3 w-full border-t-2 border-dashed border-plum;
-  }
-
-  .menu-button {
-    @apply inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-plum text-plum;
-    background: var(--sky);
-  }
-
   /* The strip of country behind every page title. */
   .scene-band {
     @apply pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden;
@@ -280,6 +216,15 @@
   }
   /* Where objects stand on it, the strip ends in a shelf instead of fading. */
   @media (min-width: 64rem) {
+    /* The title stands on the shelf; what follows starts below it. */
+    .workspace:has(.props)
+      :is(header.lead, .shop-head, section > .nx-page-title:first-child) {
+      min-height: 10rem;
+      max-width: none;
+      margin-bottom: 1.9rem;
+      padding-right: 22rem;
+      align-content: start;
+    }
     .scene-band:has(.props) {
       height: 12rem;
       border-bottom: 0.7rem solid var(--color-ledge);
@@ -311,12 +256,6 @@
   }
   .hills .near {
     fill: var(--near);
-  }
-
-  .site-footer {
-    background: var(--color-shelf);
-    border-top: 0.7rem solid var(--color-ledge);
-    color: var(--color-plum);
   }
 
   /* ----- type ----- */
@@ -423,16 +362,17 @@
     line-height: 1.2;
   }
   .action {
-    @apply bg-blue text-white;
+    @apply bg-red text-white;
+    transition: background-color 0.15s;
   }
   .action:hover:not(:disabled) {
-    @apply bg-blue-deep;
-  }
-  .action.warm {
-    @apply bg-red;
-  }
-  .action.warm:hover:not(:disabled) {
     @apply bg-red-deep;
+  }
+  [data-scene="basket"] .action {
+    @apply bg-leaf;
+  }
+  [data-scene="basket"] .action:hover:not(:disabled) {
+    background: #0f4236;
   }
   .secondary {
     @apply bg-white text-blue;
@@ -499,72 +439,12 @@
     outline-offset: -0.6rem;
   }
 
-  /* ----- catalogue ----- */
-  .catalog-grid {
-    @apply grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4;
-  }
-  .shop-layout .catalog-grid {
-    @apply xl:grid-cols-3;
-  }
-  .product-card {
-    @apply flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white;
-    box-shadow: 0 0.35rem 0 var(--color-line);
-    transition: transform 0.15s;
-  }
-  .product-card:hover {
-    transform: translateY(-0.4rem);
-  }
-  .product-media {
-    @apply relative grid min-h-32 place-items-center overflow-hidden;
-    aspect-ratio: 4 / 3;
-  }
-  .product-media img {
-    @apply absolute inset-0 h-full w-full object-cover;
-  }
-  .media-pc {
-    background: linear-gradient(#cfe0ec, #f3ead9);
-  }
-  .media-home {
-    background: linear-gradient(#f9cfb4, #fdebcd);
-  }
-  .placeholder {
-    @apply absolute inset-0 text-center text-sm text-plum;
-  }
-  .placeholder > svg {
-    @apply absolute left-1/2 -translate-x-1/2;
-    bottom: 1.1rem;
-    height: 66%;
-    width: auto;
-    max-width: 72%;
-  }
-  .placeholder::after {
-    content: "";
-    @apply absolute inset-x-0 bottom-0;
-    height: 1.4rem;
-    z-index: -1;
-    background: var(--color-shelf);
-    border-top: 0.35rem solid var(--color-ledge);
-  }
-  .placeholder {
-    z-index: 0;
-  }
-
-  .shop-layout {
-    @apply grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)];
-  }
-  .catalog-filters {
-    @apply gap-3.5 lg:sticky lg:top-24;
-  }
   .detail-layout {
     @apply grid items-start gap-8 lg:grid-cols-[1.05fr_0.95fr];
   }
   .detail-layout > *,
   .shop-layout > * {
     min-width: 0;
-  }
-  .detail-layout > div > .product-media {
-    @apply rounded-2xl;
-    box-shadow: 0 0.35rem 0 var(--color-line);
   }
   .spec-list > div,
   .spec-list > li {

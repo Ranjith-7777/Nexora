@@ -1,4 +1,34 @@
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { errorMessage } from "./api";
+
+/** One request at a time, with its answer ready for `<Feedback>`. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  async function run(work: () => Promise<unknown>, done = "") {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await work();
+      setMessage(done);
+      return true;
+    } catch (failure) {
+      setError(errorMessage(failure));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, message, run };
+}
 
 export function Field({
   label,

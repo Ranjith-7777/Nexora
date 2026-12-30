@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage, type Address } from "./api";
-import { Loading } from "./CatalogPages";
+import { Loading } from "./products";
 import { inr, useRemote, type Category, type Order } from "./commerce";
 import { Badge, EmptyState, Feedback, Field } from "./forms";
 

@@ -9,7 +9,7 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth";
 import { startCable, type Room } from "./cable";
-import { Loading, ProductGrid } from "./CatalogPages";
+import { Loading, ProductGrid } from "./products";
 import {
   useRemote,
   type Category,

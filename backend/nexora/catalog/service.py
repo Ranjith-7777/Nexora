@@ -353,11 +353,50 @@ def search_terms(search: str) -> list[str]:
     return [term for term in re.split(r"[\s,]+", search) if term][:12]
 
 
+# Everyday words for the categories, so "desk" finds tables and "GPU" finds
+# graphics cards. Singular forms only: a trailing "s" is dropped before lookup.
+EVERYDAY_WORDS = {
+    "processors": "processor cpu chip",
+    "graphics-cards": "gpu graphic graphics",
+    "motherboards": "motherboard mainboard",
+    "ram": "memory ram",
+    "storage": "ssd hdd drive disk storage",
+    "power-supplies": "psu supply",
+    "cabinets": "case chassis cabinet tower",
+    "cooling-systems": "cooler cooling heatsink",
+    "monitors": "monitor screen display",
+    "peripherals": "keyboard mouse webcam headset",
+    "beds": "bed",
+    "sofas": "sofa couch settee",
+    "tables": "table desk",
+    "chairs": "chair seat stool",
+    "wardrobes": "wardrobe cupboard closet almirah",
+    "rugs": "rug carpet mat",
+    "lighting": "lamp light lighting",
+    "shelves": "shelf shelves bookcase bookshelf rack",
+    "decorative-accessories": "decor vase plant planter clock mirror",
+}
+CATEGORY_WORDS = {
+    word: slug for slug, words in EVERYDAY_WORDS.items() for word in words.split()
+}
+
+
+def named_category(term: str) -> str | None:
+    word = term.lower()
+    return CATEGORY_WORDS.get(word) or CATEGORY_WORDS.get(word.removesuffix("s"))
+
+
 def term_matches(term: str):
     """Where a shopper would expect one word to be found."""
+    slug = named_category(term)
+    if slug == "peripherals" or slug == "decorative-accessories":
+        # These categories mix object types, so the word must match the product.
+        slug = None
     return or_(
         Product.name.icontains(term, autoescape=True),
-        Product.description.icontains(term, autoescape=True),
+        *([Category.slug == slug] if slug else []),
+        # Whole words only: "desk" should not find every "desktop" part.
+        Product.description.regexp_match(rf"\m{re.escape(term)}s?\M", flags="i"),
         Product.manufacturer.icontains(term, autoescape=True),
         Category.name.icontains(term, autoescape=True),
         select(ProductVariant.id)
@@ -531,6 +570,7 @@ def browse(
                 (Product.name.istartswith(search, autoescape=True), 0),
                 (Product.name.icontains(search, autoescape=True), 1),
                 (Category.name.icontains(first, autoescape=True), 2),
+                (Category.slug == (named_category(first) or ""), 2),
                 (Product.name.icontains(first, autoescape=True), 3),
                 else_=4,
             )
@@ -675,7 +715,7 @@ def vocabulary(db: Session) -> set[str]:
         for value in texts
         if value
         for word in re.findall(r"[a-z]{3,}", value.lower())
-    }
+    } | CATEGORY_WORDS.keys()
 
 
 def recover_search(db: Session, search: str, filters: dict) -> dict | None:
@@ -724,7 +764,11 @@ def suggest(db: Session, search: str) -> dict:
             .order_by(Category.name)
         )
         if (slug := category.slug)
-        and (lowered in category.name.lower() or lowered in category.slug)
+        and (
+            lowered in category.name.lower()
+            or lowered in category.slug
+            or named_category(lowered) == slug
+        )
     ][:4]
     found = browse(
         db,

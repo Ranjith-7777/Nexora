@@ -2,8 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage, type SellerProfile } from "./api";
 import { useAuth } from "./auth";
-import { inr, useRemote, type Order, type PageResult } from "./commerce";
-import { Badge, EmptyState, Feedback, Field, Page, Skeleton } from "./forms";
+import { day, inr, useRemote, type Order, type PageResult } from "./commerce";
+import { Badge, EmptyState, Feedback, Field, Page } from "./forms";
+import { useMeta } from "./meta";
+import { OrderBadge } from "./OrderPages";
+import { Loading } from "./products";
 
 type MissionSummary = {
   id: string;
@@ -14,16 +17,42 @@ type MissionSummary = {
   deadline: string;
 };
 
-const workspace = {
-  CUSTOMER: { title: "Seller onboarding", path: "/seller/onboarding" },
-  SELLER: { title: "Seller marketplace", path: "/seller/marketplace" },
-  ADMIN: {
-    title: "Marketplace administration",
-    path: "/admin/catalog",
-  },
+type Tile = [to: string, title: string, text: string];
+const tiles: Record<string, Tile[]> = {
+  CUSTOMER: [
+    ["/account", "Account profile", "Addresses, password and devices"],
+    ["/saved", "Saved", "Lists and setups you kept"],
+    ["/build", "Build within my budget", "Plan a desk or a room"],
+    ["/support", "Support requests", "Ask about an order"],
+    ["/seller/onboarding", "Seller onboarding", "Apply to sell on Nexora"],
+  ],
+  SELLER: [
+    ["/seller/marketplace", "Seller marketplace", "Products and listings"],
+    ["/seller/orders", "Orders to fulfil", "Ship, deliver and handle returns"],
+    ["/seller/reports", "Reports", "Takings and low stock"],
+    ["/seller/onboarding", "Seller profile", "Your public name and text"],
+    ["/account", "Account profile", "Password and devices"],
+  ],
+  ADMIN: [
+    [
+      "/admin/catalog",
+      "Marketplace administration",
+      "Review submitted products",
+    ],
+    [
+      "/admin/seller-applications",
+      "Review seller applications",
+      "Approve new sellers",
+    ],
+    ["/admin/orders", "Orders and returns", "Help with a problem order"],
+    ["/admin/tickets", "Support requests", "Answer customers"],
+    ["/admin/health", "Service health", "Database, search and queues"],
+    ["/account", "Account profile", "Password and devices"],
+  ],
 };
 
 export function Dashboard() {
+  useMeta({ title: "Dashboard" });
   const { user } = useAuth();
   const isCustomer = user?.role_name === "CUSTOMER";
   const missions = useRemote<MissionSummary[]>(isCustomer ? "/missions" : null);
@@ -31,187 +60,96 @@ export function Dashboard() {
     isCustomer ? "/orders?page=1" : null,
   );
   if (!user) return null;
-  const entry = workspace[user.role_name];
   return (
     <Page title="Your dashboard" wide>
-      <div className="mb-10 flex flex-wrap items-center gap-3">
-        <p className="text-soft">{user.display_name}</p>
-        <Badge tone="accent">
-          <span className="capitalize">{user.role_name.toLowerCase()}</span>
-        </Badge>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Link className="panel text-link" to="/account">
-          Account profile
-        </Link>
-        <Link className="panel text-link" to={entry.path}>
-          {entry.title}
-        </Link>
-        {user.role_name === "SELLER" && (
-          <Link className="panel text-link" to="/seller/onboarding">
-            Seller profile
-          </Link>
-        )}
-        {user.role_name === "ADMIN" && (
-          <Link className="panel text-link" to="/admin/seller-applications">
-            Review seller applications
-          </Link>
-        )}
-      </div>
-
+      <p className="mb-8 text-lg">
+        Hello, {user.display_name}.
+        {!isCustomer &&
+          ` You are signed in as ${user.role_name.toLowerCase()}.`}
+      </p>
       {isCustomer && (
-        <div className="mt-8 space-y-8">
-          <section aria-label="Shopping shortcuts" className="space-y-3">
-            <h2 className="text-lg font-bold text-ink">Shopping shortcuts</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Link className="panel p-4 hover:border-blue-line" to="/shop">
-                <span className="font-semibold text-ink">Browse catalogue</span>
-                <span className="text-xs text-soft">
-                  PC parts &amp; home furnishings
-                </span>
-              </Link>
-              <Link className="panel p-4 hover:border-blue-line" to="/discover">
-                <span className="font-semibold text-ink">AI Discovery</span>
-                <span className="text-xs text-soft">
-                  Intent, visual &amp; scene search
-                </span>
-              </Link>
-              <Link className="panel p-4 hover:border-blue-line" to="/bundles">
-                <span className="font-semibold text-ink">Bundle Planner</span>
-                <span className="text-xs text-soft">
-                  Optimize multi-item builds
-                </span>
-              </Link>
-              <Link
-                className="panel p-4 hover:border-blue-line"
-                to="/missions/new"
-              >
-                <span className="font-semibold text-ink">New mission</span>
-                <span className="text-xs text-soft">
-                  Plan with budget &amp; deadline
-                </span>
+        <div className="split mb-12">
+          <section>
+            <div className="row-head">
+              <h2>Recent orders</h2>
+              <Link className="text-link" to="/orders">
+                All orders
               </Link>
             </div>
-          </section>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="panel space-y-4">
-              <div className="flex w-full items-baseline justify-between gap-2">
-                <h2 className="text-lg font-bold text-ink">
-                  Shopping missions
-                  {missions.data ? ` (${missions.data.length})` : ""}
-                </h2>
-                <Link className="text-link text-sm" to="/missions">
-                  View all
-                </Link>
-              </div>
-              {missions.error ? (
-                <p className="text-sm text-danger" role="alert">
-                  {missions.error}
-                </p>
-              ) : !missions.data ? (
-                <Skeleton lines={3} />
-              ) : missions.data.length === 0 ? (
-                <EmptyState
-                  title="No active missions"
-                  description="Create a mission to track budgets, bundles, and Digital Twin health."
-                  action={
-                    <Link className="action" to="/missions/new">
-                      Create mission
+            {!orders.data ? (
+              <Loading error={orders.error} retry={orders.reload} />
+            ) : !orders.data.items.length ? (
+              <p className="text-soft">Orders appear here after checkout.</p>
+            ) : (
+              <ul className="plain-rows">
+                {orders.data.items.slice(0, 4).map((order) => (
+                  <li key={order.id}>
+                    <Link to={`/orders/${order.id}`}>
+                      <strong>
+                        {order.items.map((item) => item.name).join(", ")}
+                      </strong>
+                      <small>
+                        {day(order.created_at)}, {inr(order.total)}
+                      </small>
                     </Link>
-                  }
-                />
-              ) : (
-                <ul className="w-full divide-y divide-line">
-                  {missions.data.slice(0, 3).map((mission) => (
-                    <li
-                      key={mission.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <Link
-                          className="text-link font-medium"
-                          to={`/missions/${mission.id}`}
-                        >
-                          {mission.title}
-                        </Link>
-                        <p className="nx-num text-xs text-faint">
-                          Due {mission.deadline} · {inr(mission.budget)}
-                        </p>
-                      </div>
-                      <Badge tone="accent">
-                        {mission.state.replaceAll("_", " ")}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className="panel space-y-4">
-              <div className="flex w-full items-baseline justify-between gap-2">
-                <h2 className="text-lg font-bold text-ink">
-                  Recent orders
-                  {orders.data ? ` (${orders.data.total})` : ""}
-                </h2>
-                <Link className="text-link text-sm" to="/orders">
-                  View all
+                    <OrderBadge status={order.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section>
+            <div className="row-head">
+              <h2>My setups</h2>
+              <Link className="text-link" to="/missions">
+                All setups
+              </Link>
+            </div>
+            {!missions.data ? (
+              <Loading error={missions.error} retry={missions.reload} />
+            ) : !missions.data.length ? (
+              <p className="text-soft">
+                A setup keeps a budget, a deadline and every version together.{" "}
+                <Link className="text-link" to="/missions/new">
+                  Start one
                 </Link>
-              </div>
-              {orders.error ? (
-                <p className="text-sm text-danger" role="alert">
-                  {orders.error}
-                </p>
-              ) : !orders.data ? (
-                <Skeleton lines={3} />
-              ) : orders.data.items.length === 0 ? (
-                <EmptyState
-                  title="No orders yet"
-                  description="Simulated orders placed from your cart or missions appear here."
-                />
-              ) : (
-                <ul className="w-full divide-y divide-line">
-                  {orders.data.items.slice(0, 3).map((order) => (
-                    <li
-                      key={order.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <Link
-                          className="text-link font-medium"
-                          to={`/orders/${order.id}`}
-                        >
-                          Order {order.id.slice(0, 8).toUpperCase()}
-                        </Link>
-                        <p className="nx-num text-xs text-faint">
-                          {order.seller} · {inr(order.total)}
-                        </p>
-                      </div>
-                      <Badge
-                        tone={
-                          order.status === "delivered"
-                            ? "success"
-                            : order.status === "cancelled"
-                              ? "danger"
-                              : "neutral"
-                        }
-                      >
-                        <span className="capitalize">{order.status}</span>
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+              </p>
+            ) : (
+              <ul className="plain-rows">
+                {missions.data.slice(0, 4).map((mission) => (
+                  <li key={mission.id}>
+                    <Link to={`/missions/${mission.id}`}>
+                      <strong>{mission.title}</strong>
+                      <small>
+                        Due {day(mission.deadline)}, {inr(mission.budget)}
+                      </small>
+                    </Link>
+                    <Badge tone="accent">
+                      {mission.state.toLowerCase().replaceAll("_", " ")}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       )}
+      <ul className="tiles">
+        {tiles[user.role_name].map(([to, title, text]) => (
+          <li key={to}>
+            <Link to={to} aria-describedby={`tile-${title}`}>
+              {title}
+            </Link>
+            <span id={`tile-${title}`}>{text}</span>
+          </li>
+        ))}
+      </ul>
     </Page>
   );
 }
 
 export function SellerPage() {
+  useMeta({ title: "Sell on Nexora" });
   const { reload } = useAuth();
   const [profile, setProfile] = useState<SellerProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -339,6 +277,7 @@ export function SellerPage() {
 }
 
 export function AdminPage() {
+  useMeta({ title: "Seller applications" });
   const [applications, setApplications] = useState<SellerProfile[] | null>(
     null,
   );

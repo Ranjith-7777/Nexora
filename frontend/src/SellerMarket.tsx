@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "./api";
-import { Loading, Pagination } from "./CatalogPages";
+import { Loading, Pagination } from "./products";
 import {
   fieldLabel,
   useRemote,
@@ -205,6 +205,63 @@ function ListingEditor({
   );
 }
 
+function VariantForm({
+  product,
+  busy,
+  save,
+}: {
+  product: Product;
+  busy: boolean;
+  save: (body: object) => Promise<void>;
+}) {
+  return (
+    <details className="w-full">
+      <summary className="cursor-pointer font-semibold">
+        Variants ({product.variants.length})
+      </summary>
+      <ul className="my-3">
+        {product.variants.map((variant) => (
+          <li key={variant.id}>
+            {variant.name} <span className="text-soft">{variant.sku}</span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(event) => {
+          const data = values(event);
+          const option = String(data.option)
+            .trim()
+            .toLowerCase()
+            .replaceAll(/\s+/g, "_");
+          void save({
+            sku: data.sku,
+            name: data.name,
+            options: option && data.value ? { [option]: data.value } : {},
+          });
+        }}
+      >
+        <Field label="Variant name" name="name" maxLength={120} required />
+        <Field
+          label="SKU"
+          name="sku"
+          pattern="[A-Z0-9][A-Z0-9_\-]{2,79}"
+          required
+        />
+        <Field
+          label="What differs, for example colour"
+          name="option"
+          pattern="[A-Za-z][A-Za-z0-9 _]{0,39}"
+        />
+        <Field label="Its value, for example oak" name="value" maxLength={80} />
+        <button className="secondary justify-self-start" disabled={busy}>
+          Add variant
+        </button>
+      </form>
+    </details>
+  );
+}
+
 export function SellerMarket({
   inventoryOnly = false,
 }: {
@@ -257,41 +314,10 @@ export function SellerMarket({
   );
 
   return (
-    <section className="space-y-6 py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="nx-page-title">
-            {inventoryOnly ? "Inventory" : "Seller marketplace"}
-          </h1>
-          <p className="mt-1.5 text-sm text-soft">
-            Manage canonical product submissions, active offers, stock levels,
-            and buyer requests.
-          </p>
-        </div>
-      </div>
-      <nav
-        className="flex flex-wrap gap-2 border-b border-line pb-4"
-        aria-label="Seller marketplace"
-      >
-        <Link
-          className={!inventoryOnly ? "action" : "secondary"}
-          to="/seller/marketplace"
-        >
-          Products and listings
-        </Link>
-        <Link
-          className={inventoryOnly ? "action" : "secondary"}
-          to="/seller/inventory"
-        >
-          Inventory
-        </Link>
-        <Link className="secondary" to="/seller/orders">
-          Seller orders
-        </Link>
-        <Link className="secondary" to="/seller/sourcing">
-          Buyer requests
-        </Link>
-      </nav>
+    <section className="space-y-6">
+      <h1 className="nx-page-title">
+        {inventoryOnly ? "Inventory" : "Seller marketplace"}
+      </h1>
       <Feedback error={error} message={message} />
       {!catalogue.data ? (
         <Loading error={catalogue.error} retry={catalogue.reload} />
@@ -299,28 +325,6 @@ export function SellerMarket({
         <>
           {!inventoryOnly && (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="panel p-4">
-                  <span className="text-xs font-medium text-faint">
-                    Submitted products
-                  </span>
-                  <strong className="nx-num text-2xl font-bold text-ink">
-                    {catalogue.data.products.length}
-                  </strong>
-                </div>
-                <div className="panel p-4">
-                  <span className="text-xs font-medium text-faint">
-                    Published listings
-                  </span>
-                  <strong className="nx-num text-2xl font-bold text-ink">
-                    {
-                      catalogue.data.listings.filter(
-                        (item) => item.active && item.published,
-                      ).length
-                    }
-                  </strong>
-                </div>
-              </div>
               <div className="detail-layout">
                 <form
                   className="panel"
@@ -363,7 +367,7 @@ export function SellerMarket({
                     maxLength={160}
                   />
                   <Field
-                    label="Canonical SKU"
+                    label="SKU"
                     name="sku"
                     required
                     pattern="[A-Z0-9][A-Z0-9_\-]{2,79}"
@@ -465,7 +469,7 @@ export function SellerMarket({
                     Add a seller listing
                   </h2>
                   <Field
-                    label="Find a canonical product"
+                    label="Find a product"
                     type="search"
                     maxLength={120}
                     value={search}
@@ -516,7 +520,7 @@ export function SellerMarket({
               </div>
               <section>
                 <h2 className="mb-3 text-2xl font-bold text-ink">
-                  Your canonical submissions
+                  Products you submitted
                 </h2>
                 {!catalogue.data.products.length && (
                   <p>No submitted products yet.</p>
@@ -621,6 +625,19 @@ export function SellerMarket({
                             </button>
                           </div>
                         ))}
+                      <VariantForm
+                        product={product}
+                        busy={busy}
+                        save={(body) =>
+                          run(() =>
+                            save(
+                              `/seller/products/${product.id}/variants`,
+                              body,
+                              "Variant added.",
+                            ),
+                          )
+                        }
+                      />
                       {product.status === "approved" && (
                         <Link
                           className="text-link"
@@ -705,7 +722,6 @@ export function AdminCatalogue() {
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [indexMessage, setIndexMessage] = useState("");
   const overview = useRemote<{
     products: number;
     pending: number;
@@ -730,39 +746,8 @@ export function AdminCatalogue() {
     }
   }
   return (
-    <section className="space-y-6 py-8 sm:py-10">
-      <div className="space-y-4">
-        <h1 className="nx-page-title">Marketplace administration</h1>
-        <Link className="secondary" to="/admin/seller-applications">
-          Review seller applications
-        </Link>
-      </div>
-      <div className="panel">
-        <h2 className="text-xl font-bold text-ink">Intelligence index</h2>
-        <button
-          className="secondary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setIndexMessage("");
-            setError("");
-            try {
-              await api("/admin/intelligence/reindex", "POST");
-              setIndexMessage("Catalogue index scan requested.");
-            } catch (failure) {
-              setError(errorMessage(failure));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Request index scan
-        </button>
-        <Feedback error="" message={indexMessage} />
-        <Link className="text-link" to="/discover">
-          View discovery status
-        </Link>
-      </div>
+    <section className="space-y-6">
+      <h1 className="nx-page-title">Marketplace administration</h1>
       {overview.data ? (
         <dl className="platform-metrics">
           {Object.entries(overview.data).map(([key, value]) => (

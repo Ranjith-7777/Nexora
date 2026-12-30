@@ -123,7 +123,13 @@ export function Protected({ roles }: { roles?: Role[] }) {
     );
   }
   if (!auth.user)
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location.pathname + location.search }}
+        replace
+      />
+    );
   if (roles && !roles.includes(auth.user.role_name))
     return <Navigate to="/unauthorized" replace />;
   return <Outlet />;

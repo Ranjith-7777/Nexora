@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, errorMessage } from "./api";
-import { Loading } from "./CatalogPages";
+import { Loading } from "./products";
 import {
   fieldLabel,
   inr,

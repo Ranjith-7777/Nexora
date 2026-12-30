@@ -73,6 +73,21 @@ export const plans = {
     priority: "price",
     items: choose(...computer, "graphics-cards", "monitors"),
   },
+  room: {
+    name: "The desk by the window",
+    budget: 80000,
+    priority: "price",
+    items: [
+      { category: "monitors", mode: "own" },
+      // The lamp from the home page. Its id is looked up when it is needed.
+      {
+        category: "lighting",
+        mode: "keep",
+        product: { id: "", name: "Red pendant lamp", slug: "demo-lighting-02" },
+      },
+      ...choose("tables", "chairs", "rugs", ...computer),
+    ],
+  },
   desk: {
     name: "A desk corner",
     budget: 20000,
@@ -91,7 +106,20 @@ function stored(): Version[] | null {
   }
 }
 
-export function usePlanner(start: Plan, persist = false) {
+/** Products known only by their address, such as the lamp above. */
+async function named(items: Choice[]) {
+  const slugs = items.flatMap(({ mode, product }) =>
+    mode === "keep" && product && !product.id ? [product.slug] : [],
+  );
+  if (!slugs.length) return new Map<string, string>();
+  const cards = await api<Product[]>(
+    `/catalog/cards?${slugs.map((slug) => `slug=${slug}`).join("&")}`,
+  );
+  return new Map(cards.map((card) => [card.slug, card.id]));
+}
+
+/** Nothing is asked of the server until `ready`. */
+export function usePlanner(start: Plan, persist = false, ready = true) {
   const [versions, setVersions] = useState<Version[]>(() => {
     const kept = persist ? stored() : null;
     return kept?.length && kept.at(-1)!.plan.name === start.name ? kept : [];
@@ -110,7 +138,7 @@ export function usePlanner(start: Plan, persist = false) {
   const key = JSON.stringify(plan);
 
   useEffect(() => {
-    if (key === solved.current) return;
+    if (!ready || key === solved.current) return;
     const mine = ++question.current;
     const asked = JSON.parse(key) as Plan;
     const wanted = asked.items.filter((item) => item.mode !== "own");
@@ -120,14 +148,20 @@ export function usePlanner(start: Plan, persist = false) {
     }
     setState((old) => ({ ...old, busy: true, error: "" }));
     const timer = setTimeout(() => {
-      void api<PlanResult>("/bundles/preview", "POST", {
-        budget: String(asked.budget),
-        priority: asked.priority,
-        items: wanted.map((item) => ({
-          category: item.category,
-          product_id: item.mode === "keep" ? item.product?.id : null,
-        })),
-      }).then(
+      void (async () => {
+        const known = await named(wanted);
+        return api<PlanResult>("/bundles/preview", "POST", {
+          budget: String(asked.budget),
+          priority: asked.priority,
+          items: wanted.map(({ category, mode, product }) => ({
+            category,
+            product_id:
+              mode === "keep" && product
+                ? product.id || known.get(product.slug) || null
+                : null,
+          })),
+        });
+      })().then(
         (result) => {
           if (mine !== question.current) return;
           if (result.status !== "feasible") {
@@ -148,7 +182,7 @@ export function usePlanner(start: Plan, persist = false) {
       clearTimeout(timer);
       question.current++;
     };
-  }, [key, round]);
+  }, [key, round, ready]);
 
   useEffect(() => {
     if (!persist) return;

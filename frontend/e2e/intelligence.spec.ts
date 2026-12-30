@@ -42,7 +42,7 @@ test("real text, visual, composed and scene retrieval link to catalogue products
             (entry: { modality: string; status: string }) =>
               entry.modality === modality && entry.status === "ready",
           )?.count ?? 0;
-        return ready("text") >= 208 && ready("image") >= 55;
+        return ready("text") >= 208 && ready("image") >= 210;
       },
       { timeout: 240_000, intervals: [2000] },
     )

@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from nexora.catalog import service as catalog
 from nexora.catalog.models import Product
@@ -132,16 +132,21 @@ def clear_recent(db: DatabaseSession, user: CurrentUser):
 
 @router.get("/catalog/cards")
 def cards(
-    db: DatabaseSession, id: Annotated[list[UUID], Query(min_length=1, max_length=60)]
+    db: DatabaseSession,
+    id: Annotated[list[UUID], Query(max_length=60)] = [],  # noqa: B006
+    slug: Annotated[list[str], Query(max_length=60)] = [],  # noqa: B006
 ):
-    """Current cards for products a visitor saved or viewed in this browser."""
-    found = {
-        product.id: product
-        for product in db.scalars(
-            select(Product).where(Product.id.in_(id), Product.status == "approved")
+    """Current cards for products a page already knows by id or by address."""
+    found = {}
+    for product in db.scalars(
+        select(Product).where(
+            or_(Product.id.in_(id), Product.slug.in_(slug)),
+            Product.status == "approved",
         )
-    }
-    return catalog.storefront_views(db, [found[key] for key in id if key in found])
+    ):
+        found[product.id] = found[product.slug] = product
+    wanted = {found[key].id: found[key] for key in [*id, *slug] if key in found}
+    return catalog.storefront_views(db, list(wanted.values()))
 
 
 @router.get("/alerts")

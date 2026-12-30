@@ -530,30 +530,35 @@ def with_storefront(db: Session, views: list[dict], stock: dict[UUID, bool]):
 
 
 def storefront_views(db: Session, products: list[Product]) -> list[dict]:
-    """Product cards with the lowest live price, stock and rating."""
-    rows = {
-        product_id: (price, in_stock)
-        for product_id, price, in_stock in db.execute(
-            select(
-                ProductVariant.product_id,
-                func.min(SellerListing.unit_price),
-                func.bool_or(Inventory.on_hand > reserved_quantity(SellerListing.id)),
-            )
-            .select_from(ProductVariant)
-            .join(SellerListing, SellerListing.variant_id == ProductVariant.id)
-            .join(SellerProfile, SellerListing.seller_id == SellerProfile.id)
-            .join(Inventory, SellerListing.id == Inventory.listing_id)
-            .where(
-                ProductVariant.product_id.in_([product.id for product in products]),
-                SellerListing.active,
-                SellerListing.currency == "INR",
-                SellerProfile.status == "approved",
-            )
-            .group_by(ProductVariant.product_id)
+    """Product cards with the lowest live price, stock, rating and best offer."""
+    prices, offers = {}, {}
+    for product_id, listing_id, price, in_stock in db.execute(
+        select(
+            ProductVariant.product_id,
+            SellerListing.id,
+            SellerListing.unit_price,
+            Inventory.on_hand > reserved_quantity(SellerListing.id),
         )
-    }
-    views = product_views(db, products, {key: row[0] for key, row in rows.items()})
-    return with_storefront(db, views, {key: row[1] for key, row in rows.items()})
+        .select_from(ProductVariant)
+        .join(SellerListing, SellerListing.variant_id == ProductVariant.id)
+        .join(SellerProfile, SellerListing.seller_id == SellerProfile.id)
+        .join(Inventory, SellerListing.id == Inventory.listing_id)
+        .where(
+            ProductVariant.product_id.in_([product.id for product in products]),
+            SellerListing.active,
+            SellerListing.currency == "INR",
+            SellerProfile.status == "approved",
+        )
+        .order_by(SellerListing.unit_price, SellerListing.id)
+    ):
+        prices.setdefault(product_id, price)
+        if in_stock:
+            offers.setdefault(product_id, {"id": listing_id, "unit_price": price})
+    views = product_views(db, products, prices)
+    return [
+        {**view, "offer": offers.get(view["id"])}
+        for view in with_storefront(db, views, dict.fromkeys(offers, True))
+    ]
 
 
 def browse(

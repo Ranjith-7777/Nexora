@@ -75,7 +75,7 @@ async def test_index_idempotence_filters_and_model_separation(clients, test_engi
         seed_demo(db)
     encoder = ControlledEncoder()
     settings = Settings()
-    assert index_catalogue(factory, encoder, settings) == {"text": 208, "image": 55}
+    assert index_catalogue(factory, encoder, settings) == {"text": 208, "image": 210}
     assert index_catalogue(factory, encoder, settings) == {"reused": 263}
     with factory() as db:
         result = retrieve(

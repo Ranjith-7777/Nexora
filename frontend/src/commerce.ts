@@ -34,6 +34,8 @@ export type Product = {
   from_price: string | null;
   /** Storefront answers only. Undefined means the caller did not ask. */
   in_stock?: boolean;
+  /** The cheapest offer in stock, on cards that can be added directly. */
+  offer?: { id: string; unit_price: string } | null;
   rating?: { average: string; count: number } | null;
 };
 export type Offer = {

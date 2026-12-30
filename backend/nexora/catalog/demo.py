@@ -138,6 +138,8 @@ CATEGORY_OVERRIDES = {
         "material": ("Wool", "Jute", "Cotton"),
     },
     "lighting": {
+        # Number 2 is the red enamel pendant that hangs over the home page.
+        "colour": ("Sand", "Olive", "Red", "Charcoal"),
         "power_w": (6, 8, 11),
         "width_cm": (22, 30, 42),
         "weight_kg": ("1.2", "2.5", 4),
@@ -271,6 +273,19 @@ def demo_attributes(category: str, index: int) -> dict[str, str]:
     return validate_attributes(category, attributes)
 
 
+def demo_products() -> list[dict]:
+    """What the picture studio needs: `frontend/tools/render-demo.mjs`."""
+    return [
+        {
+            "slug": f"demo-{category}-{index:02}",
+            "category": category,
+            "attributes": demo_attributes(category, index),
+        }
+        for category, spec in CATEGORIES.items()
+        for index in range(1, 13 if spec.domain == "home" else 11)
+    ]
+
+
 def seed_demo(db: Session) -> dict[str, int]:
     sellers = []
     for index, name in enumerate(SELLERS, 1):
@@ -365,19 +380,18 @@ def seed_demo(db: Session) -> dict[str, int]:
                             ]
                         )
                     )
-            media = DEMO_IMAGES.get(slug)
-            if slug in RENDERS:
-                attrs = demo_attributes(category, index)
-                media = (
-                    f"/demo/{RENDERS[slug]}",
-                    f"Synthetic illustration of {line} {spec.name.lower()}, {attrs['colour'].lower()}, {attrs['material'].lower()}",
-                )
-            if media:
-                url, alt_text = media
+            name = demo_name(category, line, demo_attributes(category, index))
+            media = [(f"/demo/{RENDERS[slug]}", f"Illustration of {name}")]
+            if slug in DEMO_IMAGES:
+                media.insert(0, DEMO_IMAGES[slug])
+            for position, (url, alt_text) in enumerate(media):
                 db.execute(
                     insert(ProductImage)
                     .values(
-                        product_id=product.id, url=url, alt_text=alt_text, position=0
+                        product_id=product.id,
+                        url=url,
+                        alt_text=alt_text,
+                        position=position,
                     )
                     .on_conflict_do_nothing(
                         index_elements=[ProductImage.product_id, ProductImage.position]

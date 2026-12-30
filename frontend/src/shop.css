@@ -35,7 +35,8 @@ main:focus {
 .site-header.floating {
   position: fixed;
   inset-inline: 0;
-  background: none;
+  /* solid, so the lamp's cord comes from behind it and never crosses a link */
+  background: #d9eaf4;
 }
 .site-header.floating.settled {
   background: var(--color-cream);
@@ -1649,13 +1650,10 @@ header.lead {
   font-stretch: 112%;
 }
 .budget-amount input {
-  width: 7.5rem;
+  width: 9rem;
   border-bottom: 3px dashed var(--color-line-strong);
   background: none;
   font-variant-numeric: tabular-nums;
-}
-.budget-amount input::-webkit-inner-spin-button {
-  display: none;
 }
 input[type="range"] {
   appearance: none;
@@ -1744,6 +1742,11 @@ input[type="range"]::-moz-range-thumb {
 .plan-problem ul {
   padding-left: 1.2rem;
   list-style: disc;
+}
+.plan-delta p {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
 }
 .plan-delta li {
   padding-block: 0.15rem;

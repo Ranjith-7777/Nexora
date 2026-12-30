@@ -66,14 +66,16 @@ export function BudgetControl({
         <span className="budget-amount">
           ₹
           <input
-            type="number"
             inputMode="numeric"
-            min="1000"
-            step="500"
-            value={plan.budget || ""}
+            autoComplete="off"
+            maxLength={12}
+            value={plan.budget ? plan.budget.toLocaleString("en-IN") : ""}
             aria-label="Budget in rupees"
             onChange={(event) =>
-              setPlan({ ...plan, budget: Number(event.target.value) })
+              setPlan({
+                ...plan,
+                budget: Number(event.target.value.replace(/\D/g, "")),
+              })
             }
           />
         </span>
@@ -116,7 +118,7 @@ export function BudgetControl({
   );
 }
 
-function Problem({
+export function PlanProblem({
   result,
   planner,
 }: {
@@ -480,8 +482,8 @@ export function BuildPage() {
               `It does not count what you already have: ${owned.map((item) => singular(item.category)).join(", ")}.`}
           </p>
           {error && <Loading error={error} retry={planner.retry} />}
-          {problem && <Problem result={problem} planner={planner} />}
-          <PlanDelta planner={planner} />
+          {problem && <PlanProblem result={problem} planner={planner} />}
+          {!problem && <PlanDelta planner={planner} />}
           <PlanList planner={planner} onSwap={setSwap} />
           <div className="flex flex-wrap items-end gap-3">
             <label className="field max-w-60">

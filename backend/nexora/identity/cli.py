@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from nexora.catalog.demo import seed_demo
 from nexora.catalog.models import Category, Product, ProductVariant
+from nexora.compatibility.demo import seed_links
 from nexora.core.config import Settings
 from nexora.db.session import database_engine
 from nexora.identity.models import RoleName
@@ -116,6 +117,7 @@ def main() -> None:
                 print(f"Pruned {deleted} expired or revoked sessions.")
             else:
                 counts = seed_demo(db)
+                seed_links(db)
                 print(
                     f"Demo catalogue includes {counts['pc']} PC products, {counts['home']} furnishing products and {counts['sellers']} sellers."
                 )

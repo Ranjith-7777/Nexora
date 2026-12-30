@@ -15,8 +15,9 @@ from nexora.catalog.models import (
     ProductVariant,
     SellerListing,
 )
-from nexora.catalog.service import category_id
+from nexora.catalog.service import category_id, record_price
 from nexora.catalog.specifications import CATEGORIES, validate_attributes
+from nexora.commerce.models import SellerPolicy
 from nexora.identity.models import SellerProfile, User
 from nexora.identity.security import hash_password
 from nexora.intelligence.text import CATEGORY_CONTEXT
@@ -137,6 +138,8 @@ CATEGORY_OVERRIDES = {
         "material": ("Wool", "Jute", "Cotton"),
     },
     "lighting": {
+        # Number 2 is the red enamel pendant that hangs over the home page.
+        "colour": ("Sand", "Olive", "Red", "Charcoal"),
         "power_w": (6, 8, 11),
         "width_cm": (22, 30, 42),
         "weight_kg": ("1.2", "2.5", 4),
@@ -149,11 +152,15 @@ CATEGORY_OVERRIDES = {
     },
 }
 
-REFERENCE_PC_SPECIFICATIONS = {
+# Even-numbered PC parts publish the optional fields that the fit checks need.
+# Odd-numbered parts leave them out, so the catalogue also shows what an honest
+# "not enough information" answer looks like.
+AM5_PROCESSORS = ", ".join(f"NXD-PROCESSORS-{index:02d}" for index in range(2, 11, 2))
+PUBLISHED_PC_SPECIFICATIONS = {
     "processors": {"required_connectors": "eps8:1"},
     "graphics-cards": {"required_connectors": "pcie8:2"},
     "motherboards": {
-        "supported_cpu_models": "NXD-PROCESSORS-02",
+        "supported_cpu_models": AM5_PROCESSORS,
         "max_memory_gb": "128",
         "storage_ports": "nvme pcie 4.0:2, sata:2",
         "power_w": "42",
@@ -169,6 +176,92 @@ REFERENCE_PC_SPECIFICATIONS = {
     "cooling-systems": {"required_connectors": "none:0"},
 }
 
+# The specification that sets the price, then the price for each value (₹).
+PRICED_BY = {
+    "processors": ("cores", {"6": 9490, "8": 13990, "12": 22490, "16": 31990}),
+    "graphics-cards": (
+        "memory_gb",
+        {"8": 17990, "12": 26990, "16": 38990, "24": 72990},
+    ),
+    "ram": ("capacity_gb", {"16": 3490, "32": 6290, "64": 11990}),
+    "storage": (
+        "capacity_gb",
+        {"512": 3190, "1024": 5490, "2048": 9990, "4096": 21490},
+    ),
+    "power-supplies": (
+        "power_w",
+        {"550": 3790, "650": 4990, "750": 6990, "850": 8990},
+    ),
+    "monitors": ("diagonal_in", {"24": 9490, "27": 15990, "32": 24490}),
+    "beds": ("width_cm", {"160": 17990, "180": 22990, "200": 27990}),
+    "sofas": ("seats", {"2": 18990, "3": 26990, "4": 36990}),
+    "wardrobes": ("doors", {"2": 13990, "3": 18990, "4": 25990}),
+    "rugs": ("width_cm", {"120": 2490, "160": 4290, "200": 6990}),
+}
+BASE_PRICE = {
+    "motherboards": 7990,
+    "cabinets": 3290,
+    "cooling-systems": 1690,
+    "peripherals": 990,
+    "tables": 4990,
+    "chairs": 3290,
+    "lighting": 890,
+    "shelves": 2490,
+    "decorative-accessories": 490,
+}
+
+# Terms the fictional sellers publish. The last one leaves most of them out.
+SELLER_TERMS = (
+    (10, "149.00", 2, None, "1 year from the seller on manufacturing faults."),
+    (7, "199.00", 2, None, "3 years from the seller on manufacturing faults."),
+    (14, None, None, None, "2 years on frames and joints."),
+    (14, "299.00", 3, ["1", "2", "4", "5", "6"], "1 year on weaving and stitching."),
+    (None, None, None, None, None),
+)
+
+
+def demo_name(category: str, line: str, attributes: dict[str, str]) -> str:
+    def value(key: str) -> str:
+        return attributes[key]
+
+    capacity = int(attributes.get("capacity_gb", 0))
+    size = f"{capacity // 1024} TB" if capacity >= 1024 else f"{capacity} GB"
+    noun = {
+        "processors": lambda: f"{value('cores')}-core processor",
+        "graphics-cards": lambda: f"{value('memory_gb')} GB graphics card",
+        "motherboards": lambda: f"{value('form_factor')} motherboard",
+        "ram": lambda: f"{size} {value('memory_type')} memory",
+        "storage": lambda: f"{size} NVMe drive",
+        "power-supplies": lambda: f"{value('power_w')} W power supply",
+        "cabinets": lambda: f"{value('form_factor')} case",
+        "cooling-systems": lambda: f"{value('cooling_type').lower()} CPU cooler",
+        "monitors": lambda: f"{value('diagonal_in')}-inch monitor",
+        "peripherals": lambda: value("device_type").lower(),
+        "beds": lambda: f"{value('bed_size').lower()} bed",
+        "sofas": lambda: f"{value('seats')}-seat sofa",
+        "tables": lambda: f"{value('shape').lower()} table",
+        "chairs": lambda: f"{value('colour').lower()} chair",
+        "wardrobes": lambda: f"{value('doors')}-door wardrobe",
+        "rugs": lambda: f"{value('material').lower()} rug",
+        "lighting": lambda: f"{value('colour').lower()} lamp",
+        "shelves": lambda: f"{value('colour').lower()} shelves",
+        "decorative-accessories": lambda: (
+            f"{value('material').lower()} {value('object_type').lower()}"
+        ),
+    }[category]
+    return f"{line} {noun()}"
+
+
+def demo_price(category: str, index: int, offset: int, attributes) -> Decimal:
+    if category in PRICED_BY:
+        key, prices = PRICED_BY[category]
+        price = prices[attributes[key]] + index * 40
+    else:
+        price = BASE_PRICE[category] + index * max(60, BASE_PRICE[category] // 25) * 2
+    # A second seller charges about four percent more.
+    price += offset * max(30, price // 25)
+    return Decimal(price // 10 * 10 + 9)
+
 
 def demo_attributes(category: str, index: int) -> dict[str, str]:
     attributes = {}
@@ -178,6 +271,19 @@ def demo_attributes(category: str, index: int) -> dict[str, str]:
             choices = (TEXT_VALUES if kind == "text" else NUMBERS)[key]
         attributes[key] = str(choices[index % len(choices)])
     return validate_attributes(category, attributes)
+
+
+def demo_products() -> list[dict]:
+    """What the picture studio needs: `frontend/tools/render-demo.mjs`."""
+    return [
+        {
+            "slug": f"demo-{category}-{index:02}",
+            "category": category,
+            "attributes": demo_attributes(category, index),
+        }
+        for category, spec in CATEGORIES.items()
+        for index in range(1, 13 if spec.domain == "home" else 11)
+    ]
 
 
 def seed_demo(db: Session) -> dict[str, int]:
@@ -212,6 +318,19 @@ def seed_demo(db: Session) -> dict[str, int]:
         )
         if seller is None:
             raise RuntimeError("A demo vendor identifier belongs to a non-demo account")
+        days, fee, express, pins, warranty = SELLER_TERMS[index - 1]
+        db.execute(
+            insert(SellerPolicy)
+            .values(
+                seller_id=seller.id,
+                return_days=days,
+                express_fee=fee,
+                express_days=express,
+                pin_prefixes=pins,
+                warranty=warranty,
+            )
+            .on_conflict_do_nothing(index_elements=[SellerPolicy.seller_id])
+        )
         sellers.append(seller.id)
 
     counts = {"pc": 0, "home": 0, "sellers": len(sellers)}
@@ -226,7 +345,7 @@ def seed_demo(db: Session) -> dict[str, int]:
                     category_id=group_id,
                     owner_id=sellers[group % len(sellers)],
                     slug=slug,
-                    name=f"{line} {spec.name} {index:02d}",
+                    name=demo_name(category, line, demo_attributes(category, index)),
                     status="approved",
                     synthetic=True,
                     manufacturer="Nexora Demo (fictional)",
@@ -247,10 +366,8 @@ def seed_demo(db: Session) -> dict[str, int]:
             if not product.synthetic:
                 raise RuntimeError("A demo SKU belongs to a non-demo product")
             specifications = (
-                REFERENCE_PC_SPECIFICATIONS.get(category, {}) if index == 2 else {}
+                {} if index % 2 else PUBLISHED_PC_SPECIFICATIONS.get(category, {})
             )
-            if category == "processors" and index == 1:
-                specifications = {"required_connectors": "eps8:1"}
             if specifications:
                 for key, value in specifications.items():
                     db.execute(
@@ -263,19 +380,18 @@ def seed_demo(db: Session) -> dict[str, int]:
                             ]
                         )
                     )
-            media = DEMO_IMAGES.get(slug)
-            if slug in RENDERS:
-                attrs = demo_attributes(category, index)
-                media = (
-                    f"/demo/{RENDERS[slug]}",
-                    f"Synthetic illustration of {line} {spec.name.lower()}, {attrs['colour'].lower()}, {attrs['material'].lower()}",
-                )
-            if media:
-                url, alt_text = media
+            name = demo_name(category, line, demo_attributes(category, index))
+            media = [(f"/demo/{RENDERS[slug]}", f"Illustration of {name}")]
+            if slug in DEMO_IMAGES:
+                media.insert(0, DEMO_IMAGES[slug])
+            for position, (url, alt_text) in enumerate(media):
                 db.execute(
                     insert(ProductImage)
                     .values(
-                        product_id=product.id, url=url, alt_text=alt_text, position=0
+                        product_id=product.id,
+                        url=url,
+                        alt_text=alt_text,
+                        position=position,
                     )
                     .on_conflict_do_nothing(
                         index_elements=[ProductImage.product_id, ProductImage.position]
@@ -288,11 +404,8 @@ def seed_demo(db: Session) -> dict[str, int]:
             )
             for offset in range(2 if index % 2 else 1):
                 seller = sellers[(group + index + offset) % len(sellers)]
-                price = Decimal(
-                    749
-                    + (group % 6) * 1800
-                    + index * (389 if spec.domain == "pc" else 569)
-                    + offset * 715
+                price = demo_price(
+                    category, index, offset, demo_attributes(category, index)
                 )
                 listing_id = db.scalar(
                     insert(SellerListing)
@@ -313,6 +426,7 @@ def seed_demo(db: Session) -> dict[str, int]:
                     .returning(SellerListing.id)
                 )
                 if listing_id is not None:
+                    record_price(db, listing_id, price)
                     db.add(
                         Inventory(
                             listing_id=listing_id, on_hand=(index + offset + group) % 14

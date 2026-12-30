@@ -1,38 +1,55 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, errorMessage } from "./api";
-import { inr, useRemote, type Category } from "./commerce";
-import { Badge, Feedback, Field } from "./forms";
+import { api } from "./api";
+import { singular } from "./BuildPage";
+import { plural, price, useRemote } from "./commerce";
+import { Feedback, Field, useAction } from "./forms";
+import { useMeta } from "./meta";
+import {
+  NeedsEditor,
+  pickSet,
+  slotsOf,
+  type Mine,
+  type Need,
+} from "./NeedsEditor";
+import {
+  Checks,
+  priorities,
+  searchWord,
+  Thumb,
+  ToolHead,
+  usePictures,
+  type Domain,
+  type Finding,
+  type Room,
+  type Selection,
+} from "./setups";
+import { useShopper } from "./shopper";
 
-type Domain = "pc" | "home";
-type Configuration = {
+type Saved = {
   id: string;
   name: string;
   domain: Domain;
+  requirements: Room;
   items: { owned_product_id: string }[];
 };
-type Owned = { id: string; name: string };
-type Slot = { key: number; category: string };
 type Bundle = {
   cost: string;
   delivery_days: number;
   vendor_count: number;
   preference_matches: number;
-  reused_products: Owned[];
+  selections: Selection[];
+  reused_products: { id: string; name: string }[];
   lines: {
     listing_id: string;
     slug: string;
     name: string;
     seller: string;
-    sku: string;
     quantity: number;
     subtotal: string;
     delivery_days: number;
   }[];
-  compatibility: {
-    status: string;
-    findings: { rule: string; explanation: string }[];
-  };
+  compatibility: { status: string; findings: Finding[] };
 };
 type Result = {
   status: string;
@@ -40,241 +57,125 @@ type Result = {
   possible_relaxations: string[];
   complete_within_scope: boolean;
   bundles: Bundle[];
-  slots: {
-    slot: number;
-    category: string;
-    candidates: number;
-    truncated: boolean;
-  }[];
   diagnostics: {
     missing_specifications: string[];
     frequent_conflicts: string[];
-    counts: { evaluated: number; feasible: number };
   };
 };
-
-const outcomes: Record<string, string> = {
-  feasible: "Verified bundles",
-  no_feasible_in_scope: "No bundle met all selected constraints",
-  insufficient_specifications: "More product specifications are needed",
-  search_limit_reached: "Search limit reached before finding a verified bundle",
+const headings: Record<string, string> = {
+  feasible: "These work",
+  no_feasible_in_scope: "Nothing met every condition",
+  insufficient_specifications: "Some details are not published",
+  search_limit_reached: "The search stopped too early",
 };
-const placement = [
-  "x_cm",
-  "y_cm",
-  "z_cm",
-  "clearance_width_cm",
-  "clearance_depth_cm",
-  "clearance_height_cm",
-];
-const dimensions = ["width_cm", "depth_cm", "height_cm"];
-const specificationPattern =
-  "[a-z][a-z0-9_\\-]*=[^=,]+(, *[a-z][a-z0-9_\\-]*=[^=,]+)*";
 
-function pairs(input: FormDataEntryValue | null) {
-  return Object.fromEntries(
-    String(input ?? "")
-      .split(",")
-      .filter((word) => word.trim())
-      .map((word) => word.split("=", 2).map((value) => value.trim())),
+function Results({ result }: { result: Result }) {
+  const { addMany } = useShopper();
+  const pictures = usePictures(
+    result.bundles.flatMap((bundle) =>
+      bundle.selections.map((item) => item.product_id),
+    ),
   );
-}
-
-function BundleResults({ result }: { result: Result }) {
-  const maxCost = Math.max(
-    1,
-    ...result.bundles.map((item) => Number(item.cost) || 0),
+  const cheapest = Math.min(
+    ...result.bundles.map((bundle) => Number(bundle.cost)),
   );
-  const maxDays = Math.max(
-    1,
-    ...result.bundles.map((item) => item.delivery_days || 0),
-  );
-
+  const reasons = [
+    ...result.possible_relaxations,
+    ...result.diagnostics.frequent_conflicts,
+    ...result.diagnostics.missing_specifications,
+  ];
   return (
-    <section className="grid gap-5" aria-label="Bundle results">
-      <div className="panel space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-2xl font-bold text-slate-900">
-            {outcomes[result.status]}
-          </h2>
-          <Badge tone={result.bundles.length ? "success" : "warning"}>
-            Solver · {result.solver_status}
-          </Badge>
-        </div>
-        <p className="nx-num text-sm text-slate-600">
-          Evaluated {result.diagnostics.counts.evaluated} combinations and
-          verified {result.diagnostics.counts.feasible} against the selected
-          constraints.
+    <section className="grid gap-5" aria-label="Combinations">
+      <div>
+        <h2 className="text-2xl">{headings[result.status]}</h2>
+        <p className="text-soft">
+          {searchWord(result.solver_status, result.complete_within_scope)}
         </p>
-        {!result.complete_within_scope && (
-          <p className="text-sm text-amber-700">
-            The search covered a limited subset of offers or combinations.
-            Additional bundles may exist.
-          </p>
-        )}
-        {result.slots.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {result.slots.map((slot) => (
-              <Badge key={slot.slot} tone="neutral">
-                Slot {slot.slot} · {slot.category.replaceAll("-", " ")} ·{" "}
-                {slot.candidates} choices
-                {slot.truncated ? " (shortlisted)" : ""}
-              </Badge>
-            ))}
-          </div>
-        )}
       </div>
-
-      {result.diagnostics.missing_specifications.length > 0 && (
-        <details className="panel text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-800">
-            Missing specifications (
-            {result.diagnostics.missing_specifications.length})
-          </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
-            {result.diagnostics.missing_specifications.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </details>
+      {!result.bundles.length && reasons.length > 0 && (
+        <ul className="panel list-disc pl-9">
+          {reasons.slice(0, 8).map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ul>
       )}
-      {result.diagnostics.frequent_conflicts.length > 0 && (
-        <details className="panel text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-800">
-            Common compatibility conflicts (
-            {result.diagnostics.frequent_conflicts.length})
-          </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
-            {result.diagnostics.frequent_conflicts.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {result.possible_relaxations.length > 0 && (
-        <details className="panel text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-800">
-            Possible constraint changes ({result.possible_relaxations.length})
-          </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
-            {result.possible_relaxations.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-
       {result.bundles.map((bundle, index) => {
-        const costPct = Math.min(
-          100,
-          ((Number(bundle.cost) || 0) / maxCost) * 100,
-        );
-        const daysPct = Math.min(
-          100,
-          ((bundle.delivery_days || 0) / maxDays) * 100,
-        );
+        const more = Number(bundle.cost) - cheapest;
         return (
-          <article key={index} className="panel space-y-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <Badge tone={index === 0 ? "accent" : "neutral"}>
-                  Option {index + 1}
-                </Badge>
-                <h3 className="nx-num text-2xl font-bold text-slate-900">
-                  {inr(bundle.cost)}
-                </h3>
-              </div>
-              <Badge tone="success">
-                {bundle.delivery_days
-                  ? `Up to ${bundle.delivery_days} delivery days`
-                  : "Uses owned products"}
-              </Badge>
-            </div>
-
-            <div className="grid w-full gap-3 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-2">
+          <article key={index} className="option">
+            <header>
               <div>
-                <div className="mb-1 flex justify-between text-slate-600">
-                  <span>Relative cost</span>
-                  <span className="nx-num font-semibold text-slate-900">
-                    {inr(bundle.cost)}
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    className="h-full bg-indigo-600"
-                    style={{ width: `${costPct}%` }}
-                  />
-                </div>
+                <h3>Option {index + 1}</h3>
+                <p className="option-price">{price(bundle.cost)}</p>
               </div>
-              <div>
-                <div className="mb-1 flex justify-between text-slate-600">
-                  <span>Delivery window</span>
-                  <span className="nx-num font-semibold text-slate-900">
-                    {bundle.delivery_days} days
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    className="h-full bg-emerald-600"
-                    style={{ width: `${daysPct}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <p className="nx-num text-sm text-slate-600">
-              {bundle.vendor_count} sellers · {bundle.preference_matches}{" "}
-              preferences matched · {bundle.reused_products.length} owned
-              products reused
-            </p>
-            {bundle.lines.length > 0 && (
-              <ul className="w-full divide-y divide-slate-200">
-                {bundle.lines.map((line) => (
-                  <li key={line.listing_id} className="py-2.5">
-                    <div className="flex justify-between gap-3">
-                      <Link
-                        className="text-link font-medium"
-                        to={`/shop/${line.slug}`}
-                      >
+              <ul>
+                {more > 0 && <li>{price(more)} above the cheapest</li>}
+                <li>
+                  {bundle.delivery_days
+                    ? `Arrives within ${plural(bundle.delivery_days, "day")}`
+                    : "Nothing to deliver"}
+                </li>
+                <li>{plural(bundle.vendor_count, "seller")}</li>
+                {bundle.preference_matches > 0 && (
+                  <li>
+                    {plural(bundle.preference_matches, "wish", "wishes")} met
+                  </li>
+                )}
+              </ul>
+            </header>
+            <ul className="plan-list">
+              {bundle.lines.map((line) => {
+                const item = bundle.selections.find(
+                  (entry) => entry.listing_id === line.listing_id,
+                );
+                return (
+                  <li key={line.listing_id}>
+                    <Thumb
+                      product={pictures.get(item?.product_id ?? "")}
+                      category={item?.category ?? ""}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <Link className="text-link" to={`/shop/${line.slug}`}>
                         {line.name}
                       </Link>
-                      <strong className="nx-num text-slate-900">
-                        {inr(line.subtotal)}
-                      </strong>
-                    </div>
-                    <p className="nx-num mt-0.5 text-xs text-slate-500">
-                      {line.quantity} × {line.sku} · {line.seller} ·{" "}
-                      {line.delivery_days} days
-                    </p>
+                      <small>
+                        {item && `${singular(item.category)}, `}from{" "}
+                        {line.seller}
+                        {line.quantity > 1 && `, ${line.quantity} of these`}
+                      </small>
+                    </span>
+                    <span className="nx-num">{price(line.subtotal)}</span>
                   </li>
-                ))}
-              </ul>
-            )}
+                );
+              })}
+            </ul>
             {bundle.reused_products.length > 0 && (
-              <div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-                Keep{" "}
-                {bundle.reused_products.map((item) => item.name).join(", ")}.
-              </div>
+              <p className="text-leaf">
+                Keeps your{" "}
+                {bundle.reused_products.map((item) => item.name).join(", ")}
+              </p>
             )}
-            <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <summary className="cursor-pointer font-semibold text-slate-800">
-                Compatibility evidence ({bundle.compatibility.findings.length})
-              </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
-                {bundle.compatibility.findings.map((finding, position) => (
-                  <li key={`${finding.rule}:${position}`}>
-                    {finding.explanation}
-                  </li>
-                ))}
-              </ul>
-            </details>
+            <Checks findings={bundle.compatibility.findings} />
+            {bundle.lines.length > 0 && (
+              <button
+                type="button"
+                className="action justify-self-start"
+                onClick={(event) =>
+                  void addMany(bundle.lines, event.currentTarget)
+                }
+              >
+                Put these in my cart
+              </button>
+            )}
           </article>
         );
       })}
-      {result.bundles.some((bundle) => bundle.lines.length) && (
-        <p className="text-xs text-slate-500">
-          Prices and stock reflect the search. Review each seller offer before
-          checkout.
+      {result.bundles.length > 0 && (
+        <p className="text-soft">
+          Want to keep one and follow it to delivery?{" "}
+          <Link className="text-link" to="/missions/new">
+            Start a setup
+          </Link>
         </p>
       )}
     </section>
@@ -282,318 +183,184 @@ function BundleResults({ result }: { result: Result }) {
 }
 
 export function BundlePage() {
-  const categories = useRemote<Category[]>("/catalog/categories");
-  const saved = useRemote<Configuration[]>("/compatibility/configurations");
-  const personal = useRemote<Owned[]>("/compatibility/owned");
+  useMeta({ title: "Best combination" });
+  const saved = useRemote<Saved[]>("/compatibility/configurations");
+  const mine = useRemote<Mine[]>("/compatibility/owned");
   const [domain, setDomain] = useState<Domain>("home");
-  const [configuration, setConfiguration] = useState("");
-  const [nextSlot, setNextSlot] = useState(2);
-  const [slots, setSlots] = useState<Slot[]>([{ key: 1, category: "" }]);
+  const [base, setBase] = useState("");
+  const [needs, setNeeds] = useState<Need[]>([]);
+  const [room, setRoom] = useState<Room>({});
   const [result, setResult] = useState<Result>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const owned = new Map(personal.data?.map((item) => [item.id, item.name]));
-  const existing = saved.data?.find((item) => item.id === configuration);
-  const allowed = categories.data?.filter((item) => item.domain === domain);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  const { busy, error, run } = useAction();
+  const origin = saved.data?.find((item) => item.id === base);
+  const owned = new Map(mine.data?.map((item) => [item.id, item.name]));
+  const same = saved.data?.filter((item) => item.domain === domain) ?? [];
+  const size = { ...origin?.requirements, ...pickSet(room) };
+  const unplaced =
+    domain === "home" &&
+    needs.length > 0 &&
+    !(size.width_cm && size.depth_cm && size.height_cm);
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const numeric = (name: string, fallback?: number) =>
-      data.get(name) ? Number(data.get(name)) : fallback;
-    setError("");
     setResult(undefined);
-    setBusy(true);
-    try {
+    void run(async () =>
       setResult(
         await api<Result>("/bundles/optimize", "POST", {
           domain,
-          configuration_id: configuration || null,
+          configuration_id: base || null,
           replace_owned_product_ids: data.getAll("replace"),
           reuse_owned: data.has("reuse"),
-          budget: data.get("budget"),
-          max_delivery_days: numeric("days", 60),
-          max_vendors: numeric("vendors", 8),
+          budget: String(data.get("budget")).replace(/[^\d.]/g, ""),
+          max_delivery_days: Number(data.get("days")) || 60,
+          max_vendors: Number(data.get("vendors")) || 8,
           priority: data.get("priority"),
-          ...(domain === "home" && !configuration
-            ? {
-                room: Object.fromEntries(
-                  dimensions.map((axis) => [axis, numeric(axis)]),
-                ),
-              }
+          ...(domain === "home" && (!base || Object.keys(pickSet(room)).length)
+            ? { room: size }
             : {}),
-          slots: slots
-            .filter((slot) => slot.category)
-            .map((slot) => ({
-              category: slot.category,
-              must_match: pairs(data.get(`hard.${slot.key}`)),
-              prefer: pairs(data.get(`soft.${slot.key}`)),
-              ...(domain === "home"
-                ? {
-                    placement: {
-                      ...Object.fromEntries(
-                        placement.map((axis) => [
-                          axis,
-                          numeric(`${axis}.${slot.key}`),
-                        ]),
-                      ),
-                      rotate: data.has(`rotate.${slot.key}`),
-                    },
-                  }
-                : {}),
-            })),
+          slots: slotsOf(needs, domain, size, mine.data ?? []),
         }),
-      );
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
+      ),
+    );
   }
-
   return (
-    <section className="space-y-6 py-10">
-      <h1 className="nx-page-title">Bundle Planner</h1>
-      <div className="flex flex-wrap gap-3">
-        <Link to="/builder/pc" className="secondary">
-          PC Compatibility Builder
-        </Link>
-        <Link to="/builder/room" className="secondary">
-          Room Configuration
-        </Link>
-      </div>
-      <div className="detail-layout">
-        <form className="panel" onSubmit={(event) => void submit(event)}>
-          <fieldset className="grid gap-3" disabled={busy}>
-            <label className="field">
-              Bundle domain
-              <select
-                value={domain}
-                onChange={(event) => {
-                  setDomain(event.target.value as Domain);
-                  setConfiguration("");
-                  setSlots([{ key: nextSlot, category: "" }]);
-                  setNextSlot((value) => value + 1);
-                  setResult(undefined);
-                }}
-              >
-                <option value="home">Room and furnishings</option>
-                <option value="pc">PC and workstation</option>
-              </select>
-            </label>
-            <label className="field">
-              Saved configuration
-              <select
-                value={configuration}
-                onChange={(event) => {
-                  setConfiguration(event.target.value);
-                  setResult(undefined);
-                }}
-              >
-                <option value="">Start without a saved configuration</option>
-                {saved.data
-                  ?.filter((item) => item.domain === domain)
-                  .map((item) => (
+    <section className="setups-page">
+      <ToolHead
+        title="Best combination"
+        text="Name the items, the most you would pay and how soon you need them. See the mixes that work, side by side."
+      />
+      <div className="setup-layout even">
+        <form className="panel" onSubmit={submit}>
+          <fieldset className="grid w-full gap-5" disabled={busy}>
+            <fieldset className="segments">
+              <legend>What is it for?</legend>
+              {(
+                [
+                  ["home", "A room"],
+                  ["pc", "A PC"],
+                ] as const
+              ).map(([value, name]) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="domain"
+                    checked={domain === value}
+                    onChange={() => {
+                      setDomain(value);
+                      setBase("");
+                      setNeeds([]);
+                      setResult(undefined);
+                    }}
+                  />
+                  {name}
+                </label>
+              ))}
+            </fieldset>
+            {same.length > 0 && (
+              <label className="field">
+                Start from {domain === "home" ? "a saved room" : "a saved PC"}
+                <select
+                  value={base}
+                  onChange={(event) => setBase(event.target.value)}
+                >
+                  <option value="">Start fresh</option>
+                  {same.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
                   ))}
-              </select>
-            </label>
-            {existing && existing.items.length > 0 && (
-              <fieldset key={existing.id} className="grid gap-2">
-                <legend className="font-semibold">
-                  Mark owned products for replacement
-                </legend>
-                {existing.items.map(({ owned_product_id: id }) => (
+                </select>
+              </label>
+            )}
+            {origin && origin.items.length > 0 && (
+              <fieldset className="choice" key={origin.id}>
+                <legend>Which of these would you replace?</legend>
+                {origin.items.map(({ owned_product_id: id }) => (
                   <label key={id}>
-                    <input type="checkbox" name="replace" value={id} />{" "}
-                    {owned.get(id) ?? id}
+                    <input type="checkbox" name="replace" value={id} />
+                    {owned.get(id) ?? "An item you own"}
                   </label>
                 ))}
               </fieldset>
             )}
-            <label>
-              <input type="checkbox" name="reuse" defaultChecked /> Consider
-              other products I already own
-            </label>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <NeedsEditor
+              domain={domain}
+              needs={needs}
+              change={setNeeds}
+              room={room}
+              setRoom={setRoom}
+              savedRoom={origin?.requirements}
+              mine={mine.data ?? []}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Maximum spend (INR)"
+                label="Most you would pay (₹)"
                 name="budget"
-                type="number"
                 required
-                min="0"
-                max="1000000000"
-                step="0.01"
-                defaultValue="15000"
+                inputMode="numeric"
+                pattern="[0-9][0-9,]*(\.[0-9]{1,2})?"
+                title="Numbers only, for example 15,000"
+                defaultValue="15,000"
               />
               <Field
-                label="Latest delivery (days)"
+                label="Needed within (days)"
                 name="days"
                 type="number"
                 min="1"
                 max="60"
                 defaultValue="60"
               />
-              <Field
-                label="Maximum sellers"
-                name="vendors"
-                type="number"
-                min="1"
-                max="8"
-                defaultValue="8"
-              />
+              <label className="field">
+                Buy from at most
+                <select name="vendors" defaultValue="8">
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
+                    <option key={count} value={count}>
+                      {plural(count, "seller")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Put first
+                <select name="priority">
+                  {Object.entries(priorities).map(([key, name]) => (
+                    <option key={key} value={key}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <label className="field">
-              Rank trade-offs by
-              <select name="priority">
-                <option value="price">Lowest spend</option>
-                <option value="delivery">Fastest delivery</option>
-                <option value="vendors">Fewest sellers</option>
-                <option value="preferences">Most preferences matched</option>
-                <option value="reuse">Most owned items reused</option>
-                <option value="quality">Highest declared performance</option>
-                <option value="harmony">Visual harmony</option>
-              </select>
+            <label className="switch">
+              <input type="checkbox" name="reuse" defaultChecked />
+              Use things I already own when they fit
             </label>
-            {domain === "home" && !configuration && (
-              <fieldset className="grid gap-2 sm:grid-cols-3">
-                <legend className="font-semibold">Room dimensions</legend>
-                {dimensions.map((axis) => (
-                  <Field
-                    key={axis}
-                    label={axis.replaceAll("_", " ")}
-                    name={axis}
-                    type="number"
-                    step="any"
-                    min="0.001"
-                    max="100000"
-                  />
-                ))}
-              </fieldset>
+            {unplaced && (
+              <p className="text-soft">
+                Enter the room size, so Nexora can check that everything fits.
+              </p>
             )}
-            {slots.map((slot, index) => (
-              <fieldset
-                key={slot.key}
-                className="grid gap-3 rounded-lg border border-slate-200 p-3"
-              >
-                <legend className="font-semibold">
-                  Bundle item {index + 1}
-                </legend>
-                <label className="field">
-                  Category for item {index + 1}
-                  <select
-                    value={slot.category}
-                    onChange={(event) => {
-                      const category = event.target.value;
-                      setSlots((current) =>
-                        current.map((row) =>
-                          row.key === slot.key ? { ...row, category } : row,
-                        ),
-                      );
-                    }}
-                  >
-                    <option value="">Choose a category</option>
-                    {allowed?.map((entry) => (
-                      <option key={entry.slug} value={entry.slug}>
-                        {entry.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {slot.category && (
-                  <details>
-                    <summary className="cursor-pointer">
-                      Specifications{domain === "home" ? " and placement" : ""}
-                    </summary>
-                    <div className="mt-2 grid gap-2">
-                      <Field
-                        label={`Required attributes for item ${index + 1}`}
-                        name={`hard.${slot.key}`}
-                        pattern={specificationPattern}
-                        placeholder="colour=olive, material=oak"
-                      />
-                      <Field
-                        label={`Preferred attributes for item ${index + 1}`}
-                        name={`soft.${slot.key}`}
-                        pattern={specificationPattern}
-                        placeholder="style=modern"
-                      />
-                      {domain === "home" && (
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {placement.map((axis) => (
-                            <Field
-                              key={axis}
-                              label={`${axis.replaceAll("_", " ")} for item ${index + 1}`}
-                              name={`${axis}.${slot.key}`}
-                              type="number"
-                              step="any"
-                              min="0"
-                              max="100000"
-                            />
-                          ))}
-                          <label>
-                            <input
-                              type="checkbox"
-                              name={`rotate.${slot.key}`}
-                            />{" "}
-                            Rotate footprint 90°
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  </details>
-                )}
-                <button
-                  className="secondary justify-self-start"
-                  type="button"
-                  onClick={() =>
-                    setSlots((current) =>
-                      current.filter((row) => row.key !== slot.key),
-                    )
-                  }
-                >
-                  Remove item {index + 1}
-                </button>
-              </fieldset>
-            ))}
-            <div className="flex flex-wrap gap-3">
-              <button
-                className="secondary"
-                type="button"
-                disabled={slots.length >= 8}
-                onClick={() => {
-                  setSlots((current) => [
-                    ...current,
-                    { key: nextSlot, category: "" },
-                  ]);
-                  setNextSlot((value) => value + 1);
-                }}
-              >
-                Add bundle item
-              </button>
-              <button
-                className="action"
-                disabled={
-                  !configuration && !slots.some((slot) => slot.category)
-                }
-              >
-                Find compatible bundles
-              </button>
-            </div>
+            <button
+              className="action justify-self-start"
+              disabled={(!base && !needs.length) || unplaced}
+            >
+              {busy ? "Comparing…" : "Compare combinations"}
+            </button>
           </fieldset>
-          <Feedback
-            error={
-              error || categories.error || saved.error || personal.error || ""
-            }
-          />
+          <Feedback error={error || saved.error || mine.error || ""} />
         </form>
-        {busy ? (
-          <p role="status">Evaluating fit, inventory and seller offers…</p>
-        ) : (
-          result && <BundleResults result={result} />
-        )}
+        <div aria-live="polite" aria-busy={busy}>
+          {busy ? (
+            <p role="status">Checking stock, prices and what fits…</p>
+          ) : result ? (
+            <Results result={result} />
+          ) : (
+            <p className="note">
+              The combinations appear here. Nothing goes in your cart until you
+              say so.
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );

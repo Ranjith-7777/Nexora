@@ -1,7 +1,33 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { inr, usePolled, useRemote } from "./commerce";
-import { Badge, Feedback } from "./forms";
+import { singular } from "./BuildPage";
+import {
+  plural,
+  price,
+  specLabel,
+  specValue,
+  usePolled,
+  useRemote,
+} from "./commerce";
+import { FitBadge } from "./FitCheck";
+import { FloorPlan, footprint, type Piece } from "./FloorPlan";
+import { Feedback } from "./forms";
+import { Icon } from "./icons";
+import { useMeta } from "./meta";
+import {
+  Checks,
+  finished,
+  itemStatus,
+  moment,
+  SetupHead,
+  stateWord,
+  Thumb,
+  usePictures,
+  type Domain,
+  type Finding,
+  type Placement,
+  type Room,
+} from "./setups";
 
 type Item = {
   slot: number | null;
@@ -11,13 +37,8 @@ type Item = {
   owned_product_id?: string;
   status: string;
   attributes?: Record<string, string>;
-  placement: {
-    x_cm?: number | null;
-    y_cm?: number | null;
-    rotate?: boolean;
-    clearance_width_cm?: number;
-    clearance_depth_cm?: number;
-  };
+  placement: Placement;
+  planned_offer?: { unit_price: string; delivery_days: number };
   observation?: {
     unit_price: string;
     available: number;
@@ -26,30 +47,18 @@ type Item = {
     published: boolean;
   } | null;
 };
+type Risk = { code: string; message: string; slot: number | null };
 type Snapshot = {
   title: string;
-  domain: "pc" | "home";
+  domain: Domain;
   state: string;
-  mission_revision: number;
   plan_version: number | null;
-  deadline: string;
   items: Item[];
-  budget: Record<string, string | boolean>;
   outstanding_observed_cost: string;
-  room: { width_cm?: number; depth_cm?: number; height_cm?: number };
-  orders: { id: string; status: string }[];
-  risks: { code: string; message: string; slot: number | null }[];
-  relationships: {
-    id: string;
-    source_id: string;
-    target_id: string;
-    kind: string;
-    explanation: string;
-  }[];
-  compatibility: {
-    status: string;
-    findings: { rule: string; status: string; explanation: string }[];
-  } | null;
+  room: Room;
+  risks: Risk[];
+  relationships: { id: string; explanation: string }[];
+  compatibility: { status: string; findings: Finding[] } | null;
 };
 type Revision = {
   number: number;
@@ -67,453 +76,374 @@ type Twin = {
 type Comparison = {
   changes: { field: string; before: unknown; after: unknown }[];
 };
-const pretty = (value: string) =>
-  value.replaceAll("_", " ").replaceAll("-", " ");
 
-function itemStateClasses(status: string, isSelected: boolean) {
-  const s = status.toLowerCase();
-  const ring = isSelected ? "ring-2 ring-indigo-600 ring-offset-1" : "";
-  if (["unavailable", "cancelled", "failed"].some((k) => s.includes(k))) {
-    return `border-red-300 bg-red-50 text-red-900 ${ring}`;
-  }
-  if (["risk", "out_of_stock", "missing"].some((k) => s.includes(k))) {
-    return `border-amber-300 bg-amber-50 text-amber-900 ${ring}`;
-  }
-  if (["ordered", "purchasing", "pending", "sync"].some((k) => s.includes(k))) {
-    return `border-indigo-300 bg-indigo-50 text-indigo-900 ${ring}`;
-  }
-  return `border-emerald-300 bg-emerald-50 text-emerald-900 ${ring}`;
+const keyOf = (item: Item, index: number) => `${item.slot ?? "own"}-${index}`;
+const nameOf = (item: Item) => item.name ?? singular(item.category);
+
+function Offer({ item }: { item: Item }) {
+  const now = item.observation;
+  if (item.owned_product_id || item.status === "owned")
+    return <span>You own this</span>;
+  if (!["pending", "unplanned"].includes(item.status))
+    return <span>{itemStatus[item.status] ?? item.status}</span>;
+  if (now === null || (now && (!now.active || !now.published)))
+    return <span className="problem">No longer sold</span>;
+  if (!now) return <span>{itemStatus[item.status] ?? item.status}</span>;
+  const then = item.planned_offer;
+  const moved = then && Number(now.unit_price) - Number(then.unit_price);
+  return (
+    <span className="nx-num">
+      {price(now.unit_price)}
+      {moved ? (
+        <span className={moved > 0 ? "problem" : "text-leaf"}>
+          {" "}
+          ({price(Math.abs(moved))} {moved > 0 ? "more" : "less"} than planned)
+        </span>
+      ) : null}
+      <small>
+        {now.available ? `${now.available} left` : "Out of stock"}, arrives
+        within {plural(now.delivery_days, "day")}
+      </small>
+    </span>
+  );
 }
 
-function RoomPlan({
-  snapshot,
-  selected,
-  select,
-}: {
-  snapshot: Snapshot;
-  selected?: Item;
-  select: (item: Item) => void;
-}) {
-  const { width_cm: width, depth_cm: depth, height_cm: height } = snapshot.room;
-  if (!width || !depth || !height)
-    return (
-      <p className="text-sm text-slate-600">
-        Enter measured room dimensions before viewing the layout.
-      </p>
-    );
-  const furniture = snapshot.items.flatMap((item, index) => {
-    const {
-      x_cm: x,
-      y_cm: y,
-      rotate,
-      clearance_width_cm: cw = 0,
-      clearance_depth_cm: cd = 0,
-    } = item.placement;
-    const w = Number(item.attributes?.[rotate ? "depth_cm" : "width_cm"]);
-    const d = Number(item.attributes?.[rotate ? "width_cm" : "depth_cm"]);
-    if (
-      x == null ||
-      y == null ||
-      !Number.isFinite(w) ||
-      !Number.isFinite(d) ||
-      w <= 0 ||
-      d <= 0
-    )
-      return [];
-    return [{ item, index, x, y, w, d, cw, cd }];
-  });
+function View({ revision }: { revision: Revision }) {
+  const now = revision.snapshot;
+  const [selected, setSelected] = useState<string>();
+  const pictures = usePictures(now.items.map((item) => item.product_id));
+  const risky = (item: Item) =>
+    now.risks.some((risk) => risk.slot !== null && risk.slot === item.slot);
+  const pieces: Piece[] = now.items.map((item, index) => ({
+    key: keyOf(item, index),
+    name: nameOf(item),
+    category: item.category,
+    placement: item.placement ?? {},
+    tone: risky(item) ? "warning" : "good",
+    ...footprint(item.category, item.attributes),
+  }));
+  const chosen = now.items.find(
+    (item, index) => keyOf(item, index) === selected,
+  );
   return (
-    <div className="grid w-full gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <p className="nx-num">
-          {width} × {depth} cm floor area · {height} cm ceiling (recorded
-          dimensions)
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Badge tone="success">Synchronized</Badge>
-          <Badge tone="accent">Updating</Badge>
-          <Badge tone="warning">At risk</Badge>
-          <Badge tone="danger">Unavailable</Badge>
-        </div>
-      </div>
-      <div
-        className="relative mx-auto w-full overflow-hidden rounded-xl border-2 border-slate-300 bg-slate-100"
-        style={{ aspectRatio: width / depth, maxHeight: 560 }}
-      >
-        {furniture.map(({ item, index, x, y, w, d, cw, cd }) => (
-          <div key={index}>
-            <div
-              aria-hidden="true"
-              className="absolute border border-dashed border-slate-400"
-              style={{
-                left: `${(100 * x) / width}%`,
-                top: `${(100 * y) / depth}%`,
-                width: `${(100 * (w + cw)) / width}%`,
-                height: `${(100 * (d + cd)) / depth}%`,
-              }}
+    <div className="setup-layout">
+      <div className="grid content-start gap-6">
+        {now.domain === "home" && now.room.width_cm && (
+          <section className="panel">
+            <h2>The room</h2>
+            <FloorPlan
+              room={now.room}
+              pieces={pieces}
+              selected={selected}
+              select={setSelected}
             />
-            <button
-              type="button"
-              title={item.name ?? item.category}
-              onClick={() => select(item)}
-              className={`absolute overflow-hidden rounded-md border text-xs font-bold transition-shadow focus:z-10 ${itemStateClasses(item.status, selected === item)}`}
-              style={{
-                left: `${(100 * x) / width}%`,
-                top: `${(100 * y) / depth}%`,
-                width: `${(100 * w) / width}%`,
-                height: `${(100 * d) / depth}%`,
-              }}
-            >
-              {index + 1}
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {furniture.map(({ item, index }) => (
-          <button
-            type="button"
-            className={selected === item ? "action" : "secondary"}
-            key={index}
-            onClick={() => select(item)}
-          >
-            {index + 1}. {item.name ?? pretty(item.category)}
-          </button>
-        ))}
-      </div>
-      {furniture.length !== snapshot.items.length && (
-        <p className="text-xs text-slate-500">
-          {snapshot.items.length - furniture.length} item(s) have incomplete
-          dimensions or placement.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function PCPlan({
-  snapshot,
-  selected,
-  select,
-}: {
-  snapshot: Snapshot;
-  selected?: Item;
-  select: (item: Item) => void;
-}) {
-  return (
-    <div className="grid w-full gap-3 sm:grid-cols-2">
-      {snapshot.items.map((item, index) => (
-        <button
-          type="button"
-          className={`rounded-xl border p-4 text-left transition-colors ${itemStateClasses(item.status, selected === item)}`}
-          key={index}
-          onClick={() => select(item)}
-        >
-          <span className="block text-xs font-semibold uppercase tracking-wide opacity-75">
-            {pretty(item.category)}
-          </span>
-          <strong className="mt-1 block text-base">
-            {item.name ?? "Selection pending"}
-          </strong>
-          <span className="mt-1 block text-xs capitalize opacity-80">
-            {pretty(item.status)}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function TwinView({ revision }: { revision: Revision }) {
-  const snapshot = revision.snapshot;
-  const [selected, setSelected] = useState<Item>();
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_0.75fr]">
-      <section className="panel">
-        <h2 className="text-2xl font-bold text-slate-900">
-          {snapshot.domain === "pc"
-            ? "PC configuration"
-            : "Measured room layout"}
-        </h2>
-        {snapshot.domain === "pc" ? (
-          <PCPlan
-            snapshot={snapshot}
-            selected={selected}
-            select={setSelected}
-          />
-        ) : (
-          <RoomPlan
-            snapshot={snapshot}
-            selected={selected}
-            select={setSelected}
-          />
+          </section>
         )}
-        {selected && (
-          <div className="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="text-base text-slate-900">
-                {selected.name ?? pretty(selected.category)}
-              </strong>
-              <Badge tone="accent">{pretty(selected.status)}</Badge>
-            </div>
-            <dl className="spec-list mt-3 w-full">
-              {Object.entries(selected.attributes ?? {}).map(([key, value]) => (
-                <div key={key}>
-                  <dt className="text-slate-600">{pretty(key)}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
-        {snapshot.compatibility && (
-          <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-            <summary className="cursor-pointer font-semibold text-slate-800">
-              Compatibility · {snapshot.compatibility.status}
-            </summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
-              {snapshot.compatibility.findings.map((finding, index) => (
-                <li key={index}>
-                  {finding.status} · {finding.explanation}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {snapshot.relationships.length > 0 && (
-          <ul className="w-full list-disc space-y-1 pl-5 text-sm text-slate-600">
-            {snapshot.relationships.map((edge) => (
-              <li key={edge.id}>
-                {pretty(edge.kind)} · {edge.explanation}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="grid gap-5">
         <section className="panel">
-          <div className="flex w-full flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">
-                Revision {revision.number}
-              </h2>
-              <p className="nx-num mt-0.5 text-sm text-slate-600">
-                {snapshot.state} · Mission revision {snapshot.mission_revision}{" "}
-                · Plan {snapshot.plan_version ?? "pending"}
-              </p>
-            </div>
-            <Badge tone={snapshot.risks.length ? "warning" : "success"}>
-              {pretty(revision.source_kind)}
-            </Badge>
-          </div>
-          <p className="nx-num text-xs text-slate-500">
-            Observed {new Date(revision.observed_at).toLocaleString()}
-          </p>
-          <dl className="spec-list w-full">
-            {Object.entries(snapshot.budget)
-              .filter(([, value]) => typeof value === "string")
-              .map(([key, value]) => (
-                <div key={key}>
-                  <dt className="capitalize text-slate-600">{pretty(key)}</dt>
-                  <dd>{inr(String(value))}</dd>
-                </div>
-              ))}
-            <div>
-              <dt className="text-slate-600">Outstanding observed cost</dt>
-              <dd>{inr(snapshot.outstanding_observed_cost)}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="panel">
-          <h2 className="text-xl font-bold text-slate-900">Mission risks</h2>
-          {snapshot.risks.length ? (
-            <ul className="w-full list-disc space-y-1 pl-5 text-sm text-amber-800">
-              {snapshot.risks.map((risk, index) => (
-                <li key={index}>
-                  {risk.slot != null && `Requirement ${risk.slot} · `}
-                  {risk.message}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-600">
-              No disruption observed in this revision.
-            </p>
-          )}
-          {snapshot.orders.length > 0 && (
-            <ul className="grid w-full gap-2 text-sm">
-              {snapshot.orders.map((order) => (
-                <li
-                  key={order.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
-                >
-                  <Link className="text-link" to={`/orders/${order.id}`}>
-                    Order {order.id.slice(0, 8)}
-                  </Link>
-                  <Badge tone="neutral">{order.status}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="panel">
-          <h2 className="text-xl font-bold text-slate-900">
-            Live offer observations
-          </h2>
-          <ul className="w-full divide-y divide-slate-200">
-            {snapshot.items.map((item, index) => (
-              <li
-                key={index}
-                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-              >
-                <div>
-                  <strong className="text-slate-900">
-                    {item.name ?? pretty(item.category)}
-                  </strong>{" "}
-                  <span className="text-slate-500">
-                    · {pretty(item.status)}
-                  </span>
-                  {item.observation ? (
-                    <p className="nx-num mt-0.5 text-slate-600">
-                      {inr(item.observation.unit_price)} ·{" "}
-                      {item.observation.available} available ·{" "}
-                      {item.observation.delivery_days} delivery days
-                    </p>
-                  ) : item.owned_product_id ? (
-                    <p className="text-emerald-700">Owned item</p>
-                  ) : item.observation === null ? (
-                    <p className="text-red-700">Offer unavailable</p>
-                  ) : null}
-                </div>
-                {item.product_id && (
-                  <Link
-                    className="text-link"
-                    to={`/dependency/${item.product_id}`}
+          <h2>{now.domain === "pc" ? "The PC" : "The items"}</h2>
+          <ul className="plan-list">
+            {now.items.map((item, index) => (
+              <li key={keyOf(item, index)}>
+                <Thumb
+                  product={pictures.get(item.product_id ?? "")}
+                  category={item.category}
+                />
+                <span className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    className="text-link text-left"
+                    aria-expanded={selected === keyOf(item, index)}
+                    onClick={() =>
+                      setSelected(
+                        selected === keyOf(item, index)
+                          ? undefined
+                          : keyOf(item, index),
+                      )
+                    }
                   >
-                    Dependency graph
-                  </Link>
+                    {nameOf(item)}
+                  </button>
+                  <small>{singular(item.category)}</small>
+                </span>
+                <Offer item={item} />
+                {chosen === item && (
+                  <dl className="spec-list w-full">
+                    {Object.entries(item.attributes ?? {}).map(
+                      ([key, value]) => (
+                        <div key={key}>
+                          <dt>{specLabel(key)}</dt>
+                          <dd>{specValue(key, value)}</dd>
+                        </div>
+                      ),
+                    )}
+                    {item.product_id && (
+                      <div>
+                        <dt>Goes with</dt>
+                        <dd>
+                          <Link
+                            className="text-link"
+                            to={`/dependency/${item.product_id}`}
+                          >
+                            See related products
+                          </Link>
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
                 )}
               </li>
             ))}
           </ul>
         </section>
       </div>
+      <aside className="grid content-start gap-6">
+        <section className="panel">
+          <h2>
+            {now.risks.length ? "Needs a look" : "Nothing to worry about"}
+          </h2>
+          {now.risks.length ? (
+            <ul className="risk-list">
+              {now.risks.map((risk, index) => {
+                const item = now.items.find(
+                  (entry) => entry.slot !== null && entry.slot === risk.slot,
+                );
+                return (
+                  <li key={index}>
+                    <Icon name="alert" size={20} />
+                    <span>
+                      {item && <strong>{nameOf(item)}. </strong>}
+                      {risk.message}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-soft">
+              Prices, stock and delivery still match your plan.
+            </p>
+          )}
+          {now.risks.length > 0 && !finished(now.state) && (
+            <Link className="action" to="../recovery" relative="path">
+              See the fixes
+            </Link>
+          )}
+        </section>
+        <section className="panel">
+          <h2>Together</h2>
+          {now.compatibility ? (
+            <>
+              <FitBadge
+                status={
+                  now.compatibility.status as
+                    "compatible" | "incompatible" | "unknown"
+                }
+              />
+              <Checks findings={now.compatibility.findings} />
+            </>
+          ) : (
+            <p className="text-soft">Make a plan first.</p>
+          )}
+          {now.relationships.length > 0 && (
+            <ul className="list-disc pl-5">
+              {now.relationships.map((edge) => (
+                <li key={edge.id}>{edge.explanation}</li>
+              ))}
+            </ul>
+          )}
+          <dl className="spec-list w-full">
+            <div>
+              <dt>Status</dt>
+              <dd>{stateWord(now.state)}</dd>
+            </div>
+            <div>
+              <dt>Still to buy, at today&apos;s prices</dt>
+              <dd>{price(now.outstanding_observed_cost)}</dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
     </div>
+  );
+}
+
+const parts: Record<string, string> = {
+  items: "Items",
+  risks: "Warnings",
+  budget: "Money",
+  state: "Status",
+  orders: "Orders",
+  room: "Room size",
+  compatibility: "Fit",
+  outstanding_observed_cost: "Still to buy",
+  plan_version: "Version of the plan",
+  deadline: "Delivery date",
+  requirements: "What you asked for",
+  title: "Name",
+};
+const brief = (value: unknown): string => {
+  if (value === null || value === undefined) return "Nothing";
+  if (Array.isArray(value)) return plural(value.length, "entry", "entries");
+  if (typeof value === "object")
+    return "status" in value ? String(value.status) : "Changed";
+  return String(value);
+};
+function Changes({ data }: { data: Comparison }) {
+  const list = data.changes.filter((item) => parts[item.field]);
+  if (!list.length) return <p>Nothing you would notice changed.</p>;
+  const lines = list.flatMap((item): [string, string, string][] => {
+    if (item.field === "items") {
+      const [a, b] = [item.before, item.after] as Item[][];
+      return b.flatMap((after, index): [string, string, string][] => {
+        const before = a[index];
+        if (!before) return [[nameOf(after), "Nothing", "Added"]];
+        const rows: [string, string, string][] = [];
+        if (before.name !== after.name)
+          rows.push([singular(after.category), nameOf(before), nameOf(after)]);
+        if (before.status !== after.status)
+          rows.push([
+            nameOf(after),
+            itemStatus[before.status] ?? before.status,
+            itemStatus[after.status] ?? after.status,
+          ]);
+        const [p, q] = [before.observation, after.observation];
+        if (p?.unit_price !== q?.unit_price)
+          rows.push([
+            `${nameOf(after)}, price`,
+            p ? price(p.unit_price) : "Not sold",
+            q ? price(q.unit_price) : "Not sold",
+          ]);
+        if (p?.available !== q?.available)
+          rows.push([
+            `${nameOf(after)}, stock`,
+            String(p?.available ?? 0),
+            String(q?.available ?? 0),
+          ]);
+        return rows;
+      });
+    }
+    if (item.field === "state")
+      return [
+        [
+          "Status",
+          stateWord(String(item.before)),
+          stateWord(String(item.after)),
+        ],
+      ];
+    if (item.field === "outstanding_observed_cost")
+      return [
+        [
+          parts[item.field],
+          price(String(item.before)),
+          price(String(item.after)),
+        ],
+      ];
+    if (["budget", "requirements"].includes(item.field)) return [];
+    return [[parts[item.field], brief(item.before), brief(item.after)]];
+  });
+  if (!lines.length) return <p>Nothing you would notice changed.</p>;
+  return (
+    <table className="data-table">
+      <thead>
+        <tr>
+          <th scope="col">What</th>
+          <th scope="col">Then</th>
+          <th scope="col">Now</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map(([what, before, after], index) => (
+          <tr key={index}>
+            <th scope="row">{what}</th>
+            <td>{before}</td>
+            <td>{after}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 export function TwinPage() {
   const { missionId } = useParams();
   const path = `/missions/${missionId}/twin`;
-  const [selected, setSelected] = useState("");
-  const [compare, setCompare] = useState("");
+  const [earlier, setEarlier] = useState("");
   const { data: twin, error } = usePolled<Twin>(path, (result) => {
     const state = result.current?.snapshot.state;
     const settled =
       result.status !== "syncing" &&
       result.pending_events === 0 &&
       result.current !== null;
-    if (settled && state && ["FULFILLED", "CANCELLED"].includes(state)) {
-      return null;
-    }
+    if (settled && state && finished(state)) return null;
     return settled ? 5000 : 2000;
   });
-  const revision = useRemote<Revision>(
-    selected ? `${path}/revisions/${selected}` : null,
-  );
-  const current = selected ? revision.data : twin?.current;
-  const comparison = useRemote<Comparison>(
-    compare && current
-      ? `${path}/compare?previous=${compare}&current=${current.number}`
+  const current = twin?.current;
+  useMeta({
+    title: `Right now${current ? `, ${current.snapshot.title}` : ""}`,
+  });
+  const compared = useRemote<Comparison>(
+    earlier && current
+      ? `${path}/compare?previous=${earlier}&current=${current.number}`
       : null,
+    true,
   );
+  const older = twin?.history.filter((item) => item.number !== current?.number);
   return (
-    <section className="space-y-6 py-10">
-      <Link className="text-link" to={`/missions/${missionId}`}>
-        Shopping mission
-      </Link>
-      <h1 className="nx-page-title">Shopping Digital Twin</h1>
-      <Link
-        className="secondary justify-self-start"
-        to={`/missions/${missionId}/recovery`}
-      >
-        Review recovery proposals
-      </Link>
-      <Feedback error={error || revision.error || comparison.error || ""} />
-      <p role="status">
-        {twin
-          ? `${pretty(twin.status)} · ${twin.pending_events} queued events · ${twin.failed_events} failed`
-          : "Connecting to twin…"}
+    <section className="setups-page">
+      <SetupHead
+        id={missionId!}
+        name={current?.snapshot.title}
+        title="Right now"
+        text="Your setup with today's prices, stock and orders."
+      />
+      <Feedback error={error} />
+      <p className="live-line" role="status">
+        <span
+          className="dot-live"
+          data-busy={twin?.status === "syncing" || undefined}
+          aria-hidden="true"
+        />
+        {!twin
+          ? "Looking…"
+          : twin.status === "failed"
+            ? "The last update did not go through. What you see may be out of date."
+            : twin.status === "syncing"
+              ? "Bringing this up to date…"
+              : current && `Checked ${moment(current.observed_at)}`}
       </p>
-      {twin && (
-        <div className="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
-          <label className="field">
-            Twin revision
-            <select
-              value={selected}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              <option value="">Latest live observation</option>
-              {twin.history.map((version) => (
-                <option key={version.number} value={version.number}>
-                  Revision {version.number}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Compare with earlier revision
-            <select
-              value={compare}
-              onChange={(event) => setCompare(event.target.value)}
-            >
-              <option value="">Choose a revision</option>
-              {twin.history.map((version) => (
-                <option key={version.number} value={version.number}>
-                  Revision {version.number}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-      {compare && comparison.data?.changes && (
-        <section className="panel">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Changed observations
-          </h2>
-          {comparison.data.changes.length ? (
-            comparison.data.changes.map((change) => (
-              <details key={change.field}>
-                <summary>{pretty(change.field)}</summary>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div>
-                    <strong>Earlier</strong>
-                    <pre className="max-h-64 overflow-auto text-xs">
-                      {JSON.stringify(change.before, null, 2)}
-                    </pre>
-                  </div>
-                  <div>
-                    <strong>Selected</strong>
-                    <pre className="max-h-64 overflow-auto text-xs">
-                      {JSON.stringify(change.after, null, 2)}
-                    </pre>
-                  </div>
-                </div>
-              </details>
-            ))
-          ) : (
-            <p>No differences.</p>
-          )}
-        </section>
-      )}
       {current ? (
-        <TwinView key={current.number} revision={current} />
+        <View key={current.number} revision={current} />
       ) : (
-        <p>Waiting for the background projection.</p>
+        twin && (
+          <p className="text-soft">
+            The first look at this setup is on its way.
+          </p>
+        )
+      )}
+      {current && older && older.length > 0 && (
+        <section className="panel">
+          <h2>What changed since</h2>
+          <label className="field max-w-sm">
+            Compare now with
+            <select
+              value={earlier}
+              onChange={(event) => setEarlier(event.target.value)}
+            >
+              <option value="">Choose an earlier check</option>
+              {older.map((item) => (
+                <option key={item.number} value={item.number}>
+                  {moment(item.observed_at)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {earlier &&
+            (compared.data ? (
+              <Changes data={compared.data} />
+            ) : (
+              <Feedback error={compared.error ?? ""} />
+            ))}
+        </section>
       )}
     </section>
   );

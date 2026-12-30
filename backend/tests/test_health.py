@@ -54,7 +54,7 @@ async def test_http_error_envelope(client, method, path, status):
     assert response.status_code == status
     assert response.json()["error"]["code"] == f"http_{status}"
     if status == 405:
-        assert response.headers["allow"] == "GET"
+        assert "GET" in response.headers["allow"].split(", ")
 
 
 @pytest.mark.parametrize(
@@ -195,3 +195,24 @@ async def test_metrics_access_control_and_request_id(test_engine):
         assert "nexora_twin_jobs" in allowed.text
         assert "nexora_intelligence_embeddings" in allowed.text
         assert "nexora_orders_total" in allowed.text
+
+
+@pytest.mark.anyio
+async def test_a_host_without_required_settings_answers_unavailable(
+    monkeypatch, caplog
+):
+    from nexora import asgi
+
+    monkeypatch.setenv("NEXORA_ENVIRONMENT", "production")
+    monkeypatch.setenv("NEXORA_PUBLIC_ORIGIN", "http://private-host.example")
+    app = asgi.load_app()
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        assert (await client.get("/api/v1/health")).status_code == 200
+        for method, path in (("GET", "catalog/products"), ("POST", "auth/login")):
+            answer = await client.request(method, f"/api/v1/{path}")
+            assert answer.status_code == 503
+            assert answer.json()["error"]["code"] == "http_503"
+    assert "Configuration refused" in caplog.text
+    assert "private-host" not in caplog.text + answer.text

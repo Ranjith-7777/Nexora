@@ -79,7 +79,7 @@ def get_request(request_id: UUID, db: DatabaseSession, user: Customer):
 def close(request_id: UUID, db: DatabaseSession, user: Customer):
     mission, row = service.buyer_request(db, user.id, request_id, write=True)
     if row.state != "open":
-        raise HTTPException(409, "Only an open request can be closed")
+        raise HTTPException(409, "This request is already closed")
     row.state = "closed"
     missions.event(db, mission, "SourcingRequestClosed", {"request_id": row.id})
     return detail(db, row)
@@ -221,8 +221,8 @@ def withdraw(
         )
     )
     if bid is None:
-        raise HTTPException(404, "Bid not found")
+        raise HTTPException(404, "Quote not found")
     if bid.state != "open":
-        raise HTTPException(409, "Only open bids can be withdrawn")
+        raise HTTPException(409, "This quote can no longer be withdrawn")
     bid.state = "withdrawn"
     return service.bid_view(bid)

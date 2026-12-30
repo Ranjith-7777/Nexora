@@ -1,25 +1,28 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { api, errorMessage } from "./api";
-import { Loading, Pagination } from "./CatalogPages";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "./api";
 import {
-  fieldLabel,
-  inr,
+  plural,
+  specLabel,
   useRemote,
   type Category,
+  type PageResult,
   type Product,
 } from "./commerce";
-import { Badge, EmptyState, Feedback, Field } from "./forms";
+import { EmptyState, Feedback, Field, useAction } from "./forms";
+import { Icon } from "./icons";
+import { useMeta } from "./meta";
+import { Loading, Pagination, ProductCard } from "./products";
 
-type Mode = "text" | "image" | "scene";
+type Box = [left: number, top: number, right: number, bottom: number];
 type Detection = {
   label: string;
   category: string;
-  box: number[];
+  box: Box;
   confidence: number;
   colour_estimate: string;
 };
-type Result = Product & {
+type Match = Product & {
   evidence: {
     score: number;
     semantic_similarity: number | null;
@@ -30,579 +33,568 @@ type Result = Product & {
     eligible_offers: number;
   };
 };
-type SearchResponse = {
-  items: Result[];
-  total: number;
-  page: number;
-  size: number;
-  eligible: number;
-  notice: string;
-};
-type ServiceStatus = {
-  model: { state: string; model: string };
-  embeddings: { modality: string; status: string; count: number }[];
-};
+type Answer = PageResult<Match> & { eligible: number; notice: string };
+type ServiceStatus = { model: { state: string } };
+
+const whole: Box = [0, 0, 1, 1];
+const sides = ["Left edge", "Top edge", "Right edge", "Bottom edge"];
+
+/** The photo with a frame to drag. The sliders below move the same frame. */
+function Cropper({
+  source,
+  box,
+  objects,
+  change,
+  pick,
+}: {
+  source: string;
+  box: Box;
+  objects: Detection[];
+  change: (box: Box) => void;
+  pick: (object: Detection) => void;
+}) {
+  const stage = useRef<HTMLDivElement>(null);
+  const start = useRef<[number, number] | null>(null);
+  function at(event: { clientX: number; clientY: number }): [number, number] {
+    const edge = stage.current!.getBoundingClientRect();
+    const inside = (value: number) => Math.min(1, Math.max(0, value));
+    return [
+      inside((event.clientX - edge.left) / edge.width),
+      inside((event.clientY - edge.top) / edge.height),
+    ];
+  }
+  return (
+    <div>
+      <div
+        className="cropper"
+        ref={stage}
+        onPointerDown={(event) => {
+          if ((event.target as HTMLElement).closest("button")) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          start.current = at(event);
+        }}
+        onPointerMove={(event) => {
+          if (!start.current) return;
+          const [x, y] = at(event);
+          const [a, b] = start.current;
+          if (Math.abs(x - a) > 0.04 && Math.abs(y - b) > 0.04)
+            change([
+              Math.min(x, a),
+              Math.min(y, b),
+              Math.max(x, a),
+              Math.max(y, b),
+            ]);
+        }}
+        onPointerUp={() => (start.current = null)}
+        onPointerCancel={() => (start.current = null)}
+      >
+        <img src={source} alt="Your photo" draggable={false} />
+        <span
+          className="crop-frame"
+          style={{
+            left: `${box[0] * 100}%`,
+            top: `${box[1] * 100}%`,
+            width: `${(box[2] - box[0]) * 100}%`,
+            height: `${(box[3] - box[1]) * 100}%`,
+          }}
+        />
+        {objects.map((object, index) => (
+          <button
+            key={index}
+            type="button"
+            className="found"
+            style={{
+              left: `${((object.box[0] + object.box[2]) / 2) * 100}%`,
+              top: `${((object.box[1] + object.box[3]) / 2) * 100}%`,
+            }}
+            aria-pressed={object.box.join() === box.join()}
+            onClick={() => pick(object)}
+          >
+            {object.label}
+          </button>
+        ))}
+      </div>
+      <details className="mt-2">
+        <summary className="cursor-pointer py-2 text-sm">
+          Adjust the area without dragging
+        </summary>
+        <div className="grid grid-cols-2 gap-3">
+          {sides.map((side, index) => (
+            <label className="field" key={side}>
+              {side}
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Math.round(box[index] * 100)}
+                onChange={(event) => {
+                  const next = [...box] as Box;
+                  const value = Number(event.target.value) / 100;
+                  // Opposite edges never cross.
+                  next[index] =
+                    index < 2
+                      ? Math.min(value, box[index + 2] - 0.05)
+                      : Math.max(value, box[index - 2] + 0.05);
+                  change(next);
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function why({ evidence }: Match) {
+  const parts = [];
+  if ((evidence.visual_similarity ?? 0) > 0)
+    parts.push("looks like your photo");
+  if (evidence.matching_attributes.length)
+    parts.push(`has ${evidence.matching_attributes.join(", ")}`);
+  else if ((evidence.semantic_similarity ?? 0) > 0)
+    parts.push("is close to your words");
+  const text = parts.join(" and ");
+  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : "";
+}
+
+/** What still works when the matching service does not. */
+function Plain({
+  categories,
+  query,
+  photo,
+}: {
+  categories: Category[];
+  query: string;
+  photo: boolean;
+}) {
+  const navigate = useNavigate();
+  return (
+    <div className="outage calm">
+      <Icon name="question" size={26} />
+      <div className="grid gap-4">
+        <div>
+          <strong>
+            {photo
+              ? "Nexora can’t read photos right now"
+              : "Matching by meaning is off right now"}
+          </strong>
+          <p>
+            The normal shop search is working.{" "}
+            {photo
+              ? "Tell us what is in the photo and we will take you there."
+              : "It matches the words you type."}
+          </p>
+        </div>
+        <form
+          role="search"
+          aria-label="Shop search"
+          className="promo"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const q = String(new FormData(event.currentTarget).get("q")).trim();
+            navigate(`/shop?${new URLSearchParams({ q })}`);
+          }}
+        >
+          <label className="field">
+            {photo ? "What is in the photo?" : "Search the shop"}
+            <input name="q" key={query} defaultValue={query} required />
+          </label>
+          <button className="action">Search the shop</button>
+        </form>
+        {photo && (
+          <ul className="chips">
+            {categories.map((entry) => (
+              <li key={entry.slug}>
+                <Link to={`/shop?category=${entry.slug}`}>{entry.name}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function IntelligencePage() {
-  const [mode, setMode] = useState<Mode>("text");
-  const [file, setFile] = useState<File | null>(null);
+  const [params, setParams] = useSearchParams();
+  const photo = params.get("mode") !== "text";
+  useMeta({
+    title: photo ? "Find it from a photo" : "Describe what you need",
+    description:
+      "Search Nexora with a photo of a room, a desk or a part, or with a sentence.",
+    index: true,
+    canonical: "/discover",
+  });
+  const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState("");
-  const [imageWeight, setImageWeight] = useState(0.65);
-  const [category, setCategory] = useState("");
+  const [box, setBox] = useState<Box>(whole);
   const [objects, setObjects] = useState<Detection[]>([]);
-  const [crop, setCrop] = useState("");
+  const [looked, setLooked] = useState(false);
+  const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<SearchResponse>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [analyzing, setAnalyzing] = useState(false);
-  const [criteria, setCriteria] = useState<Record<string, unknown>>({});
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [answer, setAnswer] = useState<Answer>();
+  const [filters, setFilters] = useState<object>({});
+  const input = useRef<HTMLInputElement>(null);
   const categories = useRemote<Category[]>("/catalog/categories");
   const status = useRemote<ServiceStatus>("/intelligence/status");
+  const search = useAction();
+  const scan = useAction();
+  const [problem, setProblem] = useState("");
+  const state = status.data?.model.state;
+  const off = Boolean(status.error) || state === "disabled";
   const fields =
-    categories.data?.find((item) => item.slug === category)?.fields ?? {};
+    categories.data?.find((entry) => entry.slug === category)?.fields ?? {};
 
   useEffect(() => {
-    if (!file) {
-      setPreview("");
-      return;
-    }
+    if (!file) return;
     const url = URL.createObjectURL(file);
     setPreview(url);
-    return () => {
-      URL.revokeObjectURL(url);
-    };
+    return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  function clearImage() {
-    setFile(null);
+  function take(next?: File) {
+    setProblem("");
+    if (!next) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(next.type))
+      return setProblem("Choose a JPEG, PNG or WebP picture.");
+    if (next.size > 8_000_000)
+      return setProblem("Choose a picture smaller than 8 MB.");
+    setFile(next);
+    setBox(whole);
     setObjects([]);
-    setCrop("");
-    setResult(undefined);
-    setError("");
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    setLooked(false);
+    setAnswer(undefined);
   }
 
-  async function run(filters: Record<string, unknown>, page = 1) {
-    setBusy(true);
-    setError("");
-    setResult(undefined);
-    try {
-      if (mode === "text") {
-        setResult(
-          await api<SearchResponse>("/intelligence/text", "POST", {
-            ...filters,
+  function find(limits: object, page = 1) {
+    void search.run(async () => {
+      if (!photo) {
+        setAnswer(
+          await api<Answer>("/intelligence/text", "POST", {
+            ...limits,
             page,
             query,
           }),
         );
-      } else if (file) {
-        const payload = new FormData();
-        payload.append("image", file);
-        payload.append(
-          "filters",
-          JSON.stringify({
-            ...filters,
-            page,
-            query,
-            crop: crop.trim() ? crop.split(",").map(Number) : null,
-          }),
-        );
-        setResult(
-          await api<SearchResponse>("/intelligence/image", "POST", payload),
-        );
-      } else {
-        setError("Select a reference image first.");
+        return;
       }
-      status.reload();
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
+      const payload = new FormData();
+      payload.append("image", file!);
+      payload.append(
+        "filters",
+        JSON.stringify({
+          ...limits,
+          page,
+          query,
+          crop: box.join() === whole.join() ? null : box,
+        }),
+      );
+      setAnswer(await api<Answer>("/intelligence/image", "POST", payload));
+    });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (photo && !file) return setProblem("Choose a photo first.");
     const form = new FormData(event.currentTarget);
-    const attributes = Object.keys(fields).flatMap((key) => {
-      const value = String(form.get(`attribute.${key}`) ?? "").trim();
-      return value ? [`${key}:${value}`] : [];
-    });
-    const minimum_dimensions_cm = Object.fromEntries(
-      ["width_cm", "height_cm", "depth_cm"].flatMap((key) => {
-        const value = String(form.get(key) ?? "");
-        return value ? [[key, value]] : [];
-      }),
-    );
-    const filters = {
+    const given = (key: string) => String(form.get(key) ?? "").trim();
+    const limits = {
       category: category || null,
-      minimum: form.get("minimum") || null,
-      maximum: form.get("maximum") || null,
-      attributes,
-      minimum_dimensions_cm,
-      sort: form.get("sort") || "relevance",
-      ...(mode !== "text" && {
-        image_weight: Number(form.get("weight") ?? imageWeight),
-      }),
+      minimum: given("minimum") || null,
+      maximum: given("maximum") || null,
+      attributes: Object.keys(fields).flatMap((key) =>
+        given(`attribute.${key}`)
+          ? [`${key}:${given(`attribute.${key}`)}`]
+          : [],
+      ),
+      minimum_dimensions_cm: Object.fromEntries(
+        ["width_cm", "height_cm", "depth_cm"].flatMap((key) =>
+          given(key) ? [[key, given(key)]] : [],
+        ),
+      ),
+      sort: given("sort") || "relevance",
+      ...(photo && { image_weight: Number(given("weight")) / 100 }),
     };
-    setCriteria(filters);
-    void run(filters);
+    setFilters(limits);
+    find(limits);
   }
 
-  async function analyze() {
-    if (!file) return;
-    setError("");
-    setAnalyzing(true);
-    setBusy(true);
-    setObjects([]);
-    setCrop("");
-    setResult(undefined);
-    try {
-      const body = new FormData();
-      body.append("image", file);
-      const data = await api<{ objects: Detection[] }>(
-        "/intelligence/scene",
-        "POST",
-        body,
-      );
-      setObjects(data.objects);
-      if (!data.objects.length) {
-        setError(
-          "No supported objects were detected. Select a crop manually or use the whole image.",
+  const lookAround = () =>
+    void scan
+      .run(async () => {
+        const body = new FormData();
+        body.append("image", file!);
+        const found = await api<{ objects: Detection[] }>(
+          "/intelligence/scene",
+          "POST",
+          body,
         );
-      }
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setAnalyzing(false);
-      setBusy(false);
-    }
-  }
-
-  const modelState =
-    status.data?.model.state ?? (status.error ? "unavailable" : "checking");
-  const modelTone =
-    modelState === "ready"
-      ? "success"
-      : modelState === "disabled" || modelState === "unavailable"
-        ? "warning"
-        : "neutral";
+        setObjects(found.objects);
+      })
+      .then(setLooked);
 
   return (
-    <section className="py-8 sm:py-10">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="nx-page-title">Discover by intent</h1>
-          <p className="mt-2 max-w-2xl text-base text-slate-600">
-            Search by functional goal, upload a reference photo, or detect
-            individual objects inside a room scene.
-          </p>
-        </div>
-        <Link className="secondary" to="/shop">
-          Conventional catalogue
-        </Link>
-      </div>
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge tone={modelTone}>
-            <span role="status">
-              Intelligence: {modelState.replaceAll("_", " ")}
-            </span>
-          </Badge>
-          {status.data?.model.model && (
-            <span className="text-xs font-medium text-slate-500">
-              {status.data.model.model}
-            </span>
-          )}
-          {status.data?.embeddings
-            .filter((item) => item.status === "ready")
-            .map((item) => (
-              <span
-                key={item.modality}
-                className="nx-num rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-              >
-                {item.count} {item.modality} embeddings
-              </span>
-            ))}
-        </div>
-        <button
-          type="button"
-          className="text-link text-xs"
-          onClick={status.reload}
-        >
-          Refresh status
-        </button>
-      </div>
-
-      <div
-        className="mb-6 inline-flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-1.5"
-        role="group"
-        aria-label="Search mode"
-      >
-        {(["text", "image", "scene"] as Mode[]).map((value) => (
+    <section className="discover">
+      <h1 className="nx-page-title">
+        {photo ? "Find it from a photo" : "Describe what you need"}
+      </h1>
+      <div className="segments" role="group" aria-label="How to search">
+        {(
+          [
+            ["image", "With a photo"],
+            ["text", "With a sentence"],
+          ] as const
+        ).map(([mode, label]) => (
           <button
-            key={value}
+            key={mode}
             type="button"
-            className={mode === value ? "action" : "secondary border-0"}
-            aria-pressed={mode === value}
-            disabled={busy}
+            aria-pressed={photo === (mode === "image")}
+            disabled={search.busy}
             onClick={() => {
-              setMode(value);
-              setResult(undefined);
-              setError("");
+              setParams({ mode }, { replace: true, preventScrollReset: true });
+              setAnswer(undefined);
             }}
           >
-            {value === "text"
-              ? "Natural language"
-              : value === "image"
-                ? "Visual & text"
-                : "Scene discovery"}
+            {label}
           </button>
         ))}
       </div>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[24rem_minmax(0,1fr)]">
-        <form className="panel lg:sticky lg:top-20" onSubmit={submit}>
-          {mode !== "text" && (
-            <div className="w-full space-y-3">
-              <label className="field">
-                Reference image
+      {off && !categories.data ? (
+        <Loading
+          error={categories.error}
+          retry={() => {
+            status.reload();
+            categories.reload();
+          }}
+        />
+      ) : off ? (
+        <Plain categories={categories.data ?? []} query={query} photo={photo} />
+      ) : (
+        <div className="discover-layout">
+          <form onSubmit={submit}>
+            {photo && (
+              <>
                 <input
-                  ref={fileInputRef}
+                  ref={input}
+                  id="photo"
                   type="file"
+                  className="sr-only"
                   accept="image/jpeg,image/png,image/webp"
-                  required={!file}
-                  onChange={(event) => {
-                    const selected = event.target.files?.[0];
-                    if (selected && selected.size > 8_000_000) {
-                      setError("Choose an image below 8 MB.");
-                      setFile(null);
-                      return;
-                    }
-                    setFile(selected ?? null);
-                    setObjects([]);
-                    setCrop("");
-                    setResult(undefined);
-                    setError("");
-                  }}
+                  onChange={(event) => take(event.target.files?.[0])}
                 />
-              </label>
-
-              {file && preview && (
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                  <div className="relative aspect-[4/3] w-full overflow-hidden">
-                    <img
-                      className="h-full w-full object-cover"
-                      src={preview}
-                      alt="Reference preview"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-2 text-xs">
-                    <span className="truncate font-medium text-slate-700">
-                      {file.name}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        className="text-link text-xs"
-                        onClick={() => fileInputRef.current?.click()}
-                      >
-                        Replace
-                      </button>
-                      <button
-                        type="button"
-                        className="text-xs font-medium text-red-600 hover:underline"
-                        onClick={clearImage}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {mode === "scene" && (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <button
-                    className="secondary w-full"
-                    type="button"
-                    disabled={busy || !file}
-                    onClick={() => void analyze()}
-                  >
-                    {analyzing ? "Analyzing scene…" : "Analyze scene"}
-                  </button>
-                  {objects.length > 0 && (
-                    <div className="grid w-full gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Detected objects
-                      </p>
-                      {objects.map((object, index) => {
-                        const serialized = object.box
-                          .map((coordinate) => coordinate.toFixed(3))
-                          .join(",");
-                        const isSelected = crop === serialized;
-                        return (
-                          <button
-                            key={index}
-                            type="button"
-                            className={`${isSelected ? "action" : "secondary"} justify-start text-left text-xs`}
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              setCrop(serialized);
-                              setCategory(object.category);
-                            }}
-                          >
-                            {object.label} · detector score{" "}
-                            {object.confidence.toFixed(2)} ·{" "}
-                            {object.colour_estimate}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      className="text-link text-left text-xs"
-                      type="button"
-                      onClick={() => setCrop("")}
-                    >
-                      Use whole image
-                    </button>
-                  </div>
-                  <label className="field">
-                    Crop bounds (0–1, left top right bottom)
-                    <input
-                      value={crop}
-                      placeholder="0,0,1,1"
-                      onChange={(event) => {
-                        setCrop(event.target.value);
+                {file && preview ? (
+                  <>
+                    <Cropper
+                      source={preview}
+                      box={box}
+                      objects={objects}
+                      change={setBox}
+                      pick={(object) => {
+                        setBox(object.box);
+                        setCategory(object.category);
                       }}
                     />
-                  </label>
-                </div>
-              )}
-
-              <label className="field">
-                <span className="flex items-center justify-between">
-                  <span>Image weight</span>
-                  <span className="nx-num text-xs font-semibold text-indigo-700">
-                    {imageWeight.toFixed(2)}
-                  </span>
-                </span>
-                <input
-                  name="weight"
-                  type="range"
-                  min="0"
-                  max="1"
-                  step=".05"
-                  value={imageWeight}
-                  onChange={(event) =>
-                    setImageWeight(Number(event.target.value))
-                  }
-                />
-              </label>
-            </div>
-          )}
-
-          <label className="field">
-            {mode === "text" ? "What are you looking for?" : "Text refinement"}
-            <textarea
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              required={mode === "text"}
-              maxLength={500}
-              rows={3}
-              placeholder="A comfortable chair for long coding sessions"
-            />
-          </label>
-
-          <label className="field">
-            Category
-            <select
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
-              <option value="">All categories</option>
-              {categories.data?.map((item) => (
-                <option key={item.slug} value={item.slug}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="grid w-full grid-cols-2 gap-2">
-            <Field
-              label="Min ₹"
-              name="minimum"
-              type="number"
-              min="0"
-              step=".01"
-            />
-            <Field
-              label="Max ₹"
-              name="maximum"
-              type="number"
-              min="0"
-              step=".01"
-            />
-          </div>
-
-          <details className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-            <summary className="cursor-pointer text-sm font-semibold text-slate-800">
-              Hard attribute and dimension constraints
-            </summary>
-            <div className="mt-3 grid gap-2.5">
-              {Object.keys(fields).map((key) => (
-                <Field
-                  key={key}
-                  label={fieldLabel(key)}
-                  name={`attribute.${key}`}
-                />
-              ))}
-              {["width_cm", "height_cm", "depth_cm"].map((key) => (
-                <Field
-                  key={key}
-                  label={`Minimum ${fieldLabel(key)}`}
-                  name={key}
-                  type="number"
-                  min=".01"
-                  step=".01"
-                />
-              ))}
-            </div>
-          </details>
-
-          <label className="field">
-            Sort
-            <select name="sort">
-              <option value="relevance">Relevance</option>
-              <option value="price_asc">Price ascending</option>
-              <option value="price_desc">Price descending</option>
-            </select>
-          </label>
-
-          <button className="action w-full" disabled={busy}>
-            {busy ? "Searching…" : "Find products"}
-          </button>
-
-          <p className="text-xs leading-relaxed text-slate-500">
-            Only available seller offers qualify. Reference uploads are held
-            only for the discovery request.
-          </p>
-        </form>
-
-        <div className="min-w-0 space-y-4">
-          <Feedback error={error} />
-          {busy && <Loading variant="grid" retry={() => undefined} />}
-          {!busy && !result && !error && (
-            <EmptyState
-              title="Ready for multimodal discovery"
-              description="Describe what you need in natural language, or upload a photo to retrieve verified, in-stock products with ranking evidence."
-            />
-          )}
-          {result && (
-            <>
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <p
-                  role="status"
-                  className="nx-num text-sm font-semibold text-slate-900"
-                >
-                  {result.total} indexed results · {result.eligible} eligible
-                  products
-                </p>
-                <p className="mt-1 text-sm text-slate-600">{result.notice}</p>
-              </div>
-              {!result.items.length ? (
-                <EmptyState
-                  title="No indexed products satisfy these constraints"
-                  description="Try relaxing your price ceiling, category, or dimension constraints."
-                />
-              ) : (
-                <div className="grid gap-4">
-                  {result.items.map((item) => (
-                    <article
-                      className="panel flex-col gap-4 sm:flex-row sm:items-start"
-                      key={item.id}
+                    <p className="text-sm text-soft">
+                      Drag over the thing you want.{" "}
+                      <label htmlFor="photo" className="text-link">
+                        Use another photo
+                      </label>
+                    </p>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={scan.busy || search.busy}
+                      onClick={lookAround}
                     >
-                      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:w-44">
-                        {item.images[0] ? (
-                          <img
-                            className="h-full w-full object-cover"
-                            src={item.images[0].url}
-                            alt={item.images[0].alt_text}
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <div className="placeholder h-full">
-                            <span
-                              aria-hidden="true"
-                              className="text-2xl text-slate-400"
-                            >
-                              {item.domain === "pc" ? "▤" : "◫"}
-                            </span>
-                            <span>Photo unavailable</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-medium capitalize text-slate-500">
-                              {item.category.replaceAll("-", " ")}
-                            </p>
-                            <Link
-                              className="text-lg font-semibold text-slate-900 hover:text-indigo-700 hover:underline"
-                              to={`/shop/${item.slug}`}
-                            >
-                              {item.name}
-                            </Link>
-                          </div>
-                          {item.from_price && (
-                            <strong className="nx-num text-base font-bold text-slate-900">
-                              {inr(item.from_price)}
-                            </strong>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone="success">
-                            In stock · {item.evidence.eligible_offers} eligible
-                            offers
-                          </Badge>
-                          {item.evidence.hard_filters_satisfied && (
-                            <Badge tone="accent">Constraints satisfied</Badge>
-                          )}
-                          {item.evidence.matching_attributes.map((attr) => (
-                            <Badge key={attr} tone="neutral">
-                              {attr}
-                            </Badge>
-                          ))}
-                        </div>
-                        <p className="nx-num text-xs text-slate-600">
-                          {item.evidence.semantic_similarity !== null &&
-                            `Semantic cosine ${item.evidence.semantic_similarity.toFixed(3)}. `}
-                          {item.evidence.visual_similarity !== null &&
-                            `Visual cosine ${item.evidence.visual_similarity.toFixed(3)}. `}
-                          {`Fusion score ${item.evidence.score.toFixed(3)}.`}
-                        </p>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-              <Pagination
-                {...result}
-                change={(page) => void run(criteria, page)}
+                      {scan.busy
+                        ? "Looking at the room…"
+                        : "Point out what is in the photo"}
+                    </button>
+                    <Feedback
+                      error={scan.error}
+                      message={
+                        looked && !objects.length
+                          ? "Nothing we sell was recognised. Drag a frame yourself, or search with the whole photo."
+                          : undefined
+                      }
+                    />
+                  </>
+                ) : (
+                  <label
+                    htmlFor="photo"
+                    className="drop"
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      take(event.dataTransfer.files[0]);
+                    }}
+                  >
+                    <Icon name="camera" size={40} />
+                    <strong>Choose or drop a photo</strong>
+                    <span>JPEG, PNG or WebP, up to 8 MB</span>
+                  </label>
+                )}
+              </>
+            )}
+            <Feedback error={problem} />
+            <label className="field">
+              {photo
+                ? "Anything different? (optional)"
+                : "What are you looking for?"}
+              <textarea
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                required={!photo}
+                maxLength={500}
+                rows={photo ? 2 : 3}
+                placeholder={
+                  photo
+                    ? "The same, but in a lighter wood"
+                    : "A comfortable chair for long coding sessions"
+                }
               />
-            </>
-          )}
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="field">
+                Category
+                <select
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                >
+                  <option value="">Any</option>
+                  {categories.data?.map((entry) => (
+                    <option key={entry.slug} value={entry.slug}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Field
+                label="Most you would pay ₹"
+                name="maximum"
+                type="number"
+                min="0"
+              />
+            </div>
+            <details>
+              <summary className="cursor-pointer py-2 font-semibold">
+                More limits
+              </summary>
+              <div className="grid gap-3 pt-2 sm:grid-cols-2">
+                <Field
+                  label="Least you would pay ₹"
+                  name="minimum"
+                  type="number"
+                  min="0"
+                />
+                <label className="field">
+                  Order
+                  <select name="sort">
+                    <option value="relevance">Closest first</option>
+                    <option value="price_asc">Cheapest first</option>
+                    <option value="price_desc">Most expensive first</option>
+                  </select>
+                </label>
+                {["width_cm", "height_cm", "depth_cm"].map((key) => (
+                  <Field
+                    key={key}
+                    label={`Smallest ${specLabel(key).toLowerCase()} in cm`}
+                    name={key}
+                    type="number"
+                    min=".01"
+                    step=".01"
+                  />
+                ))}
+                {Object.keys(fields).map((key) => (
+                  <Field
+                    key={key}
+                    label={`${specLabel(key)} must be`}
+                    name={`attribute.${key}`}
+                  />
+                ))}
+                {photo && (
+                  <label className="field sm:col-span-2">
+                    Follow the photo more than the words
+                    <input
+                      name="weight"
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      defaultValue="65"
+                    />
+                  </label>
+                )}
+              </div>
+            </details>
+            <button className="action w-full" disabled={search.busy}>
+              {search.busy ? "Searching…" : "Find products"}
+            </button>
+            {photo && (
+              <p className="text-sm text-soft">
+                Your photo is used for this search and is not kept.
+              </p>
+            )}
+          </form>
+          <div className="min-w-0" aria-busy={search.busy}>
+            {search.error && (
+              <>
+                <Feedback error={search.error} />
+                {categories.data && (
+                  <Plain
+                    categories={categories.data}
+                    query={query}
+                    photo={photo}
+                  />
+                )}
+              </>
+            )}
+            {search.busy && <Loading variant="grid" retry={() => undefined} />}
+            {!search.busy && !search.error && !answer && (
+              <p className="discover-hint">
+                {photo
+                  ? "Products that look like your photo appear here. Everything shown is in stock."
+                  : "Products that suit your sentence appear here. Everything shown is in stock."}
+              </p>
+            )}
+            {!search.busy && answer && (
+              <>
+                <p role="status" className="mb-5 text-lg">
+                  {plural(answer.total, "match", "matches")}
+                </p>
+                {answer.items.length ? (
+                  <div className="catalog-grid">
+                    {answer.items.map((item) => (
+                      <ProductCard key={item.id} product={item}>
+                        <details className="why">
+                          <summary>{why(item) || "Why this one"}</summary>
+                          <p className="nx-num">
+                            {item.evidence.visual_similarity !== null &&
+                              `Photo likeness ${item.evidence.visual_similarity.toFixed(3)}. `}
+                            {item.evidence.semantic_similarity !== null &&
+                              `Word likeness ${item.evidence.semantic_similarity.toFixed(3)}. `}
+                            Combined {item.evidence.score.toFixed(3)}.
+                          </p>
+                        </details>
+                      </ProductCard>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="Nothing in stock is close enough"
+                    description="Raise the price, choose any category, or drag a larger area."
+                  />
+                )}
+                <Pagination
+                  {...answer}
+                  change={(page) => find(filters, page)}
+                />
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

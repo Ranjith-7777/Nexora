@@ -1,4 +1,34 @@
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { errorMessage } from "./api";
+
+/** One request at a time, with its answer ready for `<Feedback>`. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  async function run(work: () => Promise<unknown>, done = "") {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await work();
+      setMessage(done);
+      return true;
+    } catch (failure) {
+      setError(errorMessage(failure));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, message, run };
+}
 
 export function Field({
   label,
@@ -14,13 +44,15 @@ export function Field({
 
 export function Page({
   title,
+  wide = false,
   children,
 }: {
   title: string;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="w-full max-w-4xl py-8 sm:py-12">
+    <section className={`w-full py-8 sm:py-10 ${wide ? "" : "max-w-4xl"}`}>
       <h1 className="nx-page-title mb-8">{title}</h1>
       {children}
     </section>
@@ -79,9 +111,9 @@ export function EmptyState({
 }) {
   return (
     <div className="nx-empty">
-      <p className="text-base font-semibold text-slate-900">{title}</p>
+      <p className="text-base font-semibold text-ink">{title}</p>
       {description && (
-        <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-soft">
           {description}
         </p>
       )}
@@ -122,6 +154,7 @@ export function ConfirmDialog({
   busy = false,
   onConfirm,
   onCancel,
+  children,
 }: {
   open: boolean;
   title: string;
@@ -132,6 +165,7 @@ export function ConfirmDialog({
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  children?: ReactNode;
 }) {
   const cancelRef = useRef<HTMLButtonElement | null>(null);
 
@@ -151,21 +185,19 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-plum/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="nx-confirm-title"
     >
       <div className="panel w-full max-w-md space-y-4 shadow-lg">
         <div className="space-y-1.5">
-          <h2
-            id="nx-confirm-title"
-            className="text-lg font-semibold text-slate-900"
-          >
+          <h2 id="nx-confirm-title" className="text-lg font-semibold text-ink">
             {title}
           </h2>
-          <p className="text-sm text-slate-600">{description}</p>
+          <p className="text-sm text-soft">{description}</p>
         </div>
+        {children}
         <div className="flex flex-wrap justify-end gap-2.5 pt-2">
           <button
             ref={cancelRef}

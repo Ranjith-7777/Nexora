@@ -1,0 +1,20 @@
+User-agent: *
+Disallow: /account
+Disallow: /admin
+Disallow: /api/
+Disallow: /builder
+Disallow: /cart
+Disallow: /checkout
+Disallow: /dashboard
+Disallow: /login
+Disallow: /missions
+Disallow: /notifications
+Disallow: /orders
+Disallow: /owned
+Disallow: /recover
+Disallow: /register
+Disallow: /saved
+Disallow: /seller/
+Disallow: /support
+
+Sitemap: https://nexora-bice-phi.vercel.app/sitemap.xml

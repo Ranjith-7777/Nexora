@@ -33,6 +33,7 @@ class Category(Identified, Created, Base):
     )
     slug: Mapped[str] = mapped_column(String(120), unique=True)
     name: Mapped[str] = mapped_column(String(120))
+    hidden: Mapped[bool] = mapped_column(server_default="false")
 
 
 class Product(Identified, Created, Base):
@@ -122,6 +123,23 @@ class SellerListing(Identified, Created, Base):
     currency: Mapped[str] = mapped_column(String(3))
     active: Mapped[bool] = mapped_column(server_default="false")
     delivery_days: Mapped[int] = mapped_column(server_default="5")
+
+
+class PriceSnapshot(Identified, Created, Base):
+    """A seller's price at the moment it was set. Rows are never edited."""
+
+    __tablename__ = "price_snapshots"
+    __table_args__ = (
+        CheckConstraint(
+            "unit_price >= 0 AND unit_price <> 'NaN'::numeric", name="price"
+        ),
+        Index("ix_price_snapshots_listing_created", "listing_id", "created_at"),
+    )
+
+    listing_id: Mapped[UUID] = mapped_column(
+        ForeignKey("seller_listings.id", ondelete="CASCADE")
+    )
+    unit_price: Mapped[Decimal] = mapped_column(MONEY)
 
 
 class Inventory(Base):

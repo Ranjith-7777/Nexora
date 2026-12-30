@@ -313,3 +313,24 @@ Completed across Checkpoints 15.1–15.5 on branch `phase15-ui-transformation`:
 - Redesigned the storefront, catalogue, product details, AI Discovery workspace, Autonomous Mission Suite (Mission Control, Bundle Planner, Compatibility, Digital Twin, Time Machine, Recovery, Contracts, Reverse Marketplace), Seller/Admin workspaces, Cart/Checkout/Orders, and Account/Access views.
 - Final gate: Ruff passed, **77/77** real-model Pytest tests passed (`NEXORA_REAL_MODEL_TESTS=1`), ESLint/Prettier/TypeScript/Vite build passed (`index` JS `299.11 kB` / `93.44 kB` gzip), and **11/11** real-model Playwright E2E tests passed (`NEXORA_E2E_INTELLIGENCE=1`).
 - See [the Phase 15 design spec](docs/phase15-design-spec.md) and [Phase 15 final report](docs/phase15-final-report.md).
+
+## UI redesign — flat landscape look
+
+Replaces the Phase 15 visual style; routes, API calls and accessible names are
+unchanged.
+
+- `styles.css` holds the tokens, the five scenes (`day`, `dawn`, `gold`,
+  `evening`, `receipt`) and the shared components. The font is self-hosted
+  **Anek Latin Variable**.
+- `scenery.tsx` and `parts.tsx` hold the drawings. Products without a photo now
+  show a drawing of their category.
+- `HomePage.tsx` is the new home page. `cable.ts` draws its scroll story in
+  WebGL. With reduced motion or no WebGL, the story is plain text.
+
+## Marketplace release
+
+The shop, setups, seller and administrator pages were rebuilt, with retail
+features behind them (migration `0013`): lists, guest carts, promotions,
+returns, reviews, support, alerts and reports. The home page tells one 3D story.
+Routes, evidence, open items and the next action are in the
+[release record](docs/nexora-release.md).

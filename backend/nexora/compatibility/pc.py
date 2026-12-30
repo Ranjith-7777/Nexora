@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from decimal import Decimal
 
+from nexora.catalog.specifications import category_spec
 from nexora.compatibility.evidence import (
     Component,
     number,
@@ -87,7 +88,7 @@ def validate(items: list[Component]):
             f"pc.required.{category}",
             None,
             [],
-            f"Add a {category} component.",
+            f"A complete PC needs {category_spec(category).name.lower()}.",
             missing=[category],
         )
         for category in CORE
@@ -98,7 +99,7 @@ def validate(items: list[Component]):
             f"pc.quantity.{category}",
             False,
             parts[category],
-            f"Use at most one {category} component.",
+            f"A PC takes only one item from {category_spec(category).name.lower()}.",
         )
         for category in SINGLE
         if len(parts[category]) > 1
@@ -125,7 +126,7 @@ def validate(items: list[Component]):
                     [(cpu, "socket"), (board, "socket")],
                     [text, text],
                     lambda left, right: left == right,
-                    "CPU socket must match the motherboard socket.",
+                    "The processor and the motherboard need the same socket.",
                 ),
                 compare(
                     "pc.chipset_cpu",
@@ -136,7 +137,7 @@ def validate(items: list[Component]):
                     ],
                     [text, tokens, text],
                     lambda model, supported, _chipset: model in supported,
-                    "The motherboard CPU support list for its chipset and installed BIOS must include the processor.",
+                    "The motherboard maker has to list this processor as supported.",
                 ),
             ]
         )
@@ -148,7 +149,7 @@ def validate(items: list[Component]):
                     [(board, "memory_type"), (stick, "memory_type")],
                     [text, text],
                     lambda expected, actual: expected == actual,
-                    "Each RAM kit must match the motherboard memory type.",
+                    "The memory has to be the type the motherboard takes.",
                 )
             )
         findings.extend(
@@ -158,7 +159,7 @@ def validate(items: list[Component]):
                     [(board, "memory_slots"), *((stick, "modules") for stick in ram)],
                     [modules] * (1 + len(ram)),
                     lambda limit, *used: sum(used) <= limit,
-                    "The total number of RAM modules must fit the board's slots.",
+                    "The memory sticks have to fit in the motherboard's memory slots.",
                 ),
                 compare(
                     "pc.ram_capacity",
@@ -168,7 +169,7 @@ def validate(items: list[Component]):
                     ],
                     [positive] * (1 + len(ram)),
                     lambda limit, *used: sum(used) <= limit,
-                    "Total RAM kit capacity must fit the motherboard's supported capacity.",
+                    "The motherboard has to support this much memory.",
                 ),
             ]
         )
@@ -179,7 +180,7 @@ def validate(items: list[Component]):
                 [(board, "form_factor"), (case, "supported_form_factors")],
                 [text, tokens],
                 lambda board_size, supported: board_size in supported,
-                "The cabinet must explicitly support the motherboard form factor.",
+                "The case has to take a motherboard of this size.",
             )
         )
     if case:
@@ -190,7 +191,7 @@ def validate(items: list[Component]):
                     [(gpu, "length_mm"), (case, "gpu_clearance_mm")],
                     [positive, positive],
                     lambda length, clearance: length <= clearance,
-                    "Each GPU must fit the available cabinet length with the installed layout.",
+                    "The graphics card has to be shorter than the space inside the case.",
                 )
             )
     if board and drives:
@@ -200,7 +201,7 @@ def validate(items: list[Component]):
                 [(board, "storage_ports"), *((drive, "interface") for drive in drives)],
                 [counts, *([text] * len(drives))],
                 lambda available, *interfaces: Counter(interfaces) <= available,
-                "Storage drives must fit the motherboard's usable ports by interface, accounting for occupied and shared lanes.",
+                "The motherboard needs a free port of the right kind for each drive.",
             )
         )
     if psu:
@@ -211,7 +212,7 @@ def validate(items: list[Component]):
                 [(psu, "power_w"), *((item, "power_w") for item in consumers)],
                 [positive, *([number] * len(consumers))],
                 lambda capacity, *draws: sum(draws) * Decimal("1.20") <= capacity,
-                "PSU capacity must cover declared component draws with 20% headroom.",
+                "The power supply has to cover what the parts draw, with 20% to spare.",
             )
         )
         powered = [
@@ -235,7 +236,7 @@ def validate(items: list[Component]):
                 ],
                 [counts] * (1 + len(powered)),
                 lambda supplied, *required: sum(required, Counter()) <= supplied,
-                "The PSU must provide enough connections of each required type. Record none:0 for a component that needs no direct connection.",
+                "The power supply needs enough plugs of each kind the parts use.",
             )
         )
     if cooler and cpu:
@@ -245,7 +246,7 @@ def validate(items: list[Component]):
                 [(cpu, "socket"), (cooler, "socket")],
                 [text, tokens],
                 lambda socket, mounts: socket in mounts,
-                "The cooler mounting kit must support the processor socket.",
+                "The cooler has to mount on this processor socket.",
             )
         )
     if cooler and case:
@@ -255,7 +256,7 @@ def validate(items: list[Component]):
                 [(cooler, "height_mm"), (case, "cooler_clearance_mm")],
                 [positive, positive],
                 lambda height, clearance: height <= clearance,
-                "The installed cooler must fit the cabinet's available cooler height.",
+                "The cooler has to be shorter than the space above the processor in the case.",
             )
         )
     return findings

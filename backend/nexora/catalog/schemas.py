@@ -54,6 +54,26 @@ class ProductInput(Input):
     images: list[ImageInput] = Field(default_factory=list, max_length=6)
 
 
+class VariantInput(Input):
+    sku: Annotated[str, StringConstraints(pattern="^[A-Z0-9][A-Z0-9_-]{2,79}$")]
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    ]
+    options: dict[
+        Annotated[str, StringConstraints(pattern="^[a-z][a-z0-9_]{0,39}$")],
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+        ],
+    ] = Field(default_factory=dict, max_length=6)
+
+
+class CategoryUpdate(Input):
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)
+    ]
+    hidden: bool
+
+
 class ImageUpdate(Input):
     images: list[ImageInput] = Field(max_length=6)
 

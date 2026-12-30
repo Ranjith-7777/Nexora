@@ -110,7 +110,7 @@ def plan_recovery(db, mission, snapshot, locked=None):
         return {
             "solver_status": "INFEASIBLE",
             "bundles": [],
-            "reason": "No outstanding slot can be recovered within the current deadline and spending limit.",
+            "reason": "Nothing can be replaced within the delivery date and the money left.",
         }
     if any(
         item["code"] in {"configuration_missing", "owned_missing", "owned_changed"}
@@ -119,7 +119,7 @@ def plan_recovery(db, mission, snapshot, locked=None):
         return {
             "solver_status": "UNKNOWN",
             "bundles": [],
-            "reason": "Review the changed owned products or configuration before recovering.",
+            "reason": "Something you own, or the saved room or PC, changed. Check that first.",
         }
     slots, preferred = [], {}
     for index, item in enumerate(outstanding, 1):
@@ -267,7 +267,7 @@ def find(db, mission, number):
         )
     )
     if not row:
-        raise HTTPException(404, "Recovery proposal not found")
+        raise HTTPException(404, "That fix was not found")
     return row
 
 
@@ -275,7 +275,7 @@ def ensure_current(db, mission, row):
     snapshot = project(db, mission)
     if mission.state not in ACTIVE or basis(db, snapshot) != row.basis:
         raise HTTPException(
-            409, "The recovery basis changed. Wait for a fresh proposal."
+            409, "Prices or stock changed again. A new fix is being worked out."
         )
     return snapshot
 
@@ -284,7 +284,7 @@ def approve(db, mission, row, number):
     if row.state != "proposed" or not 1 <= number <= len(
         row.snapshot["result"]["bundles"]
     ):
-        raise HTTPException(409, "Select an available recovery alternative")
+        raise HTTPException(409, "Choose one of the options shown")
     ensure_current(db, mission, row)
     row.state, row.approved_alternative = "approved", number
     missions.event(
@@ -294,7 +294,7 @@ def approve(db, mission, row, number):
 
 def reject(db, mission, row):
     if row.state not in {"proposed", "approved"}:
-        raise HTTPException(409, "This recovery proposal cannot be rejected")
+        raise HTTPException(409, "This fix is already used or dismissed")
     row.state = "rejected"
     missions.event(db, mission, "RecoveryRejected", {"proposal": row.number})
 
@@ -364,7 +364,7 @@ def merge_bundle(snapshot, replacement, original):
 def apply(db, mission, row, data):
     if row.state == "applied":
         if row.idempotency_key != data.idempotency_key:
-            raise HTTPException(409, "Recovery was already applied")
+            raise HTTPException(409, "This fix was already used")
         if row.checkout_id:
             scope = f"recovery:{mission.id}:{row.number}"
             if not data.address_id or db.get(
@@ -379,13 +379,11 @@ def apply(db, mission, row, data):
                 scope,
             ):
                 raise HTTPException(
-                    409, "The recovery idempotency key belongs to a different request"
+                    409, "This request was already used with other details"
                 )
         return view(row)
     if row.state != "approved":
-        raise HTTPException(
-            409, "Explicitly approve the recovery proposal before applying it"
-        )
+        raise HTTPException(409, "Choose this option before you use it")
     snapshot = ensure_current(db, mission, row)
     replacement = row.snapshot["result"]["bundles"][row.approved_alternative - 1]
     current = plan_recovery(db, mission, snapshot, locked=replacement["selections"])
@@ -393,9 +391,7 @@ def apply(db, mission, row, data):
         allocation_identity(bundle) == allocation_identity(replacement)
         for bundle in current["bundles"]
     ):
-        raise HTTPException(
-            409, "The proposed allocation is no longer compatible or available"
-        )
+        raise HTTPException(409, "This option is no longer available")
     original = missions.version_for(db, mission, snapshot["plan_version"]).snapshot[
         "bundle"
     ]
@@ -413,7 +409,7 @@ def apply(db, mission, row, data):
         number=number,
         revision=mission.revision,
         generation=uuid4(),
-        reason=f"Approved recovery proposal {row.number}",
+        reason=f"Used fix {row.number}",
         solver_status=current["solver_status"],
         snapshot=jsonable_encoder(
             {
@@ -432,7 +428,7 @@ def apply(db, mission, row, data):
         if not data.address_id:
             raise HTTPException(
                 422,
-                "Select a delivery address and explicitly confirm the simulated purchase",
+                "Choose a delivery address and confirm the simulated order",
             )
         scope = f"recovery:{mission.id}:{row.number}"
         checkout = commerce.checkout_allocations(

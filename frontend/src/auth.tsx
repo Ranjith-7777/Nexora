@@ -28,7 +28,12 @@ const AuthContext = createContext<Auth | null>(null);
 
 async function fetchUser() {
   try {
-    return await api<User>("/auth/me");
+    const { user, renewable } = await api<{
+      user: User | null;
+      renewable: boolean;
+    }>("/auth/session");
+    // Asking for the user renews the session first.
+    return renewable ? await api<User>("/auth/me") : user;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
@@ -123,7 +128,13 @@ export function Protected({ roles }: { roles?: Role[] }) {
     );
   }
   if (!auth.user)
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location.pathname + location.search }}
+        replace
+      />
+    );
   if (roles && !roles.includes(auth.user.role_name))
     return <Navigate to="/unauthorized" replace />;
   return <Outlet />;

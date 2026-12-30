@@ -30,6 +30,20 @@ class ProfileUpdate(Input):
     display_name: Name
 
 
+class PasswordChange(Input):
+    current_password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+    new_password: Password
+
+
+class RecoveryRequest(Input):
+    email: EmailStr
+
+
+class RecoveryCompletion(Input):
+    token: Annotated[str, StringConstraints(min_length=20, max_length=128)]
+    new_password: Password
+
+
 class UserView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -37,6 +51,11 @@ class UserView(BaseModel):
     email: EmailStr
     display_name: str
     role_name: RoleName
+
+
+class SessionState(BaseModel):
+    user: UserView | None
+    renewable: bool
 
 
 class AddressInput(Input):

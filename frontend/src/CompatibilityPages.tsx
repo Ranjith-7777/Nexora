@@ -1,42 +1,50 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
-import { api, errorMessage } from "./api";
-import { Loading } from "./CatalogPages";
+import { useState, type FormEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { api } from "./api";
+import { singular } from "./BuildPage";
 import {
-  fieldLabel,
-  inr,
+  categoryName,
+  plural,
+  price,
+  specLabel,
+  specValue,
   useRemote,
   type Category,
-  type PageResult,
   type Product,
+  small,
 } from "./commerce";
-import { Feedback, Field } from "./forms";
+import { FitBadge } from "./FitCheck";
+import { PartPicker } from "./FitPage";
+import {
+  arrange,
+  ExactPlace,
+  FloorPlan,
+  footprint,
+  RoomSize,
+  type Piece,
+} from "./FloorPlan";
+import { ConfirmDialog, EmptyState, Feedback, Field, useAction } from "./forms";
+import { Icon } from "./icons";
+import { useMeta } from "./meta";
+import { rulesOf, Wishes, wishesOf, type Mine, type Wish } from "./NeedsEditor";
+import { Sheet } from "./overlay";
+import { PartArt } from "./parts";
+import { Loading } from "./products";
+import {
+  Checks,
+  Thumb,
+  ToolHead,
+  usePictures,
+  wish,
+  type Domain,
+  type Finding,
+  type Placement,
+  type Room,
+} from "./setups";
 
 const base = "/compatibility";
 type Specs = Record<string, string>;
-type Domain = "pc" | "home";
-type Owned = {
-  id: string;
-  name: string;
-  category: string;
-  product_id: string | null;
-  photo_url: string | null;
-  attributes: Specs;
-};
-type Placement = {
-  x_cm?: number | null;
-  y_cm?: number | null;
-  z_cm?: number;
-  rotate?: boolean;
-  clearance_width_cm?: number;
-  clearance_depth_cm?: number;
-  clearance_height_cm?: number;
-};
-type Member = { owned_product_id: string; placement: Placement };
-type Requirements = {
-  width_cm?: number | null;
-  depth_cm?: number | null;
-  height_cm?: number | null;
+type Requirements = Room & {
   required_categories?: string[];
   must_match?: Record<string, Specs>;
   prefer?: Record<string, Specs>;
@@ -46,26 +54,17 @@ type Configuration = {
   name: string;
   domain: Domain;
   requirements: Requirements;
-  items: Member[];
+  items: { owned_product_id: string; placement: Placement }[];
 };
-type Finding = {
-  rule: string;
-  status: string;
-  explanation: string;
-  items: string[];
-  attributes: Record<string, unknown>;
-  missing: string[];
-};
+type Status = "compatible" | "incompatible" | "unknown";
 type Report = {
-  status: string;
+  status: Status;
   findings: Finding[];
   missing_information: string[];
-  reusable_items: string[];
   preferences: {
     item: string;
     attribute: string;
     preferred: string;
-    actual: string | null;
     matches: boolean;
   }[];
 };
@@ -76,20 +75,18 @@ type Edge = {
   kind: string;
   explanation: string;
 };
-type Candidate = {
-  product_id: string;
-  name: string;
-  slug: string;
-  price: string;
-  relationships: Edge[];
-};
 type Impact = {
-  before_status: string;
+  before_status: Status;
   after: Report;
   affected_relationships: Edge[];
-  revalidate_items: string[];
   new_conflicts: Finding[];
-  candidates: Candidate[];
+  candidates: {
+    product_id: string;
+    name: string;
+    slug: string;
+    price: string;
+    relationships: Edge[];
+  }[];
   tested: number;
   unknown_count: number;
   truncated: boolean;
@@ -97,12 +94,9 @@ type Impact = {
 type Harmony = {
   score: number | null;
   evidence_coverage: number;
-  embedding_similarity: Record<string, number>;
   components: {
     feature: string;
-    weight: number;
     score: number | null;
-    explanation: string;
     evidence: unknown;
   }[];
 };
@@ -113,1248 +107,1395 @@ type Graph = {
   truncated: boolean;
 };
 
-function useAction() {
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function run(action: () => Promise<void>, success = "") {
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      await action();
-      setMessage(success);
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { error, message, busy, run };
-}
-
-function Workspace({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="space-y-6 py-10">
-      <h1 className="nx-page-title">{title}</h1>
-      <nav
-        className="flex flex-wrap gap-3"
-        aria-label="Compatibility workspace"
-      >
-        <Link className="secondary" to="/owned">
-          My Owned Products
-        </Link>
-        <Link className="secondary" to="/builder/pc">
-          PC Compatibility Builder
-        </Link>
-        <Link className="secondary" to="/builder/room">
-          Room Configuration
-        </Link>
-        <Link className="secondary" to="/harmony">
-          Visual Harmony
-        </Link>
-        <Link className="secondary" to="/bundles">
-          Bundle Planner
-        </Link>
-      </nav>
-      {children}
-    </section>
-  );
-}
-
-function CataloguePicker({
-  label,
-  category,
-  domain,
-  active = true,
-  onSelect,
-}: {
-  label: string;
-  category?: string;
-  domain?: Domain;
-  active?: boolean;
-  onSelect: (product?: Product) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<Product>();
-  const params = new URLSearchParams({ size: "24", q: search });
-  if (category) params.set("category", category);
-  if (domain) params.set("domain", domain);
-  const results = useRemote<PageResult<Product>>(`/catalog/products?${params}`);
-  const products = results.data?.items ?? [];
-  const choices =
-    selected && !products.some((item) => item.id === selected.id)
-      ? [selected, ...products]
-      : products;
-  return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <Field
-          label={`Search ${label.toLowerCase()}`}
-          value={query}
-          maxLength={120}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              setSearch(query.trim());
-            }
-          }}
-        />
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setSearch(query.trim())}
-        >
-          Find products
-        </button>
-      </div>
-      <label className="field">
-        {label}
-        <select
-          value={active ? (selected?.id ?? "") : ""}
-          onChange={(event) => {
-            const item = choices.find(
-              (choice) => choice.id === event.target.value,
-            );
-            setSelected(item);
-            onSelect(item);
-          }}
-        >
-          <option value="">Choose a catalogue product</option>
-          {choices.map((product) => (
-            <option key={product.id} value={product.id}>
-              {product.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {results.error && <Feedback error={results.error} />}
-      {results.data && results.data.total > products.length && (
-        <p className="text-sm">
-          Showing {products.length} of {results.data.total}. Search by product
-          name to narrow results.
-        </p>
-      )}
-    </div>
-  );
-}
+const pcFields: Specs = {
+  storage_ports: "For example nvme:2, sata:4",
+  required_connectors: "For example eps8:1, pcie8:2, or none:0",
+  available_connectors: "For example eps8:1, pcie8:2",
+};
 
 function OwnedEditor({
   item,
   categories,
-  onSave,
-  onCancel,
+  done,
 }: {
-  item?: Owned;
+  item?: Mine;
   categories: Category[];
-  onSave: () => void;
-  onCancel: () => void;
+  done: () => void;
 }) {
-  const action = useAction();
-  const [mode, setMode] = useState(item?.product_id ? "linked" : "manual");
-  const [name, setName] = useState(item?.name ?? "");
-  const [productId, setProductId] = useState(item?.product_id ?? null);
+  const { busy, error, run } = useAction();
   const [category, setCategory] = useState(item?.category ?? "");
+  const [product, setProduct] = useState<{ id: string; name: string } | null>(
+    item?.product_id ? { id: item.product_id, name: item.name } : null,
+  );
+  const [byHand, setByHand] = useState(Boolean(item && !item.product_id));
+  const [name, setName] = useState(item?.name ?? "");
   const [attributes, setAttributes] = useState<Specs>(item?.attributes ?? {});
-  const selected = categories.find((entry) => entry.slug === category);
-  const fields = {
+  const kind = categories.find((entry) => entry.slug === category);
+  const fields: Specs = {
     ...Object.fromEntries(Object.keys(attributes).map((key) => [key, "text"])),
-    ...selected?.fields,
-    ...selected?.optional_fields,
+    ...kind?.fields,
+    ...kind?.optional_fields,
     ...(category === "processors" ? { model_name: "text" } : {}),
   };
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = Object.fromEntries(
-      Object.entries(attributes).filter(([, value]) => value.trim()),
-    );
-    void action.run(async () => {
-      await api(
-        `${base}/owned${item ? `/${item.id}` : ""}`,
-        item ? "PUT" : "POST",
-        {
-          name,
-          category,
-          product_id: mode === "manual" ? null : productId,
-          attributes: values,
-        },
-      );
-      onSave();
+  delete fields.requires_categories;
+  const set = (picked: Product) => {
+    setProduct(picked);
+    setName(picked.name);
+    setAttributes({
+      ...picked.attributes,
+      ...(picked.model_name ? { model_name: picked.model_name } : {}),
     });
-  }
+  };
   return (
-    <form className="panel" onSubmit={submit}>
-      <h2 className="text-2xl font-bold text-slate-900">
-        {item ? "Edit owned product" : "Add an owned product"}
-      </h2>
+    <form
+      className="grid gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(async () => {
+          await api(
+            `${base}/owned${item ? `/${item.id}` : ""}`,
+            item ? "PUT" : "POST",
+            {
+              name,
+              category,
+              product_id: product?.id ?? null,
+              attributes: Object.fromEntries(
+                Object.entries(attributes).filter(([, value]) => value.trim()),
+              ),
+            },
+          );
+          done();
+        });
+      }}
+    >
       <label className="field">
-        Source
-        <select value={mode} onChange={(event) => setMode(event.target.value)}>
-          <option value="manual">Enter product details</option>
-          <option value="linked">Select from the catalogue</option>
-        </select>
-      </label>
-      {mode === "linked" && (
-        <CataloguePicker
-          label="Catalogue product"
-          onSelect={(product) => {
-            setProductId(product?.id ?? null);
-            if (!product) return;
-            setName(product.name);
-            setCategory(product.category);
-            setAttributes({
-              ...product.attributes,
-              ...(product.model_name ? { model_name: product.model_name } : {}),
-            });
-          }}
-        />
-      )}
-      <Field
-        label="Owned product name"
-        required
-        maxLength={160}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <label className="field">
-        Category
+        What is it?
         <select
           value={category}
           required
-          disabled={mode === "linked"}
           onChange={(event) => {
             setCategory(event.target.value);
             setAttributes({});
+            setProduct(null);
+            setByHand(false);
           }}
         >
-          <option value="">Choose a category</option>
-          {categories.map((entry) => (
-            <option key={entry.slug} value={entry.slug}>
-              {entry.name}
-            </option>
+          <option value="">Choose a kind of item</option>
+          {(
+            [
+              ["home", "Furniture"],
+              ["pc", "PC parts"],
+            ] as const
+          ).map(([domain, title]) => (
+            <optgroup key={domain} label={title}>
+              {categories
+                .filter((entry) => entry.domain === domain)
+                .map((entry) => (
+                  <option key={entry.slug} value={entry.slug}>
+                    {singular(entry.slug)}
+                  </option>
+                ))}
+            </optgroup>
           ))}
         </select>
       </label>
-      {selected && (
-        <fieldset className="grid gap-2 sm:grid-cols-2">
-          <legend className="mb-2 font-semibold">Known specifications</legend>
-          {Object.entries(fields).map(([key, kind]) => (
-            <Field
-              key={key}
-              label={fieldLabel(key)}
-              type={kind === "number" ? "number" : "text"}
-              step={kind === "number" ? "any" : undefined}
-              min={kind === "number" ? "0" : undefined}
-              maxLength={500}
-              value={attributes[key] ?? ""}
-              onChange={(event) =>
-                setAttributes((current) => ({
-                  ...current,
-                  [key]: event.target.value,
-                }))
-              }
-              placeholder={
-                key.endsWith("connectors")
-                  ? "eps8:1, pcie8:2"
-                  : key === "storage_ports"
-                    ? "nvme:2, sata:4"
-                    : undefined
-              }
-            />
-          ))}
-        </fieldset>
-      )}
-      <div className="flex gap-3">
-        <button
-          className="action"
-          disabled={action.busy || (mode === "linked" && !productId)}
-        >
-          Save owned product
-        </button>
-        {item && (
-          <button className="secondary" type="button" onClick={onCancel}>
-            Cancel editing
+      {category && !product && !byHand && (
+        <>
+          <p className="text-soft">
+            Is it sold here? Pick it and its details are filled in.
+          </p>
+          <PartPicker key={category} category={category} all pick={set} />
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setByHand(true)}
+          >
+            It is something else
           </button>
-        )}
-      </div>
-      <Feedback error={action.error} />
+        </>
+      )}
+      {(product || byHand) && (
+        <>
+          {product && (
+            <p className="lock-line">
+              <Icon name="check" size={18} />
+              <span>Details from the shop</span>
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => setProduct(null)}
+              >
+                Choose another
+              </button>
+            </p>
+          )}
+          <Field
+            label="What do you call it?"
+            required
+            maxLength={160}
+            value={name}
+            placeholder="Grandad's armchair"
+            onChange={(event) => setName(event.target.value)}
+          />
+          <details open={byHand}>
+            <summary>
+              Sizes and details{byHand && ". Fill in what you know"}
+            </summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {Object.entries(fields).map(([key, type]) => (
+                <Field
+                  key={key}
+                  label={specLabel(key)}
+                  type={type === "number" ? "number" : "text"}
+                  step={type === "number" ? "any" : undefined}
+                  min={type === "number" ? "0" : undefined}
+                  maxLength={500}
+                  value={attributes[key] ?? ""}
+                  placeholder={pcFields[key]}
+                  onChange={(event) =>
+                    setAttributes((all) => ({
+                      ...all,
+                      [key]: event.target.value,
+                    }))
+                  }
+                />
+              ))}
+            </div>
+          </details>
+          <button className="action justify-self-start" disabled={busy}>
+            Save
+          </button>
+        </>
+      )}
+      <Feedback error={error} />
     </form>
   );
 }
 
 export function OwnedProductsPage() {
-  const owned = useRemote<Owned[]>(`${base}/owned`);
+  useMeta({ title: "What I own" });
+  const owned = useRemote<Mine[]>(`${base}/owned`, true);
   const categories = useRemote<Category[]>("/catalog/categories");
-  const [edit, setEdit] = useState<string>();
-  const [generation, setGeneration] = useState(0);
-  const action = useAction();
-  const item = owned.data?.find((entry) => entry.id === edit);
-  const finish = () => {
-    setEdit(undefined);
-    setGeneration((value) => value + 1);
-    owned.reload();
-  };
+  const [edit, setEdit] = useState<Mine | "new">();
+  const [gone, setGone] = useState<Mine>();
+  const { busy, error, message, run } = useAction();
+  const pictures = usePictures(
+    owned.data?.map((item) => item.product_id) ?? [],
+  );
   return (
-    <Workspace title="My Owned Products">
-      <Feedback error={action.error} message={action.message} />
-      <div className="detail-layout">
-        {categories.data ? (
-          <OwnedEditor
-            key={item?.id ?? generation}
-            item={item}
-            categories={categories.data}
-            onSave={finish}
-            onCancel={() => setEdit(undefined)}
-          />
-        ) : (
-          <Loading error={categories.error} retry={categories.reload} />
-        )}
-        <div className="grid content-start gap-3">
-          {!owned.data ? (
-            <Loading error={owned.error} retry={owned.reload} />
-          ) : (
-            owned.data.length === 0 && (
-              <p>Save the products you want to reuse in a PC or room.</p>
-            )
-          )}
-          {owned.data?.map((entry) => (
-            <article key={entry.id} className="panel">
-              {entry.photo_url && (
-                <img
-                  className="max-h-36 rounded-lg object-contain"
-                  src={entry.photo_url}
-                  alt={entry.name}
-                />
-              )}
-              <h2 className="text-xl font-bold text-slate-900">{entry.name}</h2>
-              <p>
-                {categories.data?.find((item) => item.slug === entry.category)
-                  ?.name ?? entry.category}
-              </p>
-              {entry.product_id && (
-                <Link
-                  className="text-link"
-                  to={`/dependency/${entry.product_id}`}
-                >
-                  Product dependency graph
-                </Link>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <button className="secondary" onClick={() => setEdit(entry.id)}>
-                  Edit {entry.name}
-                </button>
-                <button
-                  className="secondary"
-                  disabled={action.busy}
-                  onClick={() =>
-                    void action.run(async () => {
-                      await api(`${base}/owned/${entry.id}`, "DELETE");
-                      finish();
-                    }, "Owned product removed from your collection and saved configurations.")
-                  }
-                >
-                  Remove {entry.name}
-                </button>
-              </div>
-              <form
-                className="grid gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const data = new FormData(event.currentTarget);
-                  void action.run(async () => {
-                    await api(`${base}/owned/${entry.id}/photo`, "PUT", data);
-                    owned.reload();
-                  }, "Private photo saved.");
-                }}
-              >
-                <Field
-                  label={`Photo for ${entry.name}`}
-                  type="file"
-                  name="image"
-                  accept="image/jpeg,image/png,image/webp"
-                  required
-                />
-                <button className="secondary" disabled={action.busy}>
-                  Upload private photo
-                </button>
-                {entry.photo_url && (
-                  <button
-                    className="secondary"
-                    type="button"
-                    disabled={action.busy}
-                    onClick={() =>
-                      void action.run(async () => {
-                        await api(`${base}/owned/${entry.id}/photo`, "DELETE");
-                        owned.reload();
-                      }, "Private photo removed.")
-                    }
-                  >
-                    Remove photo
-                  </button>
-                )}
-              </form>
-            </article>
-          ))}
-        </div>
-      </div>
-    </Workspace>
-  );
-}
-
-const axes = ["width_cm", "depth_cm", "height_cm"] as const;
-const offsets = [
-  "x_cm",
-  "y_cm",
-  "z_cm",
-  "clearance_width_cm",
-  "clearance_depth_cm",
-  "clearance_height_cm",
-] as const;
-
-function parseConditions(value: string): Specs {
-  return Object.fromEntries(
-    value
-      .split(",")
-      .map((condition) => condition.split("=", 2).map((part) => part.trim()))
-      .filter(([key, entry]) => key && entry),
-  );
-}
-
-function conditionText(specs?: Specs) {
-  return Object.entries(specs ?? {})
-    .map(([key, value]) => `${key}=${value}`)
-    .join(", ");
-}
-
-function ConfigurationEditor({
-  config,
-  domain,
-  categories,
-  owned,
-  onSave,
-  onRemove,
-}: {
-  config?: Configuration;
-  domain: Domain;
-  categories: Category[];
-  owned: Owned[];
-  onSave: (config: Configuration) => void;
-  onRemove: () => void;
-}) {
-  const action = useAction();
-  const [selected, setSelected] = useState<Record<string, Placement>>(
-    Object.fromEntries(
-      (config?.items ?? []).map((item) => [
-        item.owned_product_id,
-        item.placement,
-      ]),
-    ),
-  );
-  const room = config?.requirements ?? {};
-  return (
-    <form
-      className="panel"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        const requirements: Requirements =
-          domain === "home"
-            ? {
-                ...Object.fromEntries(
-                  axes.map((key) => [
-                    key,
-                    fields.get(key) ? Number(fields.get(key)) : null,
-                  ]),
-                ),
-                required_categories: fields.getAll("requires").map(String),
-                must_match: Object.fromEntries(
-                  categories
-                    .map((item) => [
-                      item.slug,
-                      parseConditions(
-                        String(fields.get(`hard.${item.slug}`) ?? ""),
-                      ),
-                    ])
-                    .filter(([, rules]) => Object.keys(rules).length),
-                ),
-                prefer: Object.fromEntries(
-                  categories
-                    .map((item) => [
-                      item.slug,
-                      parseConditions(
-                        String(fields.get(`soft.${item.slug}`) ?? ""),
-                      ),
-                    ])
-                    .filter(([, rules]) => Object.keys(rules).length),
-                ),
-              }
-            : {};
-        void action.run(async () => {
-          const result = await api<Configuration>(
-            `${base}/configurations${config ? `/${config.id}` : ""}`,
-            config ? "PUT" : "POST",
-            {
-              name: fields.get("name"),
-              domain,
-              requirements,
-              items: Object.entries(selected).map(
-                ([owned_product_id, placement]) => ({
-                  owned_product_id,
-                  placement,
-                }),
-              ),
-            },
-          );
-          onSave(result);
-        }, "Configuration saved.");
-      }}
-    >
-      <h2 className="text-2xl font-bold text-slate-900">
-        {config ? "Edit configuration" : "Create configuration"}
-      </h2>
-      <Field
-        label="Configuration name"
-        name="name"
-        required
-        maxLength={120}
-        defaultValue={config?.name}
+    <section className="setups-page">
+      <ToolHead
+        title="What I own"
+        text="Add the furniture and PC parts you already have. Fit checks and plans then work around them."
       />
-      {domain === "home" && (
-        <>
-          <fieldset className="grid gap-2 sm:grid-cols-3">
-            <legend className="font-semibold">Room dimensions</legend>
-            {axes.map((key) => (
-              <Field
-                key={key}
-                label={fieldLabel(key)}
-                name={key}
-                type="number"
-                min="0.001"
-                max="100000"
-                step="any"
-                defaultValue={room[key] ?? undefined}
-              />
-            ))}
-          </fieldset>
-          <details>
-            <summary className="cursor-pointer font-semibold">
-              Room requirements and preferences
-            </summary>
-            <p className="my-2 text-sm">
-              Enter exact specifications such as colour=olive, material=oak.
-            </p>
-            {categories.map((category) => (
-              <fieldset
-                key={category.slug}
-                className="my-2 grid gap-2 border-t border-slate-200 pt-2"
-              >
-                <legend className="font-semibold">{category.name}</legend>
-                <label>
-                  <input
-                    type="checkbox"
-                    name="requires"
-                    value={category.slug}
-                    defaultChecked={room.required_categories?.includes(
-                      category.slug,
-                    )}
-                  />{" "}
-                  Required in room
-                </label>
-                <Field
-                  label={`Hard requirements for ${category.name}`}
-                  name={`hard.${category.slug}`}
-                  defaultValue={conditionText(room.must_match?.[category.slug])}
-                  pattern="[a-z][a-z0-9_\-]*=[^=,]+(, *[a-z][a-z0-9_\-]*=[^=,]+)*"
-                />
-                <Field
-                  label={`Soft preferences for ${category.name}`}
-                  name={`soft.${category.slug}`}
-                  defaultValue={conditionText(room.prefer?.[category.slug])}
-                  pattern="[a-z][a-z0-9_\-]*=[^=,]+(, *[a-z][a-z0-9_\-]*=[^=,]+)*"
-                />
-              </fieldset>
-            ))}
-          </details>
-        </>
-      )}
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 font-semibold">
-          Owned products to include
-        </legend>
-        {!owned.length && (
-          <Link className="text-link" to="/owned">
-            Add owned products
-          </Link>
-        )}
-        {owned.map((item) => (
-          <div key={item.id} className="rounded-lg border border-slate-200 p-2">
-            <label className="flex gap-2">
-              <input
-                type="checkbox"
-                checked={Boolean(selected[item.id])}
-                onChange={(event) => {
-                  const checked = event.target.checked;
-                  setSelected((current) => {
-                    const next = { ...current };
-                    if (checked) next[item.id] = {};
-                    else delete next[item.id];
-                    return next;
-                  });
-                }}
-              />{" "}
-              {item.name}
-            </label>
-            {domain === "home" && selected[item.id] && (
-              <details className="mt-2">
-                <summary className="cursor-pointer">
-                  Placement and clearances for {item.name}
-                </summary>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {offsets.map((key) => (
-                    <Field
-                      key={key}
-                      label={fieldLabel(key)}
-                      type="number"
-                      min="0"
-                      max="100000"
-                      step="any"
-                      value={selected[item.id][key] ?? ""}
+      <Feedback error={error || categories.error || ""} message={message} />
+      <button
+        type="button"
+        className="action"
+        disabled={!categories.data}
+        onClick={() => setEdit("new")}
+      >
+        Add something
+      </button>
+      {!owned.data ? (
+        <Loading variant="grid" error={owned.error} retry={owned.reload} />
+      ) : !owned.data.length ? (
+        <EmptyState
+          title="Nothing here yet"
+          description="Start with your desk, your chair or your PC case."
+        />
+      ) : (
+        <ul className="own-grid">
+          {owned.data.map((item) => {
+            const picture =
+              item.photo_url ??
+              pictures.get(item.product_id ?? "")?.images[0]?.url;
+            const kind = categories.data?.find(
+              (entry) => entry.slug === item.category,
+            );
+            const size = ["width_cm", "depth_cm", "height_cm"]
+              .map((key) => item.attributes[key])
+              .filter(Boolean);
+            return (
+              <li key={item.id}>
+                <div className="own-photo">
+                  {picture ? (
+                    <img src={picture} alt={item.name} />
+                  ) : (
+                    <PartArt
+                      category={item.category}
+                      domain={kind?.domain ?? null}
+                    />
+                  )}
+                  <label className="own-camera">
+                    <Icon name="camera" size={18} />
+                    {item.photo_url ? "Change photo" : "Add a photo"}
+                    <span className="sr-only"> of {item.name}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={busy}
                       onChange={(event) => {
-                        const value = event.target.value
-                          ? Number(event.target.value)
-                          : key === "x_cm" || key === "y_cm"
-                            ? null
-                            : 0;
-                        setSelected((current) => ({
-                          ...current,
-                          [item.id]: { ...current[item.id], [key]: value },
-                        }));
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!file) return;
+                        const data = new FormData();
+                        data.set("image", file);
+                        void run(async () => {
+                          await api(
+                            `${base}/owned/${item.id}/photo`,
+                            "PUT",
+                            data,
+                          );
+                          owned.reload();
+                        }, "Photo saved. Only you can see it.");
                       }}
                     />
-                  ))}
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={selected[item.id].rotate ?? false}
-                      onChange={(event) => {
-                        const rotate = event.target.checked;
-                        setSelected((current) => ({
-                          ...current,
-                          [item.id]: { ...current[item.id], rotate },
-                        }));
-                      }}
-                    />{" "}
-                    Rotate footprint 90°
                   </label>
                 </div>
-              </details>
-            )}
-          </div>
-        ))}
-      </fieldset>
-      <div className="flex flex-wrap gap-2">
-        <button className="action" disabled={action.busy}>
-          Save configuration
-        </button>
-        {config && (
-          <button
-            className="secondary"
-            type="button"
-            disabled={action.busy}
-            onClick={() =>
-              void action.run(async () => {
-                await api(`${base}/configurations/${config.id}`, "DELETE");
-                onRemove();
-              })
-            }
-          >
-            Delete configuration
-          </button>
-        )}
-      </div>
-      <Feedback error={action.error} message={action.message} />
-    </form>
+                <h2>{item.name}</h2>
+                <p>
+                  {singular(item.category)}
+                  {size.length === 3 && `, ${size.join(" × ")} cm`}
+                </p>
+                <div className="list-tools">
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => setEdit(item)}
+                  >
+                    Edit<span className="sr-only"> {item.name}</span>
+                  </button>
+                  {item.product_id && (
+                    <Link
+                      className="text-link"
+                      to={`/dependency/${item.product_id}`}
+                    >
+                      What goes with it
+                      <span className="sr-only">, {item.name}</span>
+                    </Link>
+                  )}
+                  {item.photo_url && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          await api(`${base}/owned/${item.id}/photo`, "DELETE");
+                          owned.reload();
+                        }, "Photo removed.")
+                      }
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => setGone(item)}
+                  >
+                    Remove<span className="sr-only"> {item.name}</span>
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Sheet
+        open={Boolean(edit)}
+        side="right"
+        title={edit && edit !== "new" ? `Edit ${edit.name}` : "Add something"}
+        onClose={() => setEdit(undefined)}
+      >
+        <OwnedEditor
+          item={edit === "new" ? undefined : edit}
+          categories={categories.data ?? []}
+          done={() => {
+            setEdit(undefined);
+            owned.reload();
+          }}
+        />
+      </Sheet>
+      <ConfirmDialog
+        open={Boolean(gone)}
+        title={`Remove ${gone?.name}?`}
+        description="It also leaves the rooms and PCs you saved it in."
+        confirmLabel="Remove"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setGone(undefined)}
+        onConfirm={() =>
+          void run(async () => {
+            await api(`${base}/owned/${gone!.id}`, "DELETE");
+            owned.reload();
+          }, `${gone!.name} removed.`).then(() => setGone(undefined))
+        }
+      />
+    </section>
   );
 }
 
-function Evidence({ value }: { value: unknown }) {
-  if (value === null || value === undefined) return <>Unknown</>;
-  if (Array.isArray(value))
-    return (
-      <>
-        {value.length
-          ? value.map((item) => String(item ?? "unknown")).join(", ")
-          : "No recorded evidence"}
-      </>
-    );
-  if (typeof value === "object")
-    return (
-      <dl className="ml-2 border-l border-slate-300 pl-2">
-        {Object.entries(value).map(([key, entry]) => (
-          <div key={key}>
-            <dt className="font-medium">{fieldLabel(key)}</dt>
-            <dd>
-              <Evidence value={entry} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    );
-  return <>{String(value)}</>;
-}
+const verdicts: Record<Domain, Record<Status, string>> = {
+  home: {
+    compatible: "Everything fits in the room.",
+    incompatible: "Something does not fit.",
+    unknown: "Not sure yet. Some sizes or places are missing.",
+  },
+  pc: {
+    compatible: "These parts work together.",
+    incompatible: "Some parts do not work together.",
+    unknown: "Not sure yet. Some parts or details are missing.",
+  },
+};
 
-function ReportView({
+function Answer({
   report,
-  products,
+  domain,
+  items,
 }: {
   report: Report;
-  products: Owned[];
+  domain: Domain;
+  items: Mine[];
 }) {
-  const names = (ids: string[]) =>
-    ids
-      .map((id) => products.find((item) => item.id === id)?.name)
-      .filter(Boolean)
-      .join(", ");
+  const bad = report.findings.filter((item) => item.status === "incompatible");
   return (
-    <div className="grid gap-3">
-      <p className="text-lg font-semibold capitalize" role="status">
-        {report.status}
+    <div className="grid w-full gap-3">
+      <p className="flex flex-wrap items-center gap-3 text-lg" role="status">
+        <FitBadge status={report.status} /> {verdicts[domain][report.status]}
       </p>
-      {report.missing_information.length > 0 && (
-        <div>
-          <h3 className="font-semibold">Missing information</h3>
-          <ul className="list-disc pl-5">
-            {report.missing_information.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {report.reusable_items.length > 0 && (
-        <p>
-          Reusable products with passing checks · {names(report.reusable_items)}
-        </p>
-      )}
-      {report.preferences.length > 0 && (
-        <ul className="list-disc pl-5">
-          {report.preferences.map((item) => (
-            <li key={`${item.item}:${item.attribute}`}>
-              {names([item.item])} · {fieldLabel(item.attribute)} ·{" "}
-              {item.matches ? "Matches" : "Differs from"} {item.preferred}
+      {bad.length > 0 && (
+        <ul className="risk-list">
+          {bad.map((item, index) => (
+            <li key={index}>
+              <Icon name="alert" size={20} />
+              <span>{item.explanation}</span>
             </li>
           ))}
         </ul>
       )}
-      <ul className="divide-y divide-slate-200">
-        {report.findings.map((finding, index) => (
-          <li key={`${finding.rule}:${index}`} className="py-2">
-            <details>
-              <summary className="cursor-pointer">
-                <strong className="capitalize">{finding.status}</strong> ·{" "}
-                {finding.explanation}
-              </summary>
-              {names(finding.items) && (
-                <p className="mt-1">{names(finding.items)}</p>
-              )}
-              <Evidence value={finding.attributes} />
-            </details>
-          </li>
-        ))}
-      </ul>
+      {report.missing_information.length > 0 && (
+        <div>
+          <h3>Still needed</h3>
+          <ul className="list-disc pl-5">
+            {report.missing_information.map((item) => {
+              const [owner, key] = item.split(/: (?=[^:]+$)/);
+              return (
+                <li key={item}>
+                  {key
+                    ? `${owner}: ${specLabel(key).toLowerCase()}`
+                    : specLabel(owner)}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {report.preferences.length > 0 && (
+        <ul className="tick-list">
+          {report.preferences.map((item) => (
+            <li
+              key={`${item.item}:${item.attribute}`}
+              data-ok={item.matches || undefined}
+            >
+              <Icon name={item.matches ? "check" : "close"} size={18} />
+              <span>
+                {items.find((entry) => entry.id === item.item)?.name ?? "Item"}
+                {item.matches ? " has " : " does not have "}
+                {wish(item.attribute, item.preferred)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Checks findings={report.findings} />
     </div>
   );
 }
 
-function ChangePanel({
+type Change = "remove" | "replace" | "change";
+function WhatIf({
   config,
-  owned,
+  members,
 }: {
   config: Configuration;
-  owned: Owned[];
+  members: Mine[];
 }) {
-  const [selected, setSelected] = useState("");
-  const [mode, setMode] = useState("remove");
-  const [replacement, setReplacement] = useState<Product>();
+  const [id, setId] = useState(members[0]?.id ?? "");
+  const [mode, setMode] = useState<Change>("replace");
+  const [other, setOther] = useState<Product>();
   const [result, setResult] = useState<Impact>();
-  const action = useAction();
-  const members = owned.filter((item) =>
-    config.items.some((member) => member.owned_product_id === item.id),
-  );
-  const current = members.find((item) => item.id === selected);
+  const { busy, error, run } = useAction();
+  const item = members.find((entry) => entry.id === id);
+  const reset = () => {
+    setOther(undefined);
+    setResult(undefined);
+  };
+  if (!item) return null;
+  const ask = (more: object) => {
+    setResult(undefined);
+    void run(async () =>
+      setResult(
+        await api<Impact>(
+          `${base}/configurations/${config.id}/impact`,
+          "POST",
+          {
+            owned_product_id: id,
+            ...more,
+          },
+        ),
+      ),
+    );
+  };
   return (
-    <form
-      className="panel"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        setResult(undefined);
-        void action.run(async () => {
-          setResult(
-            await api<Impact>(
-              `${base}/configurations/${config.id}/impact`,
-              "POST",
-              {
-                owned_product_id: selected,
-                ...(mode === "replace"
-                  ? { replacement_product_id: replacement?.id }
-                  : {}),
-                ...(mode === "change"
+    <section className="panel">
+      <h2>What if I change something?</h2>
+      <div className="setup-layout even w-full">
+        <form
+          className="grid content-start gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            ask(
+              mode === "replace"
+                ? { replacement_product_id: other?.id }
+                : mode === "change"
                   ? {
                       attributes: {
-                        [String(fields.get("attribute"))]: String(
-                          fields.get("value"),
+                        [String(data.get("attribute"))]: String(
+                          data.get("value"),
                         ),
                       },
                     }
-                  : {}),
-              },
-            ),
-          );
-        });
-      }}
-    >
-      <h2 className="text-2xl font-bold text-slate-900">
-        Replacement impact and upgrades
-      </h2>
-      <label className="field">
-        Product to assess
-        <select
-          required
-          value={selected}
-          onChange={(event) => {
-            setSelected(event.target.value);
-            setReplacement(undefined);
-            setResult(undefined);
+                  : {},
+            );
           }}
         >
-          <option value="">Choose a configuration member</option>
-          {members.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Change to preview
-        <select
-          value={mode}
-          onChange={(event) => {
-            setMode(event.target.value);
-            setReplacement(undefined);
-            setResult(undefined);
-          }}
-        >
-          <option value="remove">Remove the product</option>
-          <option value="replace">Replace with a catalogue product</option>
-          <option value="change">Change a specification</option>
-        </select>
-      </label>
-      {mode === "replace" && current && (
-        <CataloguePicker
-          key={current.id}
-          label="Replacement product"
-          category={current.category}
-          onSelect={setReplacement}
-        />
-      )}
-      {mode === "change" && (
-        <>
-          <Field
-            label="Specification key"
-            name="attribute"
-            list="impact-attributes"
-            required
-            maxLength={80}
-            pattern="[a-z][a-z0-9_\-]*"
-          />
-          <datalist id="impact-attributes">
-            {Object.keys(current?.attributes ?? {}).map((key) => (
-              <option key={key} value={key} />
-            ))}
-          </datalist>
-          <Field label="New value" name="value" required maxLength={500} />
-        </>
-      )}
-      <button
-        className="action"
-        disabled={
-          action.busy || !current || (mode === "replace" && !replacement)
-        }
-      >
-        Preview impact
-      </button>
-      <Feedback error={action.error} />
-      {result && (
-        <div className="grid gap-3">
-          <p>
-            Before · {result.before_status}. After · {result.after.status}.
-          </p>
-          <p>
-            Revalidate {result.revalidate_items.length} configuration members.
-          </p>
-          {result.affected_relationships.length > 0 && (
-            <ul className="list-disc pl-5">
-              {result.affected_relationships.map((edge) => (
-                <li key={edge.id}>
-                  {fieldLabel(edge.kind)} · {edge.explanation}
-                </li>
-              ))}
-            </ul>
-          )}
-          {result.new_conflicts.length > 0 && (
-            <div>
-              <h3 className="font-semibold">New conflicts</h3>
-              <ul className="list-disc pl-5">
-                {result.new_conflicts.map((finding, index) => (
-                  <li key={index}>{finding.explanation}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <ReportView
-            report={result.after}
-            products={
-              replacement
-                ? [
-                    ...owned,
-                    {
-                      ...replacement,
-                      product_id: replacement.id,
-                      photo_url: null,
-                    },
-                  ]
-                : owned
-            }
-          />
-          <h3 className="text-xl font-bold text-slate-900">
-            Compatible replacement candidates
-          </h3>
-          <p>
-            Checked {result.tested} stocked products. {result.unknown_count}{" "}
-            lacked enough evidence for a compatibility verdict.
-          </p>
-          {result.truncated && (
-            <p>Results are limited to a subset of the available catalogue.</p>
-          )}
-          {result.candidates.length ? (
-            <ul className="grid gap-2">
-              {result.candidates.map((item) => (
-                <li key={item.product_id}>
-                  <Link className="text-link" to={`/shop/${item.slug}`}>
-                    {item.name}
-                  </Link>{" "}
-                  · {inr(item.price)}
-                  {item.relationships.map((edge) => (
-                    <p key={edge.id}>{edge.explanation}</p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No verified compatible stocked replacements found.</p>
-          )}
-        </div>
-      )}
-    </form>
-  );
-}
-
-export function ConfigurationPage({ domain }: { domain: Domain }) {
-  const owned = useRemote<Owned[]>(`${base}/owned`);
-  const categories = useRemote<Category[]>("/catalog/categories");
-  const configs = useRemote<Configuration[]>(`${base}/configurations`);
-  const [selected, setSelected] = useState<Configuration>();
-  const [report, setReport] = useState<Report>();
-  const [revision, setRevision] = useState(0);
-  const action = useAction();
-  const categoriesInDomain =
-    categories.data?.filter((category) => category.domain === domain) ?? [];
-  const domainOwned =
-    owned.data?.filter((item) =>
-      categoriesInDomain.some((category) => category.slug === item.category),
-    ) ?? [];
-  const setConfig = (config?: Configuration) => {
-    setSelected(config);
-    setReport(undefined);
-    setRevision((value) => value + 1);
-  };
-  return (
-    <Workspace
-      title={
-        domain === "pc" ? "PC Compatibility Builder" : "Room Configuration"
-      }
-    >
-      <div className="flex flex-wrap items-end gap-4">
-        <label className="field max-w-sm">
-          Saved configurations
-          <select
-            value={selected?.id ?? ""}
-            onChange={(event) =>
-              setConfig(
-                configs.data?.find(
-                  (config) => config.id === event.target.value,
-                ),
-              )
-            }
-          >
-            <option value="">New configuration</option>
-            {configs.data
-              ?.filter((config) => config.domain === domain)
-              .map((config) => (
-                <option key={config.id} value={config.id}>
-                  {config.name}
+          <label className="field">
+            The item
+            <select
+              value={id}
+              onChange={(event) => {
+                setId(event.target.value);
+                reset();
+              }}
+            >
+              {members.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
                 </option>
               ))}
-          </select>
-        </label>
-        {selected && (
-          <button className="secondary" onClick={() => setConfig()}>
-            New configuration
-          </button>
-        )}
-      </div>
-      <Feedback
-        error={configs.error ?? owned.error ?? categories.error ?? ""}
-      />
-      <div className="detail-layout">
-        {owned.data && categories.data && (
-          <ConfigurationEditor
-            key={revision}
-            config={selected}
-            domain={domain}
-            owned={domainOwned}
-            categories={categoriesInDomain}
-            onSave={(config) => {
-              setConfig(config);
-              configs.reload();
-            }}
-            onRemove={() => {
-              setConfig();
-              configs.reload();
-            }}
-          />
-        )}
-        {selected && (
-          <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">
-              Compatibility report
-            </h2>
-            <button
-              className="action"
-              disabled={action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  setReport(
-                    await api<Report>(
-                      `${base}/configurations/${selected.id}/report`,
-                    ),
-                  );
-                })
-              }
-            >
-              Validate saved configuration
-            </button>
-            <Feedback error={action.error} />
-            {report && <ReportView report={report} products={domainOwned} />}
-          </section>
-        )}
-      </div>
-      {selected && selected.items.length > 0 && (
-        <ChangePanel key={revision} config={selected} owned={domainOwned} />
-      )}
-    </Workspace>
-  );
-}
-
-export function HarmonyPage() {
-  const owned = useRemote<Owned[]>(`${base}/owned`);
-  const categories = useRemote<Category[]>("/catalog/categories");
-  const [picks, setPicks] = useState<
-    ({ id: string; source: "owned" | "catalogue" } | undefined)[]
-  >([undefined, undefined]);
-  const [result, setResult] = useState<Harmony>();
-  const action = useAction();
-  const items = owned.data?.filter((item) =>
-    categories.data?.some(
-      (category) =>
-        category.slug === item.category && category.domain === "home",
-    ),
-  );
-  function select(index: number, source: "owned" | "catalogue", id?: string) {
-    setResult(undefined);
-    setPicks((current) =>
-      current.map((item, slot) =>
-        slot === index ? (id ? { id, source } : undefined) : item,
-      ),
-    );
-  }
-  return (
-    <Workspace title="Visual Harmony">
-      <form
-        className="panel"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void action.run(async () =>
-            setResult(
-              await api<Harmony>(`${base}/harmony`, "POST", {
-                owned_product_ids: picks
-                  .filter((pick) => pick?.source === "owned")
-                  .map((pick) => pick?.id),
-                product_ids: picks
-                  .filter((pick) => pick?.source === "catalogue")
-                  .map((pick) => pick?.id),
-              }),
-            ),
-          );
-        }}
-      >
-        <div className="grid gap-4 lg:grid-cols-2">
-          {["First", "Second"].map((label, index) => (
-            <fieldset className="grid gap-2" key={label}>
-              <legend className="font-semibold">{label} furnishing</legend>
+            </select>
+          </label>
+          <fieldset className="segments">
+            <legend>What would you do?</legend>
+            {(
+              [
+                ["replace", "Swap it"],
+                ["remove", "Take it out"],
+                ["change", "Change a detail"],
+              ] as const
+            ).map(([value, name]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="change"
+                  checked={mode === value}
+                  onChange={() => {
+                    setMode(value);
+                    reset();
+                  }}
+                />
+                {name}
+              </label>
+            ))}
+          </fieldset>
+          {mode === "replace" &&
+            (other ? (
+              <p className="fit-part">
+                <Thumb product={other} category={other.category} />
+                <strong className="min-w-0 flex-1">{other.name}</strong>
+                <button type="button" className="text-link" onClick={reset}>
+                  Choose another
+                </button>
+              </p>
+            ) : (
+              <PartPicker
+                key={item.category}
+                category={item.category}
+                pick={setOther}
+              />
+            ))}
+          {mode === "change" && (
+            <div className="grid grid-cols-2 gap-3" key={id}>
               <label className="field">
-                {label} owned furnishing
-                <select
-                  value={
-                    picks[index]?.source === "owned" ? picks[index]?.id : ""
-                  }
-                  onChange={(event) =>
-                    select(index, "owned", event.target.value)
-                  }
-                >
-                  <option value="">Choose an owned furnishing</option>
-                  {items?.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
+                Detail
+                <select name="attribute" required>
+                  {Object.entries(item.attributes).map(([key, value]) => (
+                    <option key={key} value={key}>
+                      {specLabel(key)}, now {specValue(key, value)}
                     </option>
                   ))}
                 </select>
               </label>
-              <CataloguePicker
-                label={`${label} catalogue furnishing`}
-                domain="home"
-                active={picks[index]?.source !== "owned"}
-                onSelect={(item) => select(index, "catalogue", item?.id)}
+              <Field label="New value" name="value" required maxLength={500} />
+            </div>
+          )}
+          <button
+            className="action justify-self-start"
+            disabled={busy || (mode === "replace" && !other)}
+          >
+            {busy ? "Checking…" : "Show me"}
+          </button>
+          <Feedback error={error} />
+        </form>
+        <div className="grid content-start gap-4" aria-live="polite">
+          {!result ? (
+            <p className="text-soft">
+              Nothing is changed. You only see what would happen.
+            </p>
+          ) : (
+            <>
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="sr-only">Now: </span>
+                <FitBadge status={result.before_status} />
+                <Icon name="right" size={18} />
+                <span className="sr-only">Afterwards: </span>
+                <FitBadge status={result.after.status} />
+              </p>
+              {result.new_conflicts.length > 0 && (
+                <ul className="risk-list">
+                  {result.new_conflicts.map((finding, index) => (
+                    <li key={index}>
+                      <Icon name="alert" size={20} />
+                      <span>{finding.explanation}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {result.affected_relationships.map((edge) => (
+                <p key={edge.id} className="text-soft">
+                  {edge.explanation}
+                </p>
+              ))}
+              <Checks
+                title="After the change"
+                findings={result.after.findings}
               />
-            </fieldset>
-          ))}
+              {result.candidates.length > 0 && (
+                <h3>In stock and sure to work here</h3>
+              )}
+              <ul className="plan-list">
+                {result.candidates.slice(0, 6).map((entry) => (
+                  <li key={entry.product_id}>
+                    <span className="min-w-0 flex-1">
+                      <Link className="text-link" to={`/shop/${entry.slug}`}>
+                        {entry.name}
+                      </Link>
+                      {entry.relationships.map((edge) => (
+                        <small key={edge.id}>{edge.explanation}</small>
+                      ))}
+                    </span>
+                    <span className="nx-num">{price(entry.price)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-soft">
+                Checked {plural(result.tested, "product")} in stock.{" "}
+                {result.unknown_count > 0 &&
+                  `${result.unknown_count} could not be judged because a detail is not published. `}
+                {result.truncated && "There may be more."}
+              </p>
+            </>
+          )}
         </div>
-        <button
-          className="action"
-          disabled={action.busy || !picks.every(Boolean)}
-        >
-          Compare visual harmony
-        </button>
-        <Feedback
-          error={action.error || owned.error || categories.error || ""}
-        />
-      </form>
-      {result && (
-        <section className="panel" aria-label="Harmony result">
-          <h2 className="text-2xl font-bold text-slate-900">Harmony result</h2>
-          <p>
-            {result.score === null
-              ? "Insufficient evidence"
-              : `Harmony score ${Math.round(100 * result.score)} / 100`}{" "}
-            · Evidence coverage {Math.round(100 * result.evidence_coverage)}%
-          </p>
-          <ul className="divide-y divide-slate-200">
-            {result.components.map((component) => (
-              <li className="py-2" key={component.feature}>
-                <strong className="capitalize">
-                  {fieldLabel(component.feature)}
-                </strong>{" "}
-                ·{" "}
-                {component.score === null
-                  ? "Unknown"
-                  : Math.round(100 * component.score)}
-                <p>{component.explanation}</p>
-                <Evidence value={component.evidence} />
-              </li>
-            ))}
-          </ul>
-          <p>Embedding cosine</p>
-          <Evidence
-            value={
-              Object.keys(result.embedding_similarity).length
-                ? result.embedding_similarity
-                : null
-            }
-          />
-        </section>
-      )}
-    </Workspace>
+      </div>
+    </section>
   );
 }
 
-export function DependencyPage() {
-  const { productId } = useParams();
-  const [depth, setDepth] = useState(2);
-  const remote = useRemote<Graph>(
-    `${base}/products/${productId}/graph?depth=${depth}`,
+function Planner({
+  config,
+  domain,
+  mine,
+  saved,
+  removed,
+}: {
+  config?: Configuration;
+  domain: Domain;
+  mine: Mine[];
+  saved: (config: Configuration) => void;
+  removed: () => void;
+}) {
+  const { busy, error, message, run } = useAction();
+  const [name, setName] = useState(config?.name ?? "");
+  const [room, setRoom] = useState<Room>({
+    width_cm: config?.requirements.width_cm,
+    depth_cm: config?.requirements.depth_cm,
+    height_cm: config?.requirements.height_cm,
+  });
+  const [placed, setPlaced] = useState<Record<string, Placement>>(
+    Object.fromEntries(
+      config?.items.map((item) => [item.owned_product_id, item.placement]) ??
+        [],
+    ),
   );
-  const nodes = new Map(remote.data?.nodes.map((item) => [item.id, item]));
+  const [wanted, setWanted] = useState<Record<string, Wish[]>>(() => {
+    const rules = config?.requirements;
+    return Object.fromEntries(
+      [
+        ...new Set([
+          ...(rules?.required_categories ?? []),
+          ...Object.keys(rules?.must_match ?? {}),
+          ...Object.keys(rules?.prefer ?? {}),
+        ]),
+      ].map((kind) => [
+        kind,
+        wishesOf(rules?.must_match?.[kind], rules?.prefer?.[kind]),
+      ]),
+    );
+  });
+  const [required, setRequired] = useState<string[]>(
+    config?.requirements.required_categories ?? [],
+  );
+  const [selected, setSelected] = useState<string>();
+  const [report, setReport] = useState<Report>();
+  const [deleting, setDeleting] = useState(false);
+  const pictures = usePictures(mine.map((item) => item.product_id));
+  const chosen = mine.filter((item) => placed[item.id]);
+  const pieces: Piece[] =
+    domain === "home"
+      ? arrange(
+          chosen.map((item) => ({
+            key: item.id,
+            name: item.name,
+            category: item.category,
+            placement: placed[item.id],
+            ...footprint(item.category, item.attributes),
+          })),
+          room,
+        )
+      : [];
+  const placeOf = (id: string) =>
+    pieces.find((piece) => piece.key === id)?.placement ?? placed[id];
+  function move(id: string, placement: Placement) {
+    setReport(undefined);
+    setPlaced(
+      Object.fromEntries(
+        chosen.map((item) => [
+          item.id,
+          item.id === id ? placement : placeOf(item.id),
+        ]),
+      ),
+    );
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const rules = Object.entries(wanted).map(
+      ([kind, wishes]) => [kind, rulesOf(wishes)] as const,
+    );
+    const some = (key: "must_match" | "prefer") =>
+      Object.fromEntries(
+        rules
+          .filter(([, rule]) => Object.keys(rule[key]).length)
+          .map(([kind, rule]) => [kind, rule[key]]),
+      );
+    void run(async () => {
+      const result = await api<Configuration>(
+        `${base}/configurations${config ? `/${config.id}` : ""}`,
+        config ? "PUT" : "POST",
+        {
+          name,
+          domain,
+          requirements:
+            domain === "home"
+              ? {
+                  ...room,
+                  required_categories: required,
+                  must_match: some("must_match"),
+                  prefer: some("prefer"),
+                }
+              : {},
+          items: chosen.map((item) => ({
+            owned_product_id: item.id,
+            placement: placeOf(item.id) ?? {},
+          })),
+        },
+      );
+      setReport(
+        await api<Report>(`${base}/configurations/${result.id}/report`),
+      );
+      saved(result);
+    }, "Saved.");
+  }
+  const what = domain === "home" ? "room" : "PC";
+  const kinds = useRemote<Category[]>("/catalog/categories");
   return (
-    <section className="space-y-6 py-10">
-      <h1 className="nx-page-title">Product Dependency Graph</h1>
-      <label className="field max-w-64">
-        Relationship distance
+    <>
+      <form className="setup-layout even" onSubmit={submit}>
+        <div className="panel">
+          <Field
+            label={`Name of the ${what}`}
+            required
+            maxLength={120}
+            value={name}
+            placeholder={domain === "home" ? "Bedroom" : "My gaming PC"}
+            onChange={(event) => setName(event.target.value)}
+          />
+          {domain === "home" && (
+            <RoomSize
+              room={room}
+              change={(next) => {
+                setRoom(next);
+                setReport(undefined);
+              }}
+            />
+          )}
+          <fieldset className="grid w-full gap-1">
+            <legend className="mb-2 font-semibold">
+              {domain === "home" ? "What stands in it" : "What is in it"}
+            </legend>
+            {!mine.length && (
+              <p>
+                {domain === "home"
+                  ? "Add your furniture first, then place it here."
+                  : "Add your PC parts first, then put them together here."}
+              </p>
+            )}
+            {mine.map((item) => (
+              <div key={item.id} className="own-pick">
+                <label className="tick-line">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(placed[item.id])}
+                    onChange={(event) => {
+                      setReport(undefined);
+                      const next = { ...placed };
+                      if (event.target.checked) {
+                        next[item.id] = {};
+                        setSelected(item.id);
+                      } else delete next[item.id];
+                      setPlaced(next);
+                    }}
+                  />
+                  <Thumb
+                    product={pictures.get(item.product_id ?? "")}
+                    category={item.category}
+                  />
+                  <span>
+                    {item.name}
+                    <small>{singular(item.category)}</small>
+                  </span>
+                </label>
+                {domain === "home" && placed[item.id] && (
+                  <ExactPlace
+                    name={item.name}
+                    placement={placeOf(item.id)}
+                    change={(placement) => move(item.id, placement)}
+                  />
+                )}
+              </div>
+            ))}
+            <Link className="text-link mt-2 justify-self-start" to="/owned">
+              Add to what I own
+            </Link>
+          </fieldset>
+          {domain === "home" && kinds.data && (
+            <details className="w-full">
+              <summary>What the room must have</summary>
+              <div className="mt-3 grid gap-4">
+                {kinds.data
+                  .filter((kind) => kind.domain === "home")
+                  .map((kind) => (
+                    <div key={kind.slug}>
+                      <label className="tick-line">
+                        <input
+                          type="checkbox"
+                          checked={required.includes(kind.slug)}
+                          onChange={(event) =>
+                            setRequired(
+                              event.target.checked
+                                ? [...required, kind.slug]
+                                : required.filter(
+                                    (entry) => entry !== kind.slug,
+                                  ),
+                            )
+                          }
+                        />
+                        {singular(kind.slug)}
+                      </label>
+                      {(required.includes(kind.slug) ||
+                        wanted[kind.slug]?.length > 0) && (
+                        <Wishes
+                          category={kind.slug}
+                          wishes={wanted[kind.slug] ?? []}
+                          change={(wishes) =>
+                            setWanted({ ...wanted, [kind.slug]: wishes })
+                          }
+                        />
+                      )}
+                    </div>
+                  ))}
+              </div>
+            </details>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="action" disabled={busy}>
+              {busy ? "Checking…" : "Save and check"}
+            </button>
+            {config && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => setDeleting(true)}
+              >
+                Delete this {what}
+              </button>
+            )}
+          </div>
+          <Feedback error={error} message={message} />
+        </div>
+        <div className="grid content-start gap-6">
+          {domain === "home" && (
+            <section className="panel">
+              <h2>Floor plan</h2>
+              <FloorPlan
+                room={room}
+                pieces={pieces}
+                move={move}
+                selected={selected}
+                select={setSelected}
+              />
+            </section>
+          )}
+          <section className="panel">
+            <h2>{domain === "home" ? "Does it all fit?" : "Will it work?"}</h2>
+            {report ? (
+              <Answer report={report} domain={domain} items={mine} />
+            ) : (
+              <p className="text-soft">
+                Press Save and check. Every pair is compared, and anything that
+                is not published is shown as not confirmed.
+              </p>
+            )}
+            {config && domain === "home" && (
+              <Link
+                className="secondary"
+                to={`/missions/new?from=${config.id}`}
+              >
+                Buy something for this room
+              </Link>
+            )}
+            {config && domain === "pc" && (
+              <Link
+                className="secondary"
+                to={`/missions/new?from=${config.id}`}
+              >
+                Upgrade this PC
+              </Link>
+            )}
+          </section>
+        </div>
+      </form>
+      {config && report && config.items.length > 0 && (
+        <WhatIf
+          config={config}
+          members={mine.filter((item) =>
+            config.items.some((entry) => entry.owned_product_id === item.id),
+          )}
+        />
+      )}
+      <ConfirmDialog
+        open={deleting}
+        title={`Delete “${config?.name}”?`}
+        description="The items stay under What I own. Setups that started from it keep their plans."
+        confirmLabel="Delete"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setDeleting(false)}
+        onConfirm={() =>
+          void run(async () => {
+            await api(`${base}/configurations/${config!.id}`, "DELETE");
+            removed();
+          }).then(() => setDeleting(false))
+        }
+      />
+    </>
+  );
+}
+
+export function ConfigurationPage({ domain }: { domain: Domain }) {
+  const room = domain === "home";
+  useMeta({ title: room ? "My rooms" : "My PCs" });
+  const [params, setParams] = useSearchParams();
+  const mine = useRemote<Mine[]>(`${base}/owned`);
+  const categories = useRemote<Category[]>("/catalog/categories");
+  const configs = useRemote<Configuration[]>(`${base}/configurations`, true);
+  const [round, setRound] = useState(0);
+  const id = params.get("id") ?? "";
+  const saved = configs.data?.filter((item) => item.domain === domain) ?? [];
+  const config = saved.find((item) => item.id === id);
+  const open = (next?: string) => {
+    setParams(next ? { id: next } : {}, { preventScrollReset: true });
+    setRound((value) => value + 1);
+  };
+  const error = configs.error ?? mine.error ?? categories.error;
+  return (
+    <section className="setups-page">
+      <ToolHead
+        title={room ? "My rooms" : "My PCs"}
+        text={
+          room
+            ? "Draw the room to size, stand your furniture in it, and see what still fits."
+            : "Put your parts together and see if they work, before you buy an upgrade."
+        }
+      />
+      {!mine.data || !categories.data || !configs.data ? (
+        <Loading
+          error={error}
+          retry={() => {
+            mine.reload();
+            categories.reload();
+            configs.reload();
+          }}
+        />
+      ) : (
+        <>
+          {saved.length > 0 && (
+            <div
+              className="chips"
+              role="group"
+              aria-label={room ? "Saved rooms" : "Saved PCs"}
+            >
+              {saved.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={item.id === id}
+                  onClick={() => open(item.id)}
+                >
+                  {item.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={!config}
+                onClick={() => open()}
+              >
+                <Icon name="plus" size={16} /> New {room ? "room" : "PC"}
+              </button>
+            </div>
+          )}
+          <Planner
+            key={round}
+            config={config}
+            domain={domain}
+            mine={mine.data.filter((item) =>
+              categories.data?.some(
+                (kind) => kind.slug === item.category && kind.domain === domain,
+              ),
+            )}
+            saved={(next) => {
+              // Keep the answer on screen: the same planner now has an id.
+              setParams(
+                { id: next.id },
+                { replace: true, preventScrollReset: true },
+              );
+              configs.reload();
+            }}
+            removed={() => {
+              open();
+              configs.reload();
+            }}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+const traits: Record<string, string> = {
+  colour: "Colour",
+  material: "Material",
+  texture: "Texture",
+  style: "Style",
+  curated_complement: "Recommended together",
+  visual_similarity: "Look alike in photos",
+};
+const judged = (score: number | null) =>
+  score === null
+    ? "Not known"
+    : score >= 0.95
+      ? "Same"
+      : score >= 0.75
+        ? "Goes well"
+        : score >= 0.5
+          ? "Fair"
+          : "Different";
+
+type Side = {
+  source: "owned" | "shop";
+  id: string;
+  name: string;
+  category: string;
+  image?: string;
+};
+function Chooser({
+  title,
+  side,
+  set,
+  mine,
+  kinds,
+}: {
+  title: string;
+  side?: Side;
+  set: (side?: Side) => void;
+  mine: Mine[];
+  kinds: Category[];
+}) {
+  const [category, setCategory] = useState("chairs");
+  const pictures = usePictures(mine.map((item) => item.product_id));
+  if (side)
+    return (
+      <section className="panel match-side">
+        <h2>{title}</h2>
+        <div className="own-photo">
+          {side.image ? (
+            <img src={small(side.image)} alt="" />
+          ) : (
+            <PartArt category={side.category} domain="home" />
+          )}
+        </div>
+        <strong>{side.name}</strong>
+        <button type="button" className="text-link" onClick={() => set()}>
+          Choose another<span className="sr-only"> as {title}</span>
+        </button>
+      </section>
+    );
+  const own = mine.filter((item) => item.category === category);
+  return (
+    <section className="panel match-side">
+      <h2>{title}</h2>
+      <label className="field">
+        Kind of furniture
         <select
-          value={depth}
-          onChange={(event) => setDepth(Number(event.target.value))}
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
         >
-          {[1, 2, 3, 4].map((value) => (
-            <option key={value}>{value}</option>
+          {kinds.map((kind) => (
+            <option key={kind.slug} value={kind.slug}>
+              {singular(kind.slug)}
+            </option>
           ))}
         </select>
       </label>
-      {!remote.data ? (
+      {own.length > 0 && (
+        <div className="picker">
+          <h3>Yours</h3>
+          <ul>
+            {own.map((item) => {
+              const product = pictures.get(item.product_id ?? "");
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      set({
+                        source: "owned",
+                        id: item.id,
+                        name: item.name,
+                        category: item.category,
+                        image: item.photo_url ?? product?.images[0]?.url,
+                      })
+                    }
+                  >
+                    <Thumb product={product} category={item.category} />
+                    {item.name}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <PartPicker
+        key={category}
+        category={category}
+        pick={(item) =>
+          set({
+            source: "shop",
+            id: item.id,
+            name: item.name,
+            category: item.category,
+            image: item.images[0]?.url,
+          })
+        }
+      />
+    </section>
+  );
+}
+
+export function HarmonyPage() {
+  useMeta({ title: "Do these match?" });
+  const mine = useRemote<Mine[]>(`${base}/owned`);
+  const categories = useRemote<Category[]>("/catalog/categories");
+  const [sides, setSides] = useState<(Side | undefined)[]>([
+    undefined,
+    undefined,
+  ]);
+  const [result, setResult] = useState<Harmony>();
+  const { busy, error, run } = useAction();
+  const kinds = categories.data?.filter((kind) => kind.domain === "home");
+  const set = (index: number, side?: Side) => {
+    const next = sides.map((old, slot) => (slot === index ? side : old));
+    setSides(next);
+    setResult(undefined);
+    if (!next.every(Boolean)) return;
+    const ids = (source: Side["source"]) =>
+      next.filter((item) => item!.source === source).map((item) => item!.id);
+    void run(async () =>
+      setResult(
+        await api<Harmony>(`${base}/harmony`, "POST", {
+          owned_product_ids: ids("owned"),
+          product_ids: ids("shop"),
+        }),
+      ),
+    );
+  };
+  const words = (value: unknown) =>
+    Array.isArray(value)
+      ? value.map((item) => String(item ?? "not published")).join(" and ")
+      : "";
+  return (
+    <section className="setups-page">
+      <ToolHead
+        title="Do these match?"
+        text="Put two pieces side by side. This is about looks only. Use My rooms to check sizes."
+      />
+      {!kinds || !mine.data ? (
+        <Loading
+          error={categories.error ?? mine.error}
+          retry={() => {
+            categories.reload();
+            mine.reload();
+          }}
+        />
+      ) : (
+        <div className="match">
+          {["The first piece", "The second piece"].map((title, index) => (
+            <Chooser
+              key={title}
+              title={title}
+              side={sides[index]}
+              set={(side) => set(index, side)}
+              mine={mine.data!.filter((item) =>
+                kinds.some((kind) => kind.slug === item.category),
+              )}
+              kinds={kinds}
+            />
+          ))}
+          <section className="panel match-answer" aria-live="polite">
+            <h2>Together</h2>
+            {busy ? (
+              <p role="status">Comparing…</p>
+            ) : result ? (
+              <>
+                <p className="option-price">
+                  {result.score === null
+                    ? "Cannot say"
+                    : result.score >= 0.75
+                      ? "A good match"
+                      : result.score >= 0.5
+                        ? "They can work"
+                        : "Quite different"}
+                </p>
+                <p className="text-soft">
+                  {result.score !== null &&
+                    `${Math.round(100 * result.score)} out of 100. `}
+                  Based on {Math.round(100 * result.evidence_coverage)}% of what
+                  Nexora compares.
+                </p>
+                <dl className="spec-list w-full">
+                  {result.components.map((item) => (
+                    <div key={item.feature}>
+                      <dt>
+                        {traits[item.feature] ?? specLabel(item.feature)}
+                        {["colour", "material", "texture", "style"].includes(
+                          item.feature,
+                        ) && <small>{words(item.evidence)}</small>}
+                        {item.feature === "curated_complement" &&
+                          item.score !== null && (
+                            <small>{words(item.evidence)}</small>
+                          )}
+                      </dt>
+                      <dd>
+                        {item.feature === "curated_complement"
+                          ? item.score === null
+                            ? "No"
+                            : "Yes"
+                          : judged(item.score)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : (
+              <p className="text-soft">
+                Choose both pieces and the answer appears here.
+              </p>
+            )}
+            <Feedback error={error} />
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const relations: Record<string, [string, string]> = {
+  // seen from the source, seen from the target
+  depends_on: ["Needs", "Needed by"],
+  compatible_with: ["Works with", "Works with"],
+  incompatible_with: ["Does not work with", "Does not work with"],
+  requires_accessory: ["Needs this extra", "Extra needed for"],
+  optional_accessory: ["Nice to add", "Nice extra for"],
+  alternative_to: ["Similar to", "Similar to"],
+  replaces: ["Replaces", "Replaced by"],
+  complements: ["Looks good with", "Looks good with"],
+};
+
+export function DependencyPage() {
+  const { productId } = useParams();
+  const [depth, setDepth] = useState(1);
+  const remote = useRemote<Graph>(
+    `${base}/products/${productId}/graph?depth=${depth}`,
+    true,
+  );
+  const graph = remote.data;
+  const pictures = usePictures(graph?.nodes.map((node) => node.id) ?? []);
+  const nodes = new Map(graph?.nodes.map((node) => [node.id, node]));
+  const root = graph && nodes.get(graph.root);
+  useMeta({
+    title: root ? `What goes with ${root.name}` : "What goes with it",
+  });
+  if (!graph || !root)
+    return (
+      <section className="setups-page">
+        <h1 className="nx-page-title">What goes with it</h1>
         <Loading error={remote.error} retry={remote.reload} />
+      </section>
+    );
+  const touching = (edge: Edge) =>
+    edge.source_id === graph.root || edge.target_id === graph.root;
+  const groups = new Map<string, { edge: Edge; id: string }[]>();
+  for (const edge of graph.edges.filter(touching)) {
+    const mine = edge.source_id === graph.root;
+    const title = (relations[edge.kind] ?? ["Related to", "Related to"])[
+      mine ? 0 : 1
+    ];
+    groups.set(title, [
+      ...(groups.get(title) ?? []),
+      { edge, id: mine ? edge.target_id : edge.source_id },
+    ]);
+  }
+  const further = graph.edges.filter((edge) => !touching(edge));
+  return (
+    <section className="setups-page">
+      <header className="setup-head">
+        <p className="crumbs">
+          <Link to="/shop">Shop</Link>
+          <Link to={`/shop/${root.slug}`}>{root.name}</Link>
+        </p>
+        <h1 className="nx-page-title">What goes with it</h1>
+        <p className="lead">
+          Products Nexora staff have linked to {root.name}, and why.
+        </p>
+      </header>
+      {!graph.edges.length ? (
+        <EmptyState
+          title="Nothing is linked to this product yet"
+          description="You can still check it against other products yourself."
+          action={
+            <Link className="action" to={`/shop/${root.slug}`}>
+              Back to the product
+            </Link>
+          }
+        />
       ) : (
         <>
-          <Link
-            className="text-link"
-            to={`/shop/${nodes.get(remote.data.root)?.slug}`}
-          >
-            {nodes.get(remote.data.root)?.name}
-          </Link>
-          {remote.data.truncated && (
-            <p>Showing up to 150 connected products.</p>
+          {[...groups].map(([title, links]) => (
+            <section key={title}>
+              <h2 className="mb-3 text-2xl">{title}</h2>
+              <ul className="link-grid">
+                {links.map(({ edge, id }) => {
+                  const product = pictures.get(id);
+                  const node = nodes.get(id);
+                  return (
+                    <li key={edge.id}>
+                      <Thumb
+                        product={product}
+                        category={product?.category ?? ""}
+                      />
+                      <div>
+                        <Link className="text-link" to={`/shop/${node?.slug}`}>
+                          {node?.name}
+                        </Link>
+                        {product && (
+                          <small>
+                            {categoryName(product.category)}
+                            {product.from_price &&
+                              `, ${price(product.from_price)}`}
+                          </small>
+                        )}
+                        <p>{edge.explanation}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+          {further.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-2xl">One step further</h2>
+              <ul className="link-grid">
+                {further.map((edge) => (
+                  <li key={edge.id}>
+                    <div>
+                      <Link
+                        className="text-link"
+                        to={`/shop/${nodes.get(edge.source_id)?.slug}`}
+                      >
+                        {nodes.get(edge.source_id)?.name}
+                      </Link>{" "}
+                      {(
+                        relations[edge.kind]?.[0] ?? "Related to"
+                      ).toLowerCase()}{" "}
+                      <Link
+                        className="text-link"
+                        to={`/shop/${nodes.get(edge.target_id)?.slug}`}
+                      >
+                        {nodes.get(edge.target_id)?.name}
+                      </Link>
+                      <p>{edge.explanation}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-          {remote.data.edges.length ? (
-            <ol className="grid gap-3">
-              {remote.data.edges.map((edge) => (
-                <li key={edge.id} className="panel">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Link
-                      className="secondary"
-                      to={`/dependency/${edge.source_id}`}
-                    >
-                      {nodes.get(edge.source_id)?.name}
-                    </Link>
-                    <span>{fieldLabel(edge.kind)} →</span>
-                    <Link
-                      className="secondary"
-                      to={`/dependency/${edge.target_id}`}
-                    >
-                      {nodes.get(edge.target_id)?.name}
-                    </Link>
-                  </div>
-                  <p>{edge.explanation}</p>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p>No curated relationships are recorded for this product.</p>
+          {depth < 3 ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setDepth(depth + 1)}
+            >
+              Look one step further
+            </button>
+          ) : null}
+          {graph.truncated && (
+            <p className="text-soft">Showing the first 150 products.</p>
           )}
         </>
       )}

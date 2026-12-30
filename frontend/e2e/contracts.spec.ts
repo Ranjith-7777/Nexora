@@ -1,19 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { dayFromNow, headers, noSidewaysScroll, signIn } from "./shop";
 
 test("a typed notify contract evaluates the approved mission without purchasing", async ({
   page,
 }) => {
-  const origin = process.env.NEXORA_E2E_ORIGIN!;
-  const headers = { Origin: origin, "X-Nexora-Request": "1" };
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("buyer-e2e@example.com");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(process.env.NEXORA_E2E_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your dashboard" }),
-  ).toBeVisible();
+  await signIn(page, "buyer");
   const product = await (
     await page.request.get("/api/v1/catalog/products/demo-chairs-03")
   ).json();
@@ -24,7 +15,7 @@ test("a typed notify contract evaluates the approved mission without purchasing"
       domain: "home",
       intent: "A documented reading chair",
       budget: "20000",
-      deadline: new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10),
+      deadline: dayFromNow(28).slice(0, 10),
       requirements: {
         room: { width_cm: 400, depth_cm: 400, height_cm: 250 },
         slots: [
@@ -42,26 +33,19 @@ test("a typed notify contract evaluates the approved mission without purchasing"
   const path = `/api/v1/missions/${mission.id}`;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/missions/${mission.id}/contracts`);
-  await page.getByLabel("Contract name").fill("Notify under budget");
-  await page.getByLabel("Maximum contract spend (INR)").fill("20000");
-  const expiry = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16);
-  await page.getByLabel("Authorization expiry").fill(expiry);
-  await page.getByLabel("Maximum amount (INR)").fill("20000");
-  await page.getByRole("button", { name: "Save draft contract" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Notify under budget");
+  await page.getByLabel("Never spend more than (₹)").fill("20000");
+  await page.getByLabel("Stop watching on").fill(dayFromNow(7).slice(0, 16));
+  await page.getByLabel("Amount in rupees for condition 1").fill("20000");
+  await page.getByRole("button", { name: "Save rule" }).click();
   await expect(
-    page.getByRole("heading", { name: "Notify under budget · Version 1" }),
+    page.getByRole("heading", { name: "Notify under budget" }),
   ).toBeVisible();
   await expect(
-    page.getByText(/Authorization requires an APPROVED mission/),
+    page.getByText(/Approve a plan before you switch this on/),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Authorize contract" }),
-  ).toBeDisabled();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await expect(page.getByRole("button", { name: "Switch on" })).toBeHidden();
+  await noSidewaysScroll(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   const plan = await (
     await page.request.post(`${path}/plan`, { headers, data: {} })
@@ -79,12 +63,12 @@ test("a typed notify contract evaluates the approved mission without purchasing"
     ).ok(),
   ).toBeTruthy();
   await page.reload();
-  await page.getByRole("button", { name: "Dry-run simulation" }).click();
+  await page.getByRole("button", { name: "Check it now" }).click();
   await expect(
-    page.getByText("All conditions satisfied", { exact: true }),
+    page.getByText("Every condition is met today", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("checkbox", { name: /Explicitly authorize/ }).check();
-  await page.getByRole("button", { name: "Authorize contract" }).click();
+  await page.getByLabel("Yes, watch the approved plan and tell me").check();
+  await page.getByRole("button", { name: "Switch on" }).click();
   await expect
     .poll(
       async () => {
@@ -94,8 +78,8 @@ test("a typed notify contract evaluates the approved mission without purchasing"
       { timeout: 15000 },
     )
     .toBe("notification");
-  await page.getByRole("button", { name: "Refresh execution history" }).click();
-  await expect(page.getByText("Execution history (1)")).toBeVisible();
-  await page.getByRole("button", { name: "Revoke contract" }).click();
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByText("Checked 1 time")).toBeVisible();
+  await page.getByRole("button", { name: "Switch off" }).click();
   expect((await (await page.request.get(path)).json()).orders).toHaveLength(0);
 });

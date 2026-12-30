@@ -110,3 +110,10 @@ class ChangeInput(Input):
         if self.replacement_product_id and self.attributes is not None:
             raise ValueError("Choose either a replacement or changed attributes")
         return self
+
+
+class CheckInput(Input):
+    """Do these products work together, and with what the customer owns?"""
+
+    product_ids: list[UUID] = Field(min_length=1, max_length=12)
+    include_owned: bool = False

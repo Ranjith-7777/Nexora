@@ -1,21 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const origin = process.env.NEXORA_E2E_ORIGIN!;
-const headers = { Origin: origin, "X-Nexora-Request": "1" };
-
-async function login(page: Page, role: string) {
-  await page.goto("/login");
-  await page
-    .getByLabel("Email", { exact: true })
-    .fill(`${role}-e2e@example.com`);
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(process.env.NEXORA_E2E_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your dashboard" }),
-  ).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { dayFromNow, headers, origin, signIn, testAddress } from "./shop";
 
 test("stock changes automatically propose a verified alternative and require customer approval", async ({
   page,
@@ -24,8 +8,8 @@ test("stock changes automatically propose a verified alternative and require cus
   const seller = await browser.newPage({ baseURL: origin });
   const admin = await browser.newPage({ baseURL: origin });
   try {
-    await login(seller, "seller");
-    await login(admin, "admin");
+    await signIn(seller, "seller");
+    await signIn(admin, "admin");
     const offers = [];
     for (const [index, price] of [100, 200].entries()) {
       const response = await seller.request.post("/api/v1/seller/products", {
@@ -70,16 +54,10 @@ test("stock changes automatically propose a verified alternative and require cus
       expect(listing.status()).toBe(201);
       offers.push(await listing.json());
     }
-    await login(page, "buyer");
+    await signIn(page, "buyer");
     const address = await page.request.post("/api/v1/account/addresses", {
       headers,
-      data: {
-        recipient: "Recovery Browser",
-        line1: "44 Fixture Road",
-        city: "Kochi",
-        postal_code: "682001",
-        country_code: "IN",
-      },
+      data: testAddress("Recovery Browser", "44 Fixture Road"),
     });
     expect(address.status()).toBe(201);
     const response = await page.request.post("/api/v1/missions", {
@@ -89,9 +67,7 @@ test("stock changes automatically propose a verified alternative and require cus
         domain: "home",
         intent: "A reading chair for the room",
         budget: "1000",
-        deadline: new Date(Date.now() + 14 * 86400000)
-          .toISOString()
-          .slice(0, 10),
+        deadline: dayFromNow(14).slice(0, 10),
         requirements: {
           room: { width_cm: 400, depth_cm: 400, height_cm: 250 },
           slots: [
@@ -132,24 +108,27 @@ test("stock changes automatically propose a verified alternative and require cus
     ).toBeTruthy();
     await page.goto(`/missions/${mission.id}/recovery`);
     await expect(
-      page.getByRole("button", { name: "Approve alternative 1" }),
+      page.getByRole("button", { name: "Choose option 1" }),
     ).toBeVisible({ timeout: 20000 });
     await expect(
-      page.getByText(/Recovery fixture chair 1 → Recovery fixture chair 2/),
+      page
+        .getByRole("listitem")
+        .filter({ hasText: "Recovery fixture chair 1" })
+        .filter({ hasText: "Recovery fixture chair 2" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Approve alternative 1" }).click();
+    await page.getByRole("button", { name: "Choose option 1" }).click();
     await page
       .getByRole("combobox", {
-        name: "Delivery address for new simulated orders",
+        name: "Deliver to",
       })
-      .selectOption({ label: "Recovery Browser · 44 Fixture Road, Kochi" });
+      .selectOption({ index: 1 });
     await page
       .getByRole("checkbox", {
-        name: /Confirm applying this approved recovery/,
+        name: /^Order the new items for ₹200/,
       })
       .check();
-    await page.getByRole("button", { name: "Apply approved recovery" }).click();
-    await expect(page.getByText("applied", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Use this fix" }).click();
+    await expect(page.getByText("Used", { exact: true })).toBeVisible();
     const after = await (await page.request.get(base)).json();
     expect(after.budget_tracking.confirmed).toBe("200.00");
     expect(after.orders).toHaveLength(1);

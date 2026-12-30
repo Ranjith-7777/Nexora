@@ -445,7 +445,7 @@ async def test_demo_catalogue_is_reproducible(clients, test_engine):
             == 5
         )
         assert db.scalar(select(func.count()).select_from(SellerListing)) == 312
-        assert db.scalar(select(func.count()).select_from(ProductImage)) == 55
+        assert db.scalar(select(func.count()).select_from(ProductImage)) == 210
 
 
 async def test_create_listing_waits_for_concurrent_product_rejection(

@@ -17,7 +17,7 @@ class Publication(Input):
     @model_validator(mode="after")
     def future_expiry(self):
         if self.expires_at.tzinfo is None or self.expires_at <= datetime.now(UTC):
-            raise ValueError("Choose a future expiry with a timezone")
+            raise ValueError("Choose a time in the future")
         return self
 
 
@@ -33,9 +33,9 @@ class BidInput(Input):
     @model_validator(mode="after")
     def validate_bid(self):
         if self.expires_at.tzinfo is None or self.expires_at <= datetime.now(UTC):
-            raise ValueError("Choose a future bid expiry")
+            raise ValueError("Choose a time in the future")
         if len({line.slot for line in self.lines}) != len(self.lines):
-            raise ValueError("Offer at most one listing per requirement")
+            raise ValueError("Offer one listing for each item")
         return self
 
 

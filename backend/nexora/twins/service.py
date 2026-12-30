@@ -201,7 +201,7 @@ def read_revision(db, mission, number):
         )
     )
     if row is None:
-        raise HTTPException(404, "Twin revision not found")
+        raise HTTPException(404, "That check was not found")
     return revision_view(row)
 
 
@@ -222,7 +222,7 @@ def compare(db, mission, previous, current):
 def retry_failed(db, job_id):
     row = db.scalar(select(TwinJob).where(TwinJob.id == job_id).with_for_update())
     if not row or row.status != "failed":
-        raise HTTPException(404, "Failed twin event not found")
+        raise HTTPException(404, "Failed update not found")
     row.status = "pending"
     row.attempts = 0
     row.error_kind = None

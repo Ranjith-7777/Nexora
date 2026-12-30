@@ -2,6 +2,7 @@
 
 from itertools import combinations
 
+from nexora.catalog.specifications import category_spec
 from nexora.compatibility.evidence import Component, number, outcome, text, tokens
 from nexora.compatibility.schemas import RoomConstraints
 
@@ -19,7 +20,7 @@ def validate(items: list[Component], requirements: RoomConstraints):
                 "room.furnishings",
                 None,
                 [],
-                "Add furnishings to evaluate.",
+                "Add furniture to check it.",
                 missing=["furnishings"],
             )
         )
@@ -62,7 +63,9 @@ def validate(items: list[Component], requirements: RoomConstraints):
                 "room.bounds",
                 False if too_big else None if missing else True,
                 [item],
-                "Footprint, height, and reserved clearance must fit within room bounds.",
+                f"{item.name} does not fit inside the room."
+                if too_big
+                else f"{item.name} fits inside the room, with the space kept free around it.",
                 {
                     "room_cm": room,
                     "dimensions_cm": size,
@@ -85,17 +88,19 @@ def validate(items: list[Component], requirements: RoomConstraints):
                         for other in items
                     ),
                     [item],
-                    f"{item.name} requires a separate {category} item.",
+                    f"{item.name} needs a separate item from {category_spec(category).name.lower()}.",
                 )
             )
         for key, expected in requirements.must_match.get(item.category, {}).items():
             actual = item.attributes.get(key)
+            matches = None if actual is None else text(actual) == text(expected)
+            verb = "does not have" if matches is False else "has"
             findings.append(
                 outcome(
                     f"room.requirement.{key}",
-                    None if actual is None else text(actual) == text(expected),
+                    matches,
                     [item],
-                    f"{item.name} must satisfy the required {key}.",
+                    f"{item.name} {verb} the {key.replace('_', ' ')} you asked for.",
                     {"expected": expected, "actual": actual},
                     [f"{item.name}: {key}"] if actual is None else [],
                 )
@@ -115,17 +120,21 @@ def validate(items: list[Component], requirements: RoomConstraints):
                 "room.overlap",
                 not collides,
                 [first, second],
-                f"Check reserved volume overlap between {first.name} and {second.name}.",
+                f"{first.name} and {second.name} overlap."
+                if collides
+                else f"{first.name} and {second.name} do not overlap.",
                 {str(first.id): [start_a, end_a], str(second.id): [start_b, end_b]},
             )
         )
     for category in requirements.required_categories:
+        present = any(item.category == category for item in items)
+        verb = "has" if present else "still needs"
         findings.append(
             outcome(
                 f"room.required.{category}",
-                any(item.category == category for item in items),
+                present,
                 [],
-                f"The room requires a {category} item.",
+                f"The room {verb} something from {category_spec(category).name.lower()}.",
             )
         )
     return findings

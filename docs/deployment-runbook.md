@@ -31,7 +31,7 @@ This runbook covers deploying, operating, backing up, troubleshooting, and rolli
 
 ## 3. Startup & Migration Ordering
 
-1. Copy `.env.example` to `.env` and populate unique secrets (`POSTGRES_PASSWORD`, `NEXORA_METRICS_TOKEN`) and `NEXORA_PUBLIC_ORIGIN=https://...`.
+1. Copy `.env.example` to `.env`. The example is set up for local development, so change `NEXORA_ENVIRONMENT` to `production`, populate unique secrets (`POSTGRES_PASSWORD`, `NEXORA_METRICS_TOKEN`) and set `NEXORA_PUBLIC_ORIGIN=https://...`.
 2. Validate the Compose configuration:
    ```bash
    docker compose -f compose.prod.yaml config --quiet
@@ -103,3 +103,35 @@ This runbook covers deploying, operating, backing up, troubleshooting, and rolli
      docker compose -f compose.prod.yaml run --rm migrate alembic downgrade <previous_revision>
      ```
   3. Check out the previous Git tag/commit, rebuild `migrate` and `frontend`, and run `docker compose -f compose.prod.yaml up -d`.
+
+---
+
+## 8. Vercel (the demo deployment)
+
+`vercel.json` runs the Vite frontend and the FastAPI backend as two services of
+one project. `/` is served from `index.html` and every other address from
+`app.html`; `frontend/tools/prerender.mjs` writes both after the Vite build.
+`NEXORA_INLINE_TWIN_WORKER=true` runs the twin jobs inside requests, because
+there is no separate worker.
+
+1. Connect a PostgreSQL database with pgvector. With Neon, accept its terms in
+   the Vercel dashboard first:
+   ```bash
+   vercel integration add neon --name nexora-db --billing-plan free_v3 --meta region=sin1 --meta auth=false --no-env-pull -e production
+   ```
+2. Set `NEXORA_DATABASE_URL` for production, starting with
+   `postgresql+psycopg://`. Keep the value out of the repository, logs and chat.
+3. From a machine with that variable set, migrate and fill the demo shop. The
+   seed command only runs in development mode, so set that for this process
+   alone:
+   ```bash
+   alembic -c backend/alembic.ini upgrade head
+   NEXORA_ENVIRONMENT=development python -m nexora.identity.cli seed-marketplace
+   python -m nexora.identity.cli create-admin <email> --name "<name>"
+   ```
+4. `vercel deploy`, check the preview, then `vercel deploy --prod`. Check
+   `/api/v1/ready` and the shop in a clean browser.
+
+**Rollback:** `vercel rollback <deployment>` puts an earlier deployment back at
+once. Migrations only add to the schema, so the earlier version keeps working
+on the newer database.

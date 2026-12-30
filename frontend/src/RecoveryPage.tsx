@@ -1,8 +1,26 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, errorMessage, type Address } from "./api";
-import { inr, usePolled, useRemote } from "./commerce";
-import { Badge, Feedback } from "./forms";
+import { api, type Address } from "./api";
+import { addressText } from "./AddressForm";
+import { plural, price, usePolled, useRemote } from "./commerce";
+import {
+  Badge,
+  EmptyState,
+  Feedback,
+  useAction,
+  type BadgeTone,
+} from "./forms";
+import { Icon } from "./icons";
+import { useMeta } from "./meta";
+import { Loading } from "./products";
+import {
+  Checks,
+  finished,
+  moment,
+  SetupHead,
+  type Finding,
+  type Mission,
+} from "./setups";
 
 type Alternative = {
   cost: string;
@@ -23,15 +41,13 @@ type Alternative = {
     subtotal: string;
     quantity: number;
   }[];
-  compatibility: { status: string; findings: { explanation: string }[] };
+  compatibility: { status: string; findings: Finding[] };
 };
 type Proposal = {
   number: number;
   state: string;
-  twin_revision: number;
   created_at: string;
   approved_alternative: number | null;
-  elapsed_ms: number;
   risks: { code: string; message: string; slot: number | null }[];
   affected_dependencies: Record<
     string,
@@ -44,179 +60,202 @@ type Proposal = {
     possible_relaxations?: string[];
   };
 };
+const states: Record<string, [string, BadgeTone]> = {
+  proposed: ["Waiting for you", "warning"],
+  approved: ["Chosen", "accent"],
+  applied: ["Used", "success"],
+  rejected: ["Dismissed", "neutral"],
+  stale: ["Out of date", "neutral"],
+};
 
-function RecoveryCard({
+function Fix({
   proposal,
   addresses,
   busy,
-  action,
+  act,
 }: {
   proposal: Proposal;
   addresses: Address[];
   busy: boolean;
-  action: (suffix: string, body: object) => void;
+  act: (suffix: string, body: object, done: string) => void;
 }) {
   const [address, setAddress] = useState("");
   const [key] = useState(() => crypto.randomUUID());
-  const [approved, setApproved] = useState(false);
-  const choice = proposal.approved_alternative
-    ? proposal.result.bundles[proposal.approved_alternative - 1]
-    : undefined;
+  const [sure, setSure] = useState(false);
+  const { result, number } = proposal;
+  const open = ["proposed", "approved"].includes(proposal.state);
+  const chosen = proposal.approved_alternative;
+  const choice = chosen ? result.bundles[chosen - 1] : undefined;
+  const [word, tone] = states[proposal.state] ?? [proposal.state, "neutral"];
   return (
-    <article className="panel space-y-4">
-      <div className="flex w-full flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl font-bold text-slate-900">
-          Recovery proposal {proposal.number}
+    <article className="panel fix" data-open={open || undefined}>
+      <header>
+        <h2>
+          {open
+            ? "Something changed"
+            : `Change on ${moment(proposal.created_at)}`}
         </h2>
-        <Badge
-          tone={
-            proposal.state === "applied"
-              ? "success"
-              : proposal.state === "rejected"
-                ? "neutral"
-                : "warning"
-          }
-        >
-          <span className="capitalize">{proposal.state}</span>
-        </Badge>
-      </div>
-      <p className="nx-num text-xs text-slate-500">
-        {proposal.result.solver_status} · Twin revision {proposal.twin_revision}{" "}
-        · {proposal.elapsed_ms.toFixed(1)} ms
-      </p>
-      <ul className="w-full list-disc space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 pl-7 text-sm text-amber-900">
+        <Badge tone={tone}>{word}</Badge>
+      </header>
+      <ul className="risk-list">
         {proposal.risks.map((risk, index) => (
-          <li key={index}>{risk.message}</li>
+          <li key={index}>
+            <Icon name="alert" size={20} />
+            <span>{risk.message}</span>
+          </li>
         ))}
       </ul>
       {Object.values(proposal.affected_dependencies)
         .flatMap((item) => item.relationships)
         .map((edge) => (
-          <p key={edge.id} className="text-sm">
+          <p key={edge.id} className="text-soft">
             {edge.explanation}
           </p>
         ))}
-      {proposal.result.reason && <p>{proposal.result.reason}</p>}
-      {proposal.result.possible_relaxations?.length ? (
-        <details>
-          <summary>Possible adjustments</summary>
-          <ul className="list-disc pl-5">
-            {proposal.result.possible_relaxations.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-      {proposal.result.bundles.map((bundle, index) => (
+      {!result.bundles.length && (
+        <>
+          <p>{result.reason ?? "Nothing in stock can replace it."}</p>
+          {result.possible_relaxations?.map((item) => (
+            <p key={item} className="text-soft">
+              {item}
+            </p>
+          ))}
+        </>
+      )}
+      {result.bundles.map((bundle, index) => (
         <section
           key={index}
-          className="grid w-full gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+          className="option"
+          data-chosen={chosen === index + 1 || undefined}
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="nx-num text-xl font-bold text-slate-900">
-              Alternative {index + 1} · {inr(bundle.cost)}
-            </h3>
-            <Badge tone="neutral">
-              {bundle.delivery_days} delivery days · {bundle.vendor_count}{" "}
-              sellers
-            </Badge>
-          </div>
-          {bundle.preserved_slots.length > 0 && (
-            <p>Preserved requirements {bundle.preserved_slots.join(", ")}</p>
-          )}
-          <ul className="list-disc pl-5">
+          <header>
+            <div>
+              <h3>Option {index + 1}</h3>
+              <p className="option-price">{price(bundle.cost)}</p>
+            </div>
+            <ul>
+              <li>Arrives within {plural(bundle.delivery_days, "day")}</li>
+              <li>{plural(bundle.vendor_count, "seller")}</li>
+              {bundle.preserved_slots.length > 0 && (
+                <li>
+                  {plural(bundle.preserved_slots.length, "item")} left as{" "}
+                  {bundle.preserved_slots.length === 1 ? "it is" : "they are"}
+                </li>
+              )}
+            </ul>
+          </header>
+          <ul className="swap-list">
             {bundle.changes.map((item) => (
               <li key={item.slot}>
-                Requirement {item.slot} · {item.previous_product ?? "Unfilled"}{" "}
-                → {item.new_product}
-                {item.same_product
-                  ? " · Same product"
-                  : ` · ${item.matched_appearance} matching appearance attributes`}
+                {item.same_product ? (
+                  <>
+                    <strong>{item.new_product}</strong> stays, from an offer
+                    that is available
+                  </>
+                ) : (
+                  <>
+                    <s>{item.previous_product ?? "Nothing"}</s>{" "}
+                    <Icon name="right" size={16} />{" "}
+                    <strong>{item.new_product}</strong>
+                    {item.matched_appearance > 0 && (
+                      <small>
+                        Same look in {plural(item.matched_appearance, "way")}
+                      </small>
+                    )}
+                  </>
+                )}
               </li>
             ))}
           </ul>
-          {bundle.lines.map((line) => (
-            <p key={line.listing_id}>
-              {line.quantity} × {line.name} · {line.seller} ·{" "}
-              {inr(line.subtotal)}
-            </p>
-          ))}
-          <details>
-            <summary>Compatibility · {bundle.compatibility.status}</summary>
-            <ul className="list-disc pl-5">
-              {bundle.compatibility.findings.map((finding, i) => (
-                <li key={i}>{finding.explanation}</li>
-              ))}
-            </ul>
-          </details>
+          <p className="text-soft">
+            {bundle.lines
+              .map(
+                (line) =>
+                  `${line.quantity} × ${line.name} from ${line.seller}, ${price(line.subtotal)}`,
+              )
+              .join("; ")}
+          </p>
+          <Checks findings={bundle.compatibility.findings} />
           {proposal.state === "proposed" && (
             <button
+              type="button"
               className="action justify-self-start"
               disabled={busy}
               onClick={() =>
-                action(`/${proposal.number}/approve`, {
-                  alternative: index + 1,
-                })
+                act(
+                  `/${number}/approve`,
+                  { alternative: index + 1 },
+                  "Chosen. Confirm below to use it.",
+                )
               }
             >
-              Approve alternative {index + 1}
+              Choose option {index + 1}
             </button>
           )}
         </section>
       ))}
       {proposal.state === "approved" && choice && (
         <form
-          className="grid gap-3"
+          className="grid w-full gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            action(`/${proposal.number}/apply`, {
-              idempotency_key: key,
-              address_id: address || null,
-            });
+            act(
+              `/${number}/apply`,
+              { idempotency_key: key, address_id: address || null },
+              "Done. Your setup uses this now.",
+            );
           }}
         >
-          {choice.lines.length > 0 && (
-            <label className="field">
-              Delivery address for new simulated orders
-              <select
-                required
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              >
-                <option value="">Choose saved address</option>
-                {addresses.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.recipient} · {item.line1}, {item.city}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label>
+          {choice.lines.length > 0 &&
+            (addresses.length ? (
+              <label className="field">
+                Deliver to
+                <select
+                  required
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                >
+                  <option value="">Choose an address</option>
+                  {addresses.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {addressText(item)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p>
+                Add a delivery address first.{" "}
+                <Link className="text-link" to="/account#addresses">
+                  Go to my addresses
+                </Link>
+              </p>
+            ))}
+          <label className="switch">
             <input
               type="checkbox"
               required
-              checked={approved}
-              onChange={(event) => setApproved(event.target.checked)}
-            />{" "}
-            Confirm applying this approved recovery and placing any new
-            simulated orders.
+              checked={sure}
+              onChange={(event) => setSure(event.target.checked)}
+            />
+            Order the new items for {price(choice.cost)} (simulated)
           </label>
           <button
             className="action justify-self-start"
-            disabled={busy || !approved}
+            disabled={busy || !sure || (choice.lines.length > 0 && !address)}
           >
-            Apply approved recovery
+            Use this fix
           </button>
         </form>
       )}
-      {["proposed", "approved"].includes(proposal.state) && (
+      {open && (
         <button
-          className="secondary justify-self-start"
+          type="button"
+          className="text-link justify-self-start"
           disabled={busy}
-          onClick={() => action(`/${proposal.number}/reject`, {})}
+          onClick={() => act(`/${number}/reject`, {}, "Dismissed.")}
         >
-          Reject recovery proposal
+          Dismiss this
         </button>
       )}
     </article>
@@ -226,58 +265,57 @@ function RecoveryCard({
 export function RecoveryPage() {
   const { missionId } = useParams();
   const path = `/missions/${missionId}/recovery`;
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState("");
+  const { busy, error, message, run } = useAction();
   const addresses = useRemote<Address[]>("/account/addresses");
-  const mission = useRemote<{ state: string }>(`/missions/${missionId}`);
-  const terminal = Boolean(
-    mission.data && ["FULFILLED", "CANCELLED"].includes(mission.data.state),
-  );
+  const mission = useRemote<Mission>(`/missions/${missionId}`, true);
+  useMeta({ title: `Fixes${mission.data ? `, ${mission.data.title}` : ""}` });
+  const over = Boolean(mission.data && finished(mission.data.state));
   const {
-    data: proposals,
-    setData: setProposals,
+    data: fixes,
+    setData: setFixes,
     error: pollError,
-  } = usePolled<Proposal[]>(path, (items) => {
-    if (terminal) return null;
-    return items.length ? 5000 : 2000;
-  });
-  async function action(suffix: string, body: object) {
-    setBusy(true);
-    setActionError("");
-    try {
+  } = usePolled<Proposal[]>(path, (items) =>
+    over ? null : items.length ? 5000 : 2000,
+  );
+  const act = (suffix: string, body: object, done: string) =>
+    void run(async () => {
       await api(`${path}${suffix}`, "POST", body);
-      setProposals(await api<Proposal[]>(path));
+      setFixes(await api<Proposal[]>(path));
       mission.reload();
-    } catch (failure) {
-      setActionError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const error = actionError || pollError;
+    }, done);
   return (
-    <section className="grid gap-5 py-10">
-      <Link className="text-link" to={`/missions/${missionId}/twin`}>
-        Shopping Digital Twin
-      </Link>
-      <h1 className="nx-page-title">Mission recovery</h1>
-      <Feedback error={error || addresses.error || ""} />
-      {proposals ? (
-        proposals.length ? (
-          proposals.map((proposal) => (
-            <RecoveryCard
-              key={proposal.number}
-              proposal={proposal}
-              addresses={addresses.data ?? []}
-              busy={busy}
-              action={(suffix, body) => void action(suffix, body)}
-            />
-          ))
+    <section className="setups-page">
+      <SetupHead
+        id={missionId!}
+        name={mission.data?.title}
+        title="Fixes"
+        text="When a price or the stock changes, see what could replace it. You decide."
+      />
+      <Feedback
+        error={error || pollError || addresses.error || ""}
+        message={message}
+      />
+      {fixes ? (
+        fixes.length ? (
+          <div className="grid gap-6">
+            {fixes.map((proposal) => (
+              <Fix
+                key={proposal.number}
+                proposal={proposal}
+                addresses={addresses.data ?? []}
+                busy={busy}
+                act={act}
+              />
+            ))}
+          </div>
         ) : (
-          <p role="status">No recovery proposals have been generated.</p>
+          <EmptyState
+            title="Nothing needs fixing"
+            description="Fixes appear here once you have a plan and something about it changes."
+          />
         )
       ) : (
-        <p role="status">Loading recovery proposals…</p>
+        <Loading error="" retry={() => undefined} />
       )}
     </section>
   );

@@ -1,0 +1,846 @@
+@reference "./styles.css";
+
+/* The home page. The chapters are ordinary page content; `.live` adds the
+   stage behind them and the room to scroll between one chapter and the next. */
+
+.home {
+  overflow-x: clip;
+}
+.home > section:not(.tale) h2 {
+  font-size: clamp(2.2rem, 4.6vw, 3.9rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+
+/* ----- the stage ----- */
+.tale {
+  position: relative;
+  isolation: isolate;
+}
+.stage-track {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  background: linear-gradient(var(--sky) 40%, var(--low));
+  transition:
+    --sky 0.6s,
+    --low 0.6s;
+}
+.ready .stage {
+  transition: none;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tale:not(.ready) :is(canvas, .spots) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The hills sink until they are the edge of the desk. */
+.stage .hills {
+  height: 46svh;
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--flat, 0) * 34%))
+    scaleY(calc(1 - var(--flat, 0) * 0.94));
+  opacity: calc(1 - var(--flat, 0) * var(--flat, 0));
+}
+.tale:not(.live) .stage-track {
+  display: none;
+}
+
+/* ----- the chapters ----- */
+.chapters {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.chapter {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  gap: 0 clamp(1.5rem, 4vw, 4rem);
+  align-items: start;
+  width: min(100% - 4rem, 84rem);
+  min-height: 100svh;
+  margin-inline: auto;
+}
+.live .chapter:not(:last-child) {
+  margin-bottom: 85svh;
+}
+.live .chapter:first-child {
+  margin-bottom: 100svh;
+}
+.words {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  align-self: center;
+  pointer-events: auto;
+}
+.chapter:not(#light, #parcel) .words {
+  margin-block: 6rem 3rem;
+  padding: 1.75rem 1.75rem 2rem;
+  border-radius: 1.6rem;
+  background: var(--color-cream);
+  box-shadow: 0 0.4rem 0 rgb(48 20 45 / 0.14);
+}
+.chapter h2 {
+  font-size: clamp(2rem, 3.2vw, 2.9rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+.view {
+  height: calc(100svh - 6.25rem);
+  margin-top: 5.25rem;
+}
+.view img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.35s;
+}
+.ready .view img {
+  opacity: 0;
+}
+
+#light {
+  grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#light .view {
+  height: auto;
+  min-height: 0;
+  margin-top: 4.5rem;
+  align-self: stretch;
+}
+#light .view img {
+  position: absolute;
+  inset: auto;
+  width: auto;
+  height: calc(100svh - 14.6rem);
+  object-position: 50% 100%;
+}
+#light .words {
+  gap: 1.4rem;
+  padding-block: 6rem 2rem;
+}
+#light h1 {
+  font-size: clamp(2.5rem, 4.6vw, 4.1rem);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+#light .lead {
+  max-width: 34ch;
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+  font-weight: 560;
+  line-height: 1.4;
+}
+#light .search {
+  width: 100%;
+}
+.doors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* ----- the products on the desk ----- */
+.desk-shelf {
+  grid-column: 1 / -1;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding-block: 0.8rem;
+  background: var(--color-cream);
+  border-top: 0.7rem solid var(--color-ledge);
+  pointer-events: auto;
+}
+.desk-shelf .wrap {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(100% - 4rem, 84rem);
+}
+.desk-shelf .action {
+  flex-shrink: 0;
+}
+.shelf-track {
+  display: flex;
+  flex: 1;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 4.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.shelf-track li {
+  position: relative;
+  flex: 1 0 13.6rem;
+  scroll-snap-align: start;
+  border-radius: 1rem;
+}
+.shelf-track li.blank {
+  background: var(--color-shelf);
+}
+.shelf-track a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  height: 100%;
+  padding-right: 2.6rem;
+  line-height: 1.2;
+}
+.shelf-track b {
+  display: block;
+  font-weight: 660;
+}
+.shelf-track a:hover b {
+  text-decoration: underline;
+}
+.shelf-track .product-media {
+  flex-shrink: 0;
+  width: 4.75rem;
+  height: 4.75rem;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+}
+.shelf-track .add-one {
+  position: absolute;
+  right: 0;
+  top: calc(50% - 1.375rem);
+}
+.add-one {
+  color: var(--color-red);
+  background: none;
+}
+.add-one:hover {
+  background: var(--color-shelf);
+}
+
+/* ----- what each chapter offers ----- */
+.check {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  width: 100%;
+}
+.check a {
+  font-weight: 680;
+  text-decoration: underline;
+}
+.mini-list {
+  width: 100%;
+}
+.mini-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding-block: 0.35rem;
+  border-top: 2px dashed var(--color-line);
+}
+.mini-list li:first-child {
+  border-top: 0;
+}
+.mini-list a:hover {
+  text-decoration: underline;
+}
+#parcel .words {
+  align-self: start;
+  width: 100%;
+  margin-block: 6.5rem 3rem;
+}
+#parcel .receipt-slot {
+  justify-self: stretch;
+  background: var(--color-amber);
+}
+#parcel .receipt {
+  width: 100%;
+  margin-top: -1rem;
+}
+.receipt-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.3rem;
+  line-height: 1.2;
+}
+.receipt-lines small {
+  display: block;
+  color: var(--color-soft);
+}
+
+/* ----- labels in the scene ----- */
+.beads .skip {
+  position: absolute;
+  top: 5.2rem;
+  right: 1.1rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 1.4rem;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-size: 0.95rem;
+  font-weight: 640;
+}
+.spots {
+  position: absolute;
+  inset: 0;
+}
+.spot {
+  position: absolute;
+  left: -1.375rem;
+  top: -1.375rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.spot[data-seen] {
+  visibility: visible;
+  opacity: 1;
+}
+/* the dot on the thing itself */
+.spot:is(a, button) {
+  cursor: pointer;
+}
+.spot:is(a, button)::before {
+  content: "";
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: var(--color-red);
+  box-shadow: 0 1px 6px rgb(48 20 45 / 0.4);
+}
+.spot > span {
+  position: absolute;
+  bottom: 2.15rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgb(48 20 45 / 0.22);
+}
+.spot b {
+  display: none;
+  font-weight: 620;
+}
+.spot:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+.spot:is(:hover, :focus-visible) b {
+  display: block;
+}
+.spot:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.spot:focus-visible > span {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.lamp-switch > span {
+  bottom: auto;
+  left: 2.3rem;
+  transform: none;
+  padding: 0.5rem 0.95rem;
+  border-radius: 2rem;
+  background: var(--color-ink);
+  color: #fff;
+}
+.measure > span {
+  bottom: auto;
+  left: 2rem;
+  transform: none;
+  background: var(--color-ink);
+  color: #fff;
+}
+.measure.good > span {
+  background: var(--color-leaf);
+}
+.measure.bad > span {
+  background: var(--color-red);
+}
+.measure.below > span {
+  top: 1.9rem;
+}
+
+/* ----- the chapter beads, strung on the cord ----- */
+.beads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.beads a {
+  pointer-events: auto;
+}
+.beads ol {
+  position: absolute;
+  right: 1.1rem;
+  top: 50%;
+  translate: 0 -50%;
+}
+.beads ol::before {
+  content: "";
+  position: absolute;
+  inset: 1.375rem 1.21rem;
+  left: auto;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--color-cord);
+}
+.beads li a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.75rem;
+  height: 2.75rem;
+}
+.beads li a::after {
+  content: "";
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-inline: 0.92rem;
+  border: 3px solid var(--color-cord);
+  border-radius: 50%;
+  background: #fff;
+  transition: background-color 0.15s;
+}
+.beads [aria-current]::after {
+  background: var(--color-cord);
+}
+.beads li span {
+  padding: 0.25rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--color-ink);
+  color: #fff;
+  font-size: 0.95rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.beads li a:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+
+/* ----- still pictures, for reduced motion and browsers without 3D ----- */
+.tale:not(.live) .chapter {
+  width: 100%;
+  min-height: 0;
+  padding-inline: max(2rem, 50vw - 42rem);
+  background: linear-gradient(var(--sky) 40%, var(--low));
+}
+.tale:not(.live) #light {
+  min-height: 100svh;
+  padding-bottom: 0;
+}
+.tale:not(.live) .chapter:not(#light) .view {
+  position: sticky;
+  top: 6rem;
+  display: grid;
+  place-items: center;
+  height: auto;
+  margin-block: 6rem 3rem;
+}
+.tale:not(.live) .chapter:not(#light) img {
+  height: auto;
+  border-radius: 1.6rem;
+  background: var(--sky);
+}
+
+@media (max-width: 63.99rem) {
+  .chapter,
+  #light {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    width: min(100% - 2rem, 40rem);
+  }
+  .live .chapter:not(:last-child) {
+    margin-bottom: 55svh;
+  }
+  .chapter:not(#light) {
+    align-content: space-between;
+  }
+  .chapter:not(#light) .view {
+    order: -1;
+    height: 44svh;
+    margin-top: 4rem;
+  }
+  .chapter:not(#light, #parcel) .words {
+    margin-block: 1rem 5.5rem;
+    padding: 1.3rem 1.2rem 1.5rem;
+  }
+  #parcel .words {
+    margin-block: 1rem 5.5rem;
+  }
+  #light .words {
+    position: relative;
+    gap: 1rem;
+    padding-block: 1.2rem 1.4rem;
+  }
+  /* The desk stands behind a shelf, and the words are on its front. */
+  #light .words::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(50% - 50vw);
+    z-index: -1;
+    background: var(--color-cream);
+    border-top: 0.7rem solid var(--color-ledge);
+  }
+  .desk-shelf {
+    padding-block: 0 1.4rem;
+    border-top: 0;
+  }
+  .measure > span {
+    left: auto;
+    right: 0.4rem;
+    top: 2.4rem;
+  }
+  .measure.below > span {
+    top: 4.4rem;
+  }
+  #light h1 {
+    font-size: clamp(2.15rem, 9.4vw, 3.6rem);
+  }
+  #light .view {
+    order: -1;
+    height: clamp(12.5rem, 100svh - 33rem, 26rem);
+    margin-top: 3.75rem;
+  }
+  #light .view img {
+    position: static;
+    width: 100%;
+    height: 100%;
+  }
+  .doors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .doors > :last-child {
+    grid-column: 1 / -1;
+  }
+  .doors .secondary {
+    padding-inline: 0.6rem;
+  }
+  .desk-shelf .wrap {
+    flex-direction: column;
+    align-items: stretch;
+    width: calc(100% - 2rem);
+  }
+  .shelf-track li {
+    flex-basis: 15rem;
+  }
+  .beads {
+    display: none;
+  }
+  .search-large .search-go {
+    display: none;
+  }
+  .tale:not(.live) .chapter {
+    padding-inline: 1rem;
+  }
+  .tale:not(.live) .chapter:not(#light) .view {
+    position: static;
+    margin-block: 2rem 0;
+  }
+}
+@media (max-width: 63.99rem) and (min-width: 40rem) {
+  .doors {
+    display: flex;
+  }
+}
+
+/* ----- after the story ----- */
+.departments {
+  padding-block: clamp(3.5rem, 7vw, 6rem);
+}
+.departments .half + .half {
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+.half-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.6rem 2rem;
+}
+.departments .category-wall {
+  margin-top: 1.6rem;
+}
+.resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: 1.4rem 1.6rem;
+  margin-bottom: 3rem;
+  border-radius: 1.6rem;
+  background: #eae1f5;
+}
+
+/* ----- the tuner: a fan controller that sets a budget ----- */
+.tuner {
+  --top: #f1ecea;
+  --dark: #6e2436;
+  overflow: clip;
+  padding-block: clamp(3.5rem, 7vw, 6rem) 0;
+  background: linear-gradient(#f1ecea, #f6cdb9 34%);
+}
+.tuner .bubble {
+  @apply bg-white text-ink;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.4em;
+  margin: 2.2rem 0 1.6rem 1.5rem;
+  padding: 0.65em 1em 0.7em;
+  border-radius: 1.6rem 1.6rem 1.6rem 0.3rem;
+  font-size: clamp(1.35rem, 2.8vw, 2.2rem);
+  font-weight: 680;
+  line-height: 1.15;
+}
+.tuner .bubble a {
+  display: inline-block;
+  margin-top: 0.35em;
+  font-size: 1.1rem;
+}
+.console {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 9.5rem;
+  gap: 2.25rem;
+  align-items: center;
+  padding: 2rem 2.25rem 2.6rem;
+  border-radius: 2.6rem 2.6rem 1.4rem 1.4rem;
+  background:
+    linear-gradient(var(--color-red-light) 0.8rem, #0000 0),
+    linear-gradient(var(--color-plate) 0 0) 0 100% / 100% 34% no-repeat,
+    var(--color-red);
+  box-shadow: inset 0 -0.9rem 0 #d9b184;
+}
+.console::before,
+.console::after {
+  content: "";
+  position: absolute;
+  bottom: -0.8rem;
+  width: 4.5rem;
+  height: 0.8rem;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: var(--color-plum);
+}
+.console::before {
+  left: 4rem;
+}
+.console::after {
+  right: 4rem;
+}
+.console .fan {
+  display: block;
+  width: 100%;
+}
+.glass {
+  position: relative;
+  height: 12rem;
+  overflow: hidden;
+  border: 0.7rem solid var(--dark);
+  border-radius: 1.2rem;
+  background: var(--color-plate);
+}
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3rem;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+        90deg,
+        #0000 0 calc(100% / 12 - 1.5px),
+        var(--color-plum) 0 calc(100% / 12 + 1.5px),
+        #0000 0 calc(100% / 6)
+      )
+      bottom / 100% 100% no-repeat,
+    repeating-linear-gradient(
+        90deg,
+        #0000 0 calc(100% / 120 - 0.75px),
+        #3a103099 0 calc(100% / 120 + 0.75px),
+        #0000 0 calc(100% / 60)
+      )
+      bottom / 100% 45% no-repeat;
+}
+.glass ol {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  height: 100%;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-stretch: 88%;
+}
+.glass li {
+  padding-top: 1.6rem;
+}
+.glass li:nth-child(even) {
+  padding-top: 4.2rem;
+}
+.glass li.on {
+  color: var(--color-red-deep);
+}
+.needle {
+  position: absolute;
+  bottom: 0;
+  z-index: 1;
+  left: calc((var(--at) + 0.5) / 6 * 100%);
+  width: 5px;
+  height: 4.2rem;
+  margin-left: -2.5px;
+  border-radius: 3px 3px 0 0;
+  background: var(--color-red);
+}
+.glass input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.glass input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 12rem;
+}
+.glass:has(:focus-visible) {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}
+.knob {
+  position: relative;
+  width: 9.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  rotate: calc((var(--at) - 2.5) * 48deg);
+  background:
+    radial-gradient(
+      var(--color-red) 0 54%,
+      var(--color-red-light) 54.5% 57%,
+      #0000 57.5%
+    ),
+    repeating-conic-gradient(var(--dark) 0 6deg, #873f4f 0 12deg);
+  box-shadow: 0 0 0 0.5rem var(--color-plate);
+}
+.knob:active {
+  cursor: grabbing;
+}
+.knob::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 19%;
+  width: 0.8rem;
+  height: 2.2rem;
+  margin-left: -0.4rem;
+  border-radius: 1rem;
+  background: var(--color-plate);
+}
+.counter {
+  margin-top: -2.6rem;
+  padding-block: 6rem 4.5rem;
+  background: var(--color-shelf);
+  border-top: 0.7rem solid var(--color-ledge);
+}
+
+/* ----- what is real and what is not ----- */
+.honest {
+  --top: #fff3da;
+  background: linear-gradient(#fff3da, #f9cfb4);
+  padding-block: clamp(4rem, 9vw, 7rem);
+}
+.honest .wrap {
+  @apply grid items-center gap-x-16 gap-y-8 lg:grid-cols-2;
+}
+.honest img {
+  @apply w-full rounded-2xl;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.honest p {
+  max-width: 48ch;
+  font-size: 1.2rem;
+}
+
+@media (max-width: 1100px) {
+  .console {
+    grid-template-columns: 11rem minmax(0, 1fr) 7.5rem;
+    gap: 1.6rem;
+  }
+  .knob {
+    width: 7.5rem;
+  }
+}
+
+@media (max-width: 860px) {
+  .tuner .bubble {
+    margin-left: 0;
+  }
+  .console {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1.4rem;
+    padding: 1.75rem 1.25rem 2.2rem;
+    border-radius: 2rem 2rem 1.2rem 1.2rem;
+  }
+  .glass {
+    grid-area: 2 / 1 / 3 / 3;
+    height: 9rem;
+    border-width: 0.5rem;
+  }
+  .glass ol {
+    font-size: 0.98rem;
+    font-stretch: 80%;
+  }
+  .glass li {
+    padding-top: 0.9rem;
+  }
+  .glass li:nth-child(even) {
+    padding-top: 2.7rem;
+  }
+  .glass::after {
+    height: 2.3rem;
+  }
+  .needle {
+    height: 3.3rem;
+  }
+  .knob {
+    width: 84%;
+    justify-self: center;
+  }
+}

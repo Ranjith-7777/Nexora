@@ -19,6 +19,7 @@ from nexora.compatibility.models import (
 )
 from nexora.compatibility.schemas import (
     ChangeInput,
+    CheckInput,
     ConfigurationInput,
     OwnedInput,
     RoomConstraints,
@@ -29,7 +30,7 @@ def find_private(db: Session, table, owner: UUID, key: UUID, *, lock=False):
     statement = select(table).where(table.id == key, table.owner_id == owner)
     row = db.scalar(statement.with_for_update() if lock else statement)
     if row is None:
-        raise HTTPException(404, "Personal item or configuration not found")
+        raise HTTPException(404, "That item was not found in your account")
     return row
 
 
@@ -38,7 +39,7 @@ def canonical(db: Session, key: UUID):
         select(Product).where(Product.id == key, Product.status == "approved")
     )
     if product is None:
-        raise HTTPException(404, "Catalogue product not found")
+        raise HTTPException(404, "Product not found")
     return product_views(db, [product])[0]
 
 
@@ -100,7 +101,8 @@ def save_owned(
         is not None
     ):
         raise HTTPException(
-            409, "Remove the item from its configurations before changing category"
+            409,
+            "Take this item out of its room or PC before you change what kind of item it is",
         )
     if item is None:
         item = OwnedProduct(owner_id=owner)
@@ -159,7 +161,7 @@ def save_config(
 ):
     member_ids = {item.owned_product_id for item in data.items}
     if len(member_ids) != len(data.items):
-        raise HTTPException(422, "An owned product can only be added once")
+        raise HTTPException(422, "Each item can be added only once")
     items = db.scalars(
         select(OwnedProduct)
         .where(OwnedProduct.id.in_(member_ids), OwnedProduct.owner_id == owner)
@@ -167,9 +169,9 @@ def save_config(
         .with_for_update()
     ).all()
     if len(items) != len(member_ids):
-        raise HTTPException(404, "An owned member could not be found")
+        raise HTTPException(404, "One of these items is no longer in your account")
     if any(category_spec(item.category).domain != data.domain for item in items):
-        raise HTTPException(422, "Configuration members must belong to its domain")
+        raise HTTPException(422, "Furniture goes in a room, and PC parts go in a PC")
     if row is None:
         row = Configuration(owner_id=owner)
         db.add(row)
@@ -243,7 +245,7 @@ def configuration_report(db: Session, row: Configuration, items: list[Component]
 
 def save_relationship(db: Session, data):
     if data.source_id == data.target_id:
-        raise HTTPException(422, "Choose two different catalogue products")
+        raise HTTPException(422, "Choose two different products")
     source, target = data.source_id, data.target_id
     canonical(db, source)
     canonical(db, target)
@@ -347,7 +349,7 @@ def impact(db: Session, row: Configuration, data: ChangeInput):
     items = members(db, row)
     original = next((item for item in items if item.id == data.owned_product_id), None)
     if original is None:
-        raise HTTPException(404, "The changed product is not in the configuration")
+        raise HTTPException(404, "That item is not in this room or PC")
     changed = None
     if data.replacement_product_id:
         changed = catalogue_component(
@@ -394,4 +396,71 @@ def impact(db: Session, row: Configuration, data: ChangeInput):
         **replacement_candidates(
             db, row, items, original, graph.records(db, linked_products(current))
         ),
+    }
+
+
+def check_products(db: Session, data: CheckInput, owner: UUID | None) -> dict:
+    """Check PC parts against each other. Furniture has no pairwise fit rule."""
+    parts = [
+        catalogue_component(canonical(db, key))
+        for key in dict.fromkeys(data.product_ids)
+    ]
+    chosen = {part.id for part in parts}
+    parts = [part for part in parts if category_spec(part.category).domain == "pc"]
+    if data.include_owned and owner is not None and parts:
+        # A part being considered takes the place of an owned part of its kind.
+        replaced = {part.category for part in parts}
+        parts.extend(
+            owned_component(item)
+            for item in db.scalars(
+                select(OwnedProduct)
+                .where(OwnedProduct.owner_id == owner)
+                .order_by(OwnedProduct.name, OwnedProduct.id)
+            )
+            if category_spec(item.category).domain == "pc"
+            and item.category not in replaced
+        )
+    names = {part.id: part for part in parts}
+    report = evaluate(
+        "pc",
+        parts,
+        RoomConstraints(),
+        graph.records(db, linked_products(parts), outgoing=True),
+    )
+    # Missing parts of a full build are not a problem between these products.
+    findings = [
+        finding
+        for finding in report["findings"]
+        if len(finding.items) > 1 and chosen.intersection(finding.items)
+    ]
+    return {
+        "status": summary(findings) if findings else "not_checked",
+        "checked": [
+            {"id": part.id, "name": part.name, "owned": part.id not in chosen}
+            for part in parts
+        ],
+        "findings": [
+            {
+                "rule": finding.rule,
+                "status": finding.status,
+                "explanation": finding.explanation,
+                "items": [
+                    {
+                        "id": key,
+                        "name": names[key].name,
+                        "category": names[key].category,
+                        "values": finding.attributes.get(str(key), {}),
+                    }
+                    for key in finding.items
+                    if key in names
+                ],
+                "missing": finding.missing,
+            }
+            for finding in sorted(
+                findings,
+                key=lambda finding: ("incompatible", "unknown", "compatible").index(
+                    finding.status
+                ),
+            )
+        ],
     }

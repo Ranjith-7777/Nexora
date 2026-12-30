@@ -1,76 +1,502 @@
+@layer theme, base, components, shop, utilities;
 @import "tailwindcss";
+@import "./shop.css" layer(shop);
 
-:root {
-  --nx-font-heading:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter Variable",
-    "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --nx-font-body:
-    "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system,
-    BlinkMacSystemFont, sans-serif;
-  --nx-font-mono:
-    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    monospace;
+/* One palette for the scenery, the furniture and the interface. Tailwind's
+   default colours are cleared so a stray `bg-slate-50` fails visibly. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
 
-  --nx-bg-canvas: #f8fafc;
-  --nx-bg-surface: #ffffff;
-  --nx-bg-subtle: #f1f5f9;
-  --nx-border: #e2e8f0;
-  --nx-border-strong: #cbd5e1;
+  --color-ink: #30142d;
+  --color-plum: #30142d;
+  --color-soft: #5b4459;
+  --color-faint: #6c566b;
 
-  --nx-text-primary: #0f172a;
-  --nx-text-secondary: #475569;
-  --nx-text-muted: #64748b;
+  --color-cream: #fff9ef;
+  --color-plate: #ffe9a9;
+  --color-shelf: #f6e7cf;
+  --color-ledge: #dcb88f;
+  --color-line: #eee0ca;
+  --color-line-strong: #a58d7c;
 
-  --nx-accent: #4f46e5;
-  --nx-accent-hover: #4338ca;
-  --nx-accent-soft: #eef2ff;
+  --color-red: #a63721;
+  --color-red-light: #e58a70;
+  --color-red-deep: #862a18;
+  --color-red-dark: #641d0f;
 
-  --nx-success: #059669;
-  --nx-success-soft: #ecfdf5;
-  --nx-warning: #d97706;
-  --nx-warning-soft: #fffbeb;
-  --nx-danger: #dc2626;
-  --nx-danger-soft: #fef2f2;
-  --nx-info: #0284c7;
-  --nx-info-soft: #f0f9ff;
+  --color-cord: #d45b3d;
+  --color-mulberry: #642757;
+  --color-amber: #ffd486;
+  --color-stage: #f4f1ec;
 
-  --nx-radius-sm: 0.375rem;
-  --nx-radius-md: 0.5rem;
-  --nx-radius-lg: 0.75rem;
-  --nx-radius-xl: 1rem;
+  --color-blue: #304999;
+  --color-blue-deep: #1f3273;
+  --color-blue-soft: #e8ebfa;
+  --color-blue-line: #a9b5e4;
 
-  --nx-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --nx-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --color-leaf: #175747;
+  --color-leaf-soft: #e2f1e6;
+  --color-leaf-line: #9fccb4;
+  --color-marigold: #84500a;
+  --color-marigold-soft: #ffeec2;
+  --color-marigold-line: #edc66c;
+  --color-danger: #8f2a1c;
+  --color-danger-soft: #fde6de;
+  --color-danger-line: #e5a494;
+  --color-day: #27506c;
+  --color-day-soft: #e1edf4;
+  --color-day-line: #a5c4d8;
 
-  --nx-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --nx-duration: 180ms;
+  --font-sans: "Anek Latin Variable", "Anek Latin", system-ui, sans-serif;
+
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
+}
+
+/* The scenery's colours are registered so one time of day can fade into the next. */
+@property --sky {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #cfe0ec;
+}
+@property --low {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fdebcd;
+}
+@property --far {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #dfd8de;
+}
+@property --mid {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #dcc5d0;
+}
+@property --near {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c9acbf;
+}
+
+/* One room over a day. The shopper's place in the shop sets the light, and the
+   interface, the drawings and the 3D scene all read these values. */
+[data-scene="day"] {
+  --sky: #d9eaf4;
+  --low: #ffe9a9;
+  --far: #c9e0e2;
+  --mid: #b5d3c6;
+  --near: #9cc1ad;
+  --accent: #a63721;
+}
+[data-scene="pc"] {
+  --sky: #dadff8;
+  --low: #eef0fc;
+  --far: #c6cef3;
+  --mid: #aebaeb;
+  --near: #93a3e0;
+  --accent: #304999;
+}
+[data-scene="home"] {
+  --sky: #f8d6ba;
+  --low: #fdeedd;
+  --far: #ecd2ac;
+  --mid: #d3d3ad;
+  --near: #bbd4bb;
+  --accent: #a63721;
+}
+[data-scene="saved"] {
+  --sky: #eae1f5;
+  --low: #f8f3fc;
+  --far: #dccdec;
+  --mid: #ccb7e0;
+  --near: #b99fd1;
+  --accent: #642757;
+}
+[data-scene="basket"] {
+  --sky: #fff9ef;
+  --low: #fff9ef;
+  --far: #dcebdf;
+  --mid: #c2ddcb;
+  --near: #a5cbb5;
+  --accent: #175747;
+}
+[data-scene="closing"] {
+  --sky: #301b39;
+  --low: #5b3350;
+  --far: #3d2347;
+  --mid: #4a2b52;
+  --near: #5a3459;
+  --accent: #ffd486;
 }
 
 @layer base {
   html {
-    font-family: var(--nx-font-body);
+    color-scheme: light;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background: var(--nx-bg-canvas);
-    color: var(--nx-text-primary);
-    line-height: 1.55;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-size: 1.0625rem;
+    font-weight: 460;
+    line-height: 1.5;
   }
 
   h1,
   h2,
   h3,
   h4 {
-    font-family: var(--nx-font-heading);
-    color: var(--nx-text-primary);
-    letter-spacing: -0.025em;
+    color: var(--color-plum);
+    font-weight: 800;
+    font-stretch: 125%;
+    letter-spacing: -0.015em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-blue);
+    width: 1.1rem;
+    height: 1.1rem;
+    vertical-align: -0.15rem;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--color-red);
+    color: var(--color-white);
   }
 
   :focus-visible {
-    outline: 2px solid var(--nx-accent);
+    outline: 3px solid var(--color-ink);
     outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-white);
+  }
+}
+
+@layer components {
+  /* ----- shell ----- */
+  .wrap {
+    width: min(100% - 2rem, 80rem);
+    margin-inline: auto;
+  }
+
+  .workspace {
+    @apply relative isolate flex flex-1 flex-col;
+    background: var(--color-cream);
+  }
+
+  /* The strip of country behind every page title. */
+  .scene-band {
+    @apply pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden;
+    height: 13rem;
+    mask-image: linear-gradient(#000 55%, #0000);
+  }
+  /* Where objects stand on it, the strip ends in a shelf instead of fading. */
+  @media (min-width: 64rem) {
+    /* The title stands on the shelf; what follows starts below it. */
+    .workspace:has(.props)
+      :is(header.lead, .shop-head, section > .nx-page-title:first-child) {
+      min-height: 10rem;
+      max-width: none;
+      margin-bottom: 1.9rem;
+      padding-right: 22rem;
+      align-content: start;
+    }
+    .scene-band:has(.props) {
+      height: 12rem;
+      border-bottom: 0.7rem solid var(--color-ledge);
+      mask-image: none;
+    }
+  }
+  .scene-band .hills {
+    height: 8.5rem;
+    overflow: visible;
+    /* keeps small type over the nearest hill above 4.5:1 */
+    opacity: 0.55;
+  }
+  .scene-band .props {
+    @apply absolute hidden items-end gap-2 lg:flex;
+    right: max(1rem, 50% - 40rem);
+    bottom: 0;
+    transform: scale(0.72);
+    transform-origin: 100% 100%;
+  }
+
+  .hills {
+    @apply absolute bottom-0 left-0 w-full;
+  }
+  .hills .far {
+    fill: var(--far);
+  }
+  .hills .mid {
+    fill: var(--mid);
+  }
+  .hills .near {
+    fill: var(--near);
+  }
+
+  /* ----- type ----- */
+  .nx-page-title {
+    font-size: clamp(2.35rem, 5vw, 4.1rem);
+    line-height: 0.96;
+    letter-spacing: -0.03em;
+    color: var(--color-plum);
+    overflow-wrap: anywhere;
+  }
+
+  .nx-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-link {
+    @apply cursor-pointer text-blue underline disabled:opacity-50;
+    font-weight: 660;
+    text-decoration-color: var(--color-blue-line);
+    text-decoration-thickness: 2px;
+  }
+  .text-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* ----- surfaces: sheets of paper with a flat edge under them ----- */
+  .panel {
+    @apply flex flex-col items-start gap-4 rounded-2xl bg-white p-5 sm:p-6;
+    box-shadow: 0 0.35rem 0 var(--color-line);
+  }
+  a.panel {
+    transition: transform 0.15s;
+  }
+  a.panel:hover {
+    transform: translateY(-0.3rem);
+  }
+
+  .receipt {
+    --tooth: 9px;
+    @apply flex flex-col gap-4 bg-white px-6 pb-9 pt-7 text-ink;
+    -webkit-mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+        bottom / calc(2 * var(--tooth)) 51% repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
+    mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+        bottom / calc(2 * var(--tooth)) 51% repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
+  }
+  .receipt-slot {
+    @apply rounded-full;
+    height: 1.1rem;
+    margin-inline: -0.75rem;
+    margin-bottom: -0.55rem;
+    background: var(--color-blue-deep);
+  }
+  .receipt .spec-list > :is(div, li) {
+    border-bottom: 0;
+  }
+  .receipt .total {
+    @apply mt-2 border-t-2 border-dashed border-line-strong pt-4 text-xl text-ink;
+    font-weight: 800;
+    font-stretch: 112%;
+  }
+
+  /* ----- controls ----- */
+  .field {
+    @apply flex w-full flex-col gap-1.5 text-sm text-plum;
+    font-weight: 640;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    @apply min-h-11 w-full rounded-xl border-2 border-line-strong bg-white px-3 py-2 text-base text-ink placeholder:text-faint;
+    font-weight: 480;
+  }
+  .field input[type="file"]::file-selector-button {
+    @apply mr-3 cursor-pointer rounded-lg bg-blue-soft px-3 py-1 text-blue;
+    border: 0;
+    font-weight: 640;
+  }
+
+  .field input:hover,
+  .field select:hover,
+  .field textarea:hover {
+    @apply border-soft;
+  }
+
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    @apply border-blue;
+    outline: 3px solid var(--color-blue-line);
+    outline-offset: 0;
+    box-shadow: none;
+  }
+
+  .action,
+  .secondary,
+  .danger {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-center text-base disabled:cursor-not-allowed disabled:opacity-50;
+    font-weight: 680;
+    line-height: 1.2;
+  }
+  .action {
+    @apply bg-red text-white;
+    transition: background-color 0.15s;
+  }
+  .action:hover:not(:disabled) {
+    @apply bg-red-deep;
+  }
+  [data-scene="basket"] .action {
+    @apply bg-leaf;
+  }
+  [data-scene="basket"] .action:hover:not(:disabled) {
+    background: #0f4236;
+  }
+  .secondary {
+    @apply bg-white text-blue;
+    box-shadow: inset 0 0 0 2px var(--color-line);
+  }
+  .secondary:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  .danger {
+    @apply bg-white text-danger;
+    box-shadow: inset 0 0 0 2px var(--color-danger-line);
+  }
+  .danger:hover:not(:disabled) {
+    @apply bg-danger-soft;
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  :is(.action, .secondary, .danger):active:not(:disabled) {
+    transform: translateY(2px);
+  }
+  :is(.action, .secondary, .danger):focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  .feedback {
+    @apply mb-3 w-full bg-leaf-soft px-4 py-3 text-base text-leaf;
+    border-radius: 1.25rem 1.25rem 1.25rem 0.2rem;
+    font-weight: 620;
+  }
+  .feedback.error {
+    @apply bg-danger-soft text-danger;
+  }
+  .feedback.info {
+    @apply bg-day-soft text-day;
+  }
+
+  .nx-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs;
+    font-weight: 660;
+  }
+  .nx-badge-neutral {
+    @apply bg-shelf text-plum;
+  }
+  .nx-badge-accent {
+    @apply bg-blue-soft text-blue;
+  }
+  .nx-badge-success {
+    @apply bg-leaf-soft text-leaf;
+  }
+  .nx-badge-warning {
+    @apply bg-marigold-soft text-marigold;
+  }
+  .nx-badge-danger {
+    @apply bg-danger-soft text-danger;
+  }
+
+  .nx-skeleton {
+    @apply animate-pulse rounded-lg bg-line;
+  }
+
+  .nx-empty {
+    @apply flex w-full flex-col items-center justify-center gap-2 rounded-2xl bg-white px-6 py-12 text-center;
+    outline: 2px dashed var(--color-line-strong);
+    outline-offset: -0.6rem;
+  }
+
+  .detail-layout {
+    @apply grid items-start gap-8 lg:grid-cols-[1.05fr_0.95fr];
+  }
+  .detail-layout > *,
+  .shop-layout > * {
+    min-width: 0;
+  }
+  .spec-list > div,
+  .spec-list > li {
+    @apply flex justify-between gap-4 border-b-2 border-dashed border-line py-2.5 text-base;
+  }
+  .spec-list > :last-child {
+    border-bottom: 0;
+  }
+  .spec-list dd {
+    @apply text-right text-ink;
+    font-weight: 680;
+    font-variant-numeric: tabular-nums;
+  }
+  .offer-row {
+    @apply grid items-center gap-4 rounded-2xl bg-white p-5 sm:grid-cols-[minmax(0,1fr)_auto_auto];
+    box-shadow: 0 0.35rem 0 var(--color-line);
+  }
+  .platform-metrics {
+    @apply grid grid-cols-2 gap-3 sm:grid-cols-5;
+  }
+  .platform-metrics > div {
+    @apply rounded-2xl bg-white p-4;
+    box-shadow: 0 0.35rem 0 var(--color-line);
+  }
+  .platform-metrics dd {
+    @apply text-3xl text-plum;
+    font-weight: 800;
+    font-stretch: 125%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ----- illustrations that move ----- */
+  .fan-blades {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: fan-spin var(--fan, 9s) linear infinite;
+  }
+
+  .status-dot {
+    @apply size-2.5 rounded-full bg-marigold-line;
+  }
+  .status-dot.online {
+    @apply bg-leaf;
+  }
+  .status-dot.unavailable {
+    @apply bg-red;
+  }
+}
+
+@keyframes fan-spin {
+  to {
+    transform: rotate(1turn);
   }
 }
 
@@ -83,303 +509,4 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-@layer components {
-  .nx-page-title {
-    font-family: var(--nx-font-heading);
-    font-size: clamp(1.75rem, 2.5vw, 2.25rem);
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: -0.025em;
-    color: var(--nx-text-primary);
-  }
-
-  .nx-num {
-    font-variant-numeric: tabular-nums;
-  }
-
-  .nx-mono {
-    font-family: var(--nx-font-mono);
-  }
-
-  .panel {
-    @apply flex flex-col items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6;
-    box-shadow: var(--nx-shadow-sm);
-  }
-
-  .field {
-    @apply flex w-full flex-col gap-1.5 text-sm font-medium text-slate-700;
-  }
-
-  .field input,
-  .field select,
-  .field textarea {
-    @apply min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 placeholder:text-slate-400;
-    transition:
-      border-color var(--nx-duration) var(--nx-ease),
-      box-shadow var(--nx-duration) var(--nx-ease);
-  }
-
-  .field input:hover,
-  .field select:hover,
-  .field textarea:hover {
-    @apply border-slate-400;
-  }
-
-  .field input:focus,
-  .field select:focus,
-  .field textarea:focus {
-    @apply border-indigo-600 outline-none;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
-  }
-
-  .action {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50;
-    transition:
-      background-color var(--nx-duration) var(--nx-ease),
-      transform var(--nx-duration) var(--nx-ease);
-  }
-
-  .action:hover:not(:disabled) {
-    @apply bg-indigo-700;
-  }
-
-  .secondary {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 disabled:cursor-not-allowed disabled:opacity-50;
-    transition:
-      background-color var(--nx-duration) var(--nx-ease),
-      border-color var(--nx-duration) var(--nx-ease);
-  }
-
-  .secondary:hover:not(:disabled) {
-    @apply border-slate-400 bg-slate-50;
-  }
-
-  .danger {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-50;
-    transition:
-      background-color var(--nx-duration) var(--nx-ease),
-      border-color var(--nx-duration) var(--nx-ease);
-  }
-
-  .danger:hover:not(:disabled) {
-    @apply border-red-400 bg-red-50;
-  }
-
-  .text-link {
-    @apply font-semibold text-indigo-600 underline decoration-indigo-200 underline-offset-4 hover:text-indigo-700 hover:decoration-indigo-600 disabled:opacity-50;
-  }
-
-  .feedback {
-    @apply mb-3 w-full rounded-lg border border-emerald-200 border-l-4 border-l-emerald-600 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-950;
-  }
-
-  .feedback.error {
-    @apply border-red-200 border-l-red-600 bg-red-50 text-red-900;
-  }
-
-  .feedback.info {
-    @apply border-sky-200 border-l-sky-600 bg-sky-50 text-sky-950;
-  }
-
-  .nx-badge {
-    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold tracking-wide;
-  }
-
-  .nx-badge-neutral {
-    @apply bg-slate-100 text-slate-700;
-  }
-
-  .nx-badge-accent {
-    @apply bg-indigo-50 text-indigo-700;
-  }
-
-  .nx-badge-success {
-    @apply bg-emerald-50 text-emerald-700;
-  }
-
-  .nx-badge-warning {
-    @apply bg-amber-50 text-amber-800;
-  }
-
-  .nx-badge-danger {
-    @apply bg-red-50 text-red-700;
-  }
-
-  .nx-table-wrap {
-    @apply w-full overflow-x-auto rounded-xl border border-slate-200 bg-white;
-  }
-
-  .nx-table {
-    @apply w-full border-collapse text-left text-sm;
-  }
-
-  .nx-table th {
-    @apply border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500;
-  }
-
-  .nx-table td {
-    @apply border-b border-slate-100 px-4 py-3 text-slate-800;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .nx-skeleton {
-    @apply animate-pulse rounded-lg bg-slate-200/80;
-  }
-
-  .nx-empty {
-    @apply flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center;
-  }
-
-  .store-header {
-    @apply sticky top-0 z-30 -mx-4 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:-mx-8 sm:px-8;
-  }
-
-  .brand {
-    @apply inline-flex shrink-0 items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900;
-    font-family: var(--nx-font-heading);
-  }
-
-  .brand-mark {
-    @apply grid size-8 place-items-center rounded-lg bg-indigo-600 text-base font-bold text-white;
-  }
-
-  .header-link {
-    @apply inline-flex items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900;
-    transition:
-      background-color var(--nx-duration) var(--nx-ease),
-      color var(--nx-duration) var(--nx-ease);
-  }
-
-  .header-link[aria-current="page"] {
-    @apply bg-indigo-50 font-semibold text-indigo-700;
-  }
-
-  /* Storefront, catalogue & product detail */
-  .shop-hero {
-    @apply grid overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 text-white shadow-sm lg:grid-cols-[1.1fr_0.9fr];
-  }
-  .hero-copy {
-    @apply flex flex-col justify-center p-6 sm:p-10 xl:p-14;
-  }
-  .hero-image {
-    @apply h-64 w-full object-cover sm:h-80 lg:h-full;
-    background: #1e293b;
-  }
-  .hero-search {
-    @apply flex items-center gap-2 rounded-xl bg-white p-1.5 text-slate-900 shadow-sm;
-  }
-  .hero-search input {
-    @apply min-w-0 flex-1 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none;
-  }
-  .hero-search button {
-    @apply rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700;
-  }
-  .domain-grid {
-    @apply grid gap-4 sm:grid-cols-2;
-  }
-  .domain-tile {
-    @apply flex min-h-20 items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-lg font-semibold text-slate-900 hover:border-indigo-300 hover:bg-indigo-50/40 sm:px-6 sm:text-xl;
-    font-family: var(--nx-font-heading);
-    box-shadow: var(--nx-shadow-sm);
-    transition:
-      border-color var(--nx-duration) var(--nx-ease),
-      background-color var(--nx-duration) var(--nx-ease),
-      box-shadow var(--nx-duration) var(--nx-ease);
-  }
-  .domain-tile:hover {
-    box-shadow: var(--nx-shadow-md);
-  }
-  .domain-home {
-    @apply bg-white;
-  }
-  .catalog-grid {
-    @apply grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4;
-  }
-  .product-card {
-    @apply flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white hover:border-indigo-300;
-    box-shadow: var(--nx-shadow-sm);
-    transition:
-      border-color var(--nx-duration) var(--nx-ease),
-      box-shadow var(--nx-duration) var(--nx-ease),
-      transform var(--nx-duration) var(--nx-ease);
-  }
-  .product-card:hover {
-    box-shadow: var(--nx-shadow-md);
-    transform: translateY(-1px);
-  }
-  .product-media {
-    @apply relative grid min-h-32 place-items-center overflow-hidden bg-slate-100;
-    aspect-ratio: 4 / 3;
-  }
-  .product-media img {
-    @apply absolute inset-0 h-full w-full object-cover;
-    transition: transform var(--nx-duration) var(--nx-ease);
-  }
-  .product-card:hover .product-media img {
-    transform: scale(1.02);
-  }
-  .media-pc {
-    @apply bg-slate-100;
-  }
-  .media-home {
-    @apply bg-slate-100;
-  }
-  .placeholder {
-    @apply grid justify-items-center gap-2 px-2 py-3 text-center text-xs text-slate-600;
-  }
-  .placeholder-mark {
-    @apply text-4xl leading-none sm:text-5xl;
-  }
-  .shop-layout {
-    @apply grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)];
-  }
-  .catalog-filters {
-    @apply gap-3.5 rounded-xl lg:sticky lg:top-20;
-  }
-  .detail-layout {
-    @apply grid items-start gap-8 lg:grid-cols-[1.05fr_0.95fr];
-  }
-  .detail-layout > div > .product-media {
-    @apply rounded-2xl border border-slate-200;
-  }
-  .spec-list > div,
-  .spec-list > li {
-    @apply flex justify-between gap-4 border-b border-slate-200 py-2.5 text-sm;
-  }
-  .spec-list dd {
-    @apply text-right font-semibold text-slate-900;
-    font-variant-numeric: tabular-nums;
-  }
-  .offer-row {
-    @apply grid items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:p-5;
-    box-shadow: var(--nx-shadow-sm);
-  }
-  .platform-metrics {
-    @apply grid grid-cols-2 gap-3 sm:grid-cols-5;
-  }
-  .platform-metrics > div {
-    @apply rounded-xl border border-slate-200 bg-white p-3.5;
-  }
-  .platform-metrics dd {
-    @apply text-2xl font-bold text-slate-900;
-    font-family: var(--nx-font-heading);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.status-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background: var(--nx-warning);
-}
-
-.status-dot.online {
-  background: var(--nx-success);
-}
-
-.status-dot.unavailable {
-  background: var(--nx-danger);
 }

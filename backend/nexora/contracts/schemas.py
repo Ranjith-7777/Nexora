@@ -60,13 +60,13 @@ class ContractInput(Input):
     @model_validator(mode="after")
     def valid(self):
         if self.expires_at.tzinfo is None or self.expires_at <= datetime.now(UTC):
-            raise ValueError("Choose a future expiry with a timezone")
+            raise ValueError("Choose a time in the future")
         brands = {}
         for rule in self.rules:
             if isinstance(rule, BrandRule):
                 brand = rule.manufacturer.casefold()
                 if rule.slot in brands and brand != brands[rule.slot]:
-                    raise ValueError("Conflicting preferred brands for one requirement")
+                    raise ValueError("One item cannot have two preferred brands")
                 brands[rule.slot] = brand
         return self
 

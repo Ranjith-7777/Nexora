@@ -32,17 +32,17 @@ def find(db, mission, number):
         )
     )
     if row is None:
-        raise HTTPException(404, "Shopping contract not found")
+        raise HTTPException(404, "Rule not found")
     return row
 
 
 def create(db, mission, data):
     if mission.state in {"CANCELLED", "FULFILLED"}:
-        raise HTTPException(
-            409, "A completed mission cannot have a new purchase contract"
-        )
+        raise HTTPException(409, "This setup is finished, so it cannot have new rules")
     if data.spending_limit > mission.budget:
-        raise HTTPException(422, "Contract spending limit exceeds the mission budget")
+        raise HTTPException(
+            422, "The spending limit is higher than the budget of this setup"
+        )
     previous = records(db, mission)
     row = Contract(
         mission_id=mission.id,
@@ -62,9 +62,9 @@ def create(db, mission, data):
 def authorize(db, mission, row, data):
     now = datetime.now(UTC)
     if row.state != "draft" or row.expires_at <= now:
-        raise HTTPException(409, "Only an unexpired draft contract may be authorized")
+        raise HTTPException(409, "Only a draft that has not expired can be switched on")
     if mission.state != "APPROVED" or mission.approved_version != data.bundle_version:
-        raise HTTPException(409, "Authorize the currently approved mission bundle")
+        raise HTTPException(409, "Switch this on for the plan you approved")
     version = missions.version_for(db, mission, data.bundle_version)
     bundle = version.snapshot["bundle"]
     listings = {line["listing_id"] for line in bundle["lines"]}
@@ -75,18 +75,18 @@ def authorize(db, mission, row, data):
             and rule["listing_id"] not in listings
         ):
             raise HTTPException(
-                422, "A contract rule must reference an offer in the approved bundle"
+                422, "Each condition must be about something in the approved plan"
             )
         if rule["kind"] == "preferred_brand" and rule["slot"] not in slots:
             raise HTTPException(
-                422, "A brand rule must reference an approved requirement"
+                422, "Choose an item from the approved plan for the brand condition"
             )
     if row.mode == "simulate_purchase":
         from nexora.sourcing.service import requires_orchestration
 
         if requires_orchestration(db, mission, data.bundle_version):
             raise HTTPException(
-                409, "Accepted seller compositions require coordinated checkout"
+                409, "Seller quotes are ordered from the Ask sellers page"
             )
         address = db.scalar(
             select(Address).where(
@@ -95,10 +95,10 @@ def authorize(db, mission, row, data):
         )
         if address is None:
             raise HTTPException(
-                422, "Select your delivery address for authorized simulated purchases"
+                422, "Choose a delivery address for the simulated order"
             )
         if not bundle["lines"]:
-            raise HTTPException(409, "The bundle does not require a purchase")
+            raise HTTPException(409, "There is nothing to buy in this plan")
     for old in records(db, mission):
         if old.state == "active":
             old.state = "revoked"
@@ -130,7 +130,7 @@ def authorize(db, mission, row, data):
 
 def revoke(db, mission, row):
     if row.state not in {"draft", "active"}:
-        raise HTTPException(409, "This contract cannot be revoked")
+        raise HTTPException(409, "This rule is already finished or switched off")
     row.state = "revoked"
     missions.event(db, mission, "ContractRevoked", {"contract_version": row.version})
 
@@ -171,7 +171,7 @@ def inspect(db, mission, row, snapshot):
     check(
         "expiry",
         row.expires_at > instant,
-        "Contract authorization has not expired.",
+        "The rule has not expired.",
         row.expires_at,
     )
     check(
@@ -179,7 +179,7 @@ def inspect(db, mission, row, snapshot):
         mission.state == "APPROVED"
         and bound == mission.approved_version
         and bound is not None,
-        "A current explicitly approved bundle is required.",
+        "You have approved a plan, and it is still the current one.",
         bound,
     )
     check(
@@ -188,20 +188,20 @@ def inspect(db, mission, row, snapshot):
             snapshot["compatibility"]
             and snapshot["compatibility"]["status"] == "compatible"
         ),
-        "The currently observed bundle must remain verified compatible.",
+        "The items are still confirmed to work together.",
     )
     check(
         "budget",
         total <= row.spending_limit
         and total <= Decimal(snapshot["budget"]["remaining"]),
-        "The current expenditure must fit the contract and remaining mission limits.",
+        "Today's prices stay within the limit of this rule and the budget.",
         str(total),
     )
     check(
         "mission_deadline",
         missions.today() + timedelta(days=days) <= deadline
         and deadline > missions.today(),
-        "Current seller estimates must fit the mission deadline.",
+        "Everything can still arrive by your date.",
     )
     for key, item in offers.items():
         offer = item.get("observation")
@@ -220,7 +220,7 @@ def inspect(db, mission, row, snapshot):
                 and offer["unit_price"] == planned["unit_price"]
                 and offer["delivery_days"] == planned["delivery_days"]
             ),
-            "Approved offer price, delivery and stock must still match the binding approval.",
+            "Prices, delivery and stock are the same as when you approved the plan.",
             key,
         )
     for payload in row.rules:
@@ -232,7 +232,7 @@ def inspect(db, mission, row, snapshot):
             check(
                 kind,
                 price is not None and price <= Decimal(payload["maximum"]),
-                "Observed unit price must be within the target.",
+                "The price is at or below your target.",
                 str(price) if price is not None else None,
             )
         elif kind == "dependency_reserved":
@@ -245,7 +245,7 @@ def inspect(db, mission, row, snapshot):
             check(
                 kind,
                 quantity >= payload["quantity"],
-                "The required customer-owned reservation must be active.",
+                "Stock is being held for you.",
                 quantity,
             )
         elif kind == "delivery_by":
@@ -255,14 +255,14 @@ def inspect(db, mission, row, snapshot):
                 kind,
                 missions.today() + timedelta(days=days)
                 <= date.fromisoformat(payload["date"]),
-                "Current delivery estimate must meet the contract date.",
+                "Everything can arrive by the date in this condition.",
                 days,
             )
         elif kind == "spend_cap":
             check(
                 kind,
                 total <= Decimal(payload["maximum"]),
-                "The expenditure must satisfy the additional cap.",
+                "The total is within this extra limit.",
                 str(total),
             )
         elif kind == "preferred_brand":
@@ -276,14 +276,14 @@ def inspect(db, mission, row, snapshot):
             check(
                 kind,
                 bool(actual and text(actual) == text(payload["manufacturer"])),
-                "Preferred brand must match; otherwise customer review is required.",
+                "The item is from the brand you prefer.",
                 actual,
             )
     if not offers:
         check(
             "purchase_required",
             False,
-            "No outstanding approved seller offer is present.",
+            "There is still something left to buy.",
         )
     return jsonable_encoder(
         {

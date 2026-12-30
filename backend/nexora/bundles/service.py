@@ -262,19 +262,20 @@ def optimize(
 ):
     started = perf_counter()
     if any(category_spec(slot.category).domain != data.domain for slot in data.slots):
-        raise HTTPException(422, "Bundle slots must belong to the selected domain")
+        raise HTTPException(422, "Every item must belong to the chosen kind of setup")
     room = data.room
     retained = list(fixed_components)
     if data.configuration_id:
         saved = find_private(db, Configuration, owner, data.configuration_id)
         if saved.domain != data.domain:
             raise HTTPException(
-                422, "The saved configuration belongs to a different domain"
+                422, "The saved room or PC does not match the kind of setup"
             )
         existing = members(db, saved)
         if not data.replace_owned_product_ids <= {item.id for item in existing}:
             raise HTTPException(
-                404, "An item marked for replacement is missing from the configuration"
+                404,
+                "An item you wanted to replace is no longer in the saved room or PC",
             )
         retained.extend(
             item for item in existing if item.id not in data.replace_owned_product_ids
@@ -282,7 +283,7 @@ def optimize(
         room = room or RoomConstraints(**saved.requirements)
     room = room or RoomConstraints()
     if len(retained) + len(data.slots) > 30:
-        raise HTTPException(422, "Bundles support at most 30 total products")
+        raise HTTPException(422, "A setup can hold at most 30 products")
 
     categories = {slot.category for slot in data.slots}
     listing_allowlist = (
@@ -407,20 +408,20 @@ def optimize(
         relaxations = []
     else:
         relaxations = [
-            "Check live stock and locked products for slots without eligible offers."
+            "Nothing in stock matches one of the items. Loosen what it must be, or unlock it."
             for slot in availability
             if not slot["candidates"]
         ][:1]
         if diagnostics["missing_specifications"]:
             relaxations.append(
-                "Supply missing compatibility specifications or choose documented parts."
+                "Some sizes or details are not published. Choose items with full details."
             )
         if diagnostics["frequent_conflicts"]:
             relaxations.append(
-                "Change an incompatible part, placement or hard requirement."
+                "Some items clash. Change one of them, where it stands, or what it must be."
             )
         relaxations.append(
-            "If acceptable, review the spend cap, delivery deadline and seller restrictions."
+            "Raise the budget, allow a later delivery date, or allow more sellers."
         )
     return {
         "status": status,

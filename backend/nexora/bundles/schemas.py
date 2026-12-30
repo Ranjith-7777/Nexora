@@ -47,11 +47,33 @@ class OptimizationInput(Input):
     @model_validator(mode="after")
     def valid_scope(self):
         if self.configuration_id is None and not self.slots:
-            raise ValueError("Choose a saved configuration or add a bundle item")
+            raise ValueError("Add at least one item, or start from a saved room or PC")
         if self.replace_owned_product_ids and self.configuration_id is None:
             raise ValueError(
-                "Select the saved configuration containing the items to replace"
+                "Choose the saved room or PC that holds the items to replace"
             )
         if self.room and self.domain != "home":
-            raise ValueError("Room requirements apply only to furnishings")
+            raise ValueError("Room sizes apply only to furniture")
+        return self
+
+
+class PreviewItem(Input):
+    category: Key
+    product_id: UUID | None = None
+    prefer: Attributes = Field(default_factory=dict)
+    must_match: Attributes = Field(default_factory=dict)
+
+
+class PreviewInput(Input):
+    budget: Annotated[
+        Decimal, Field(ge=0, le=1_000_000_000, decimal_places=2, allow_inf_nan=False)
+    ]
+    items: list[PreviewItem] = Field(min_length=1, max_length=12)
+    max_delivery_days: Annotated[int, Field(ge=1, le=60)] = 60
+    priority: Literal["price", "delivery", "quality", "preferences"] = "price"
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if len({item.category for item in self.items}) != len(self.items):
+            raise ValueError("Choose each kind of item once")
         return self

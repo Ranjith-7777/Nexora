@@ -362,12 +362,24 @@ async def test_auth_rate_limits_and_authorization_boundaries(clients, test_engin
         assert limited_reg.status_code == 429
         assert "Retry-After" in limited_reg.headers
 
-        assert (await client.post("/api/v1/auth/refresh")).status_code == 401
-        assert (await client.post("/api/v1/auth/refresh")).status_code == 401
-        assert (await client.post("/api/v1/auth/refresh")).status_code == 429
+        # Visitors without a session share an address with others, so they must not
+        # use up its attempts. Guessing a session is still limited.
+        for _ in range(3):
+            assert (await client.post("/api/v1/auth/refresh")).status_code == 401
+        guess = {"Cookie": f"{REFRESH_COOKIE}=guess"}
+        for expected in (401, 401, 429):
+            answer = await client.post("/api/v1/auth/refresh", headers=guess)
+            assert answer.status_code == expected
+        session = await client.get("/api/v1/auth/session")
+        assert session.json() == {"user": None, "renewable": False}
+        session = await client.get("/api/v1/auth/session", headers=guess)
+        assert session.json() == {"user": None, "renewable": True}
 
         # Authorization & CSRF header boundaries.
         assert (await login(client, "r1@example.com")).status_code == 200
+        session = (await client.get("/api/v1/auth/session")).json()
+        assert session["user"]["email"] == "r1@example.com"
+        assert session["renewable"] is False
         assert (await client.get("/api/v1/admin/twin-events")).status_code == 403
         assert (await client.get("/api/v1/seller/sourcing")).status_code == 403
         no_header = await client.post(

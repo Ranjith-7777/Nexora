@@ -1,21 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const origin = process.env.NEXORA_E2E_ORIGIN!;
-const headers = { Origin: origin, "X-Nexora-Request": "1" };
-
-async function login(page: Page, role: string) {
-  await page.goto("/login");
-  await page
-    .getByLabel("Email", { exact: true })
-    .fill(`${role}-e2e@example.com`);
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(process.env.NEXORA_E2E_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your dashboard" }),
-  ).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { dayFromNow, headers, origin, signIn, testAddress } from "./shop";
 
 test("a customer versions, approves, purchases and fulfills a shopping mission", async ({
   page,
@@ -24,8 +8,8 @@ test("a customer versions, approves, purchases and fulfills a shopping mission",
   const seller = await browser.newPage({ baseURL: origin });
   const admin = await browser.newPage({ baseURL: origin });
   try {
-    await login(seller, "seller");
-    await login(admin, "admin");
+    await signIn(seller, "seller");
+    await signIn(admin, "admin");
     const created = await seller.request.post("/api/v1/seller/products", {
       headers,
       data: {
@@ -71,124 +55,97 @@ test("a customer versions, approves, purchases and fulfills a shopping mission",
       ).ok(),
     ).toBeTruthy();
 
-    await login(page, "buyer");
+    await signIn(page, "buyer");
     expect(
       (
         await page.request.post("/api/v1/account/addresses", {
           headers,
-          data: {
-            recipient: "Mission Recipient",
-            line1: "123 Test Street",
-            city: "Kochi",
-            postal_code: "682001",
-            country_code: "IN",
-          },
+          data: testAddress("Mission Recipient", "123 Test Street"),
         })
       ).status(),
     ).toBe(201);
+    await page.goto("/missions");
+    await page.getByRole("link", { name: "Start a setup" }).first().click();
     await page
-      .getByRole("link", { name: "Shopping Missions", exact: true })
-      .click();
+      .getByLabel("Name", { exact: true })
+      .fill("Workspace reading corner");
     await page
-      .getByRole("link", { name: "Create mission", exact: true })
-      .click();
-    await page.getByLabel("Mission title").fill("Workspace reading mission");
-    await page
-      .getByLabel("Original shopping goal")
+      .getByLabel("What do you want to end up with?")
       .fill("Find a comfortable reading chair for my room.");
-    await page.getByLabel("Authorized budget (INR)").fill("3000");
-    const deadline = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-    await page.getByLabel("Delivery deadline").fill(deadline);
+    await page.getByLabel("Budget (₹)").fill("3,000");
     await page
-      .getByLabel("Reference image (optional)")
+      .getByLabel("Everything delivered by")
+      .fill(dayFromNow(14).slice(0, 10));
+    await page
+      .getByLabel("A photo of the look you want (optional)")
       .setInputFiles("public/demo/references/chairs-02.jpg");
+    await page.getByRole("button", { name: "Next: the items" }).click();
+    await page.getByRole("button", { name: "Chair", exact: true }).click();
+    await page.getByLabel("Width (cm)", { exact: true }).fill("440");
+    await page.getByLabel("Depth (cm)", { exact: true }).fill("370");
+    await page.getByLabel("Height (cm)", { exact: true }).fill("270");
     await page
-      .getByRole("button", { name: "Continue to requirements" })
+      .getByRole("button", { name: /Say what it should be like/ })
       .click();
     await page
-      .getByText("Structured requirements and preferences", { exact: true })
-      .click();
+      .getByLabel("Detail 1 of the chair", { exact: true })
+      .selectOption("material");
     await page
-      .getByRole("button", { name: "Add requirement", exact: true })
-      .click();
-    await page
-      .getByRole("combobox", { name: "Category for requirement 1" })
-      .selectOption("chairs");
-    await page.getByLabel("width cm", { exact: true }).fill("440");
-    await page.getByLabel("depth cm", { exact: true }).fill("370");
-    await page.getByLabel("height cm", { exact: true }).fill("270");
-    await page
-      .getByLabel("Hard attributes for requirement 1")
-      .fill("material=Mission fixture cedar");
-    await page
-      .getByText("Placement for requirement 1", { exact: true })
-      .click();
-    await page.getByLabel("x cm for requirement 1", { exact: true }).fill("10");
-    await page.getByLabel("y cm for requirement 1", { exact: true }).fill("10");
-    await page
-      .getByRole("button", { name: "Create mission", exact: true })
-      .click();
+      .getByLabel("Value 1 of the chair", { exact: true })
+      .selectOption("Mission fixture cedar");
+    // The floor plan can be worked with the keyboard alone.
+    const piece = page.getByRole("button", { name: /^Chair, \d+ by \d+ cm/ });
+    await piece.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    await expect(piece).toHaveAccessibleName(
+      /5 cm from the left, 5 cm from the back/,
+    );
+    await page.getByRole("button", { name: "Save setup" }).click();
     await expect(
-      page.getByRole("heading", {
-        name: "Workspace reading mission",
-        exact: true,
-      }),
+      page.getByRole("heading", { name: "Workspace reading corner" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Reference image evidence" }),
+      page.getByRole("heading", { name: "Your photo" }),
     ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Generate shopping plan", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Make a plan" }).click();
     await expect(
-      page.getByRole("heading", { name: "Bundle version 1", exact: true }),
+      page.getByRole("button", { name: "Approve this plan" }),
     ).toBeVisible();
     await page
-      .getByLabel("Reason for planning (optional)")
+      .getByLabel("Note for this version (optional)")
       .fill("Confirm the workspace offer");
+    await page.getByRole("button", { name: "Make the plan again" }).click();
+
+    const versions = page.getByRole("link", { name: "Versions", exact: true });
+    await expect(page.getByText("Confirm the workspace offer")).toBeVisible();
+    await versions.click();
+    await expect(page.getByText(/^Version 2, current/)).toBeVisible();
+    await page.getByRole("button", { name: /^Compare version 1/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Version 1 against version 2" }),
+    ).toBeVisible();
+    const story = page.getByRole("slider");
+    await story.press("Home");
+    await expect(story).toHaveAttribute("aria-valuetext", /^Setup started/);
+    await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /^Go back to this/ }).click();
     await page
-      .getByRole("button", { name: "Regenerate plan", exact: true })
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Go back/ })
       .click();
+    await page.goto(page.url().replace(/\/history$/, ""));
     await expect(
-      page.getByRole("heading", { name: "Bundle version 2", exact: true }),
+      page.getByText("Draft", { exact: true }).first(),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Make the plan again" }).click();
+    await page.getByRole("button", { name: "Approve this plan" }).click();
+    await page
+      .getByRole("combobox", { name: "Deliver to" })
+      .selectOption({ index: 0 });
+    await page.getByRole("button", { name: "Place simulated order" }).click();
     await expect(
-      page.getByRole("heading", { name: "Bundle version 1", exact: true }),
-    ).toBeVisible();
-    await page.getByRole("link", { name: "Shopping Time Machine" }).click();
-    await page
-      .getByRole("combobox", { name: "Replay through event" })
-      .selectOption("1");
-    await expect(
-      page.getByRole("status").filter({ hasText: "DRAFT · Revision 1" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Compare versions" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Changes from version 1 to 2" }),
-    ).toBeVisible();
-    await page
-      .getByRole("combobox", { name: "Version to restore" })
-      .selectOption("1");
-    await page.getByRole("button", { name: "Restore as a new draft" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: /^DRAFT/ }),
-    ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Regenerate plan", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Approve bundle version 3", exact: true })
-      .click();
-    await page
-      .getByRole("combobox", { name: "Delivery address", exact: true })
-      .selectOption({ label: "Mission Recipient · 123 Test Street, Kochi" });
-    await page
-      .getByRole("button", { name: "Place simulated orders", exact: true })
-      .click();
-    await expect(
-      page.getByRole("status").filter({ hasText: "PURCHASING" }),
+      page.getByRole("heading", { name: "On its way" }),
     ).toBeVisible();
     const id = new URL(page.url()).pathname.split("/").at(-1);
     const mission = await (
@@ -217,27 +174,19 @@ test("a customer versions, approves, purchases and fulfills a shopping mission",
         })
       ).ok(),
     ).toBeTruthy();
-    await page
-      .getByRole("button", { name: "Refresh fulfillment", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Check for news" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "FULFILLED" }),
+      page.getByRole("heading", { name: "Everything is in place" }),
     ).toBeVisible();
+    await page.getByRole("link", { name: "Right now", exact: true }).click();
+    await expect(page.getByText("Delivered", { exact: true })).not.toHaveCount(
+      0,
+      { timeout: 15000 },
+    );
+    await expect(page.getByRole("heading", { name: "The room" })).toBeVisible();
     await expect(
-      page.getByText("Mission Completed", { exact: true }),
+      page.getByRole("button", { name: /^Mission Workspace Chair, 54 by 50/ }),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Shopping Digital Twin" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Shopping Digital Twin" }),
-    ).toBeVisible();
-    await expect(page.getByText(/FULFILLED · Mission revision/)).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(
-      page.getByRole("heading", { name: "Measured room layout" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: /Mission Workspace Chair/ }).click();
-    await expect(page.getByText("width cm", { exact: true })).toBeVisible();
   } finally {
     await seller.close();
     await admin.close();

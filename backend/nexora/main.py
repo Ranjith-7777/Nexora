@@ -6,11 +6,12 @@ from time import perf_counter
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import sessionmaker
 
 from nexora.api.errors import register_error_handlers
-from nexora.api.health import router
+from nexora.api.health import router, storefront
 from nexora.bundles.api import router as bundles_router
 from nexora.catalog.api import router as catalog_router
 from nexora.commerce.api import router as commerce_router
@@ -20,6 +21,7 @@ from nexora.core.config import Settings
 from nexora.core.logging import configure_logging, request_id_var
 from nexora.core.metrics import MetricsRegistry
 from nexora.db.session import database_engine
+from nexora.engagement.api import router as engagement_router
 from nexora.identity.api import router as identity_router
 from nexora.identity.throttle import (
     DistributedThrottle,
@@ -33,8 +35,10 @@ from nexora.missions.api import router as mission_router
 from nexora.recovery.api import demo_router
 from nexora.recovery.api import router as recovery_router
 from nexora.sourcing.api import router as sourcing_router
+from nexora.support.api import router as support_router
 from nexora.twins.api import admin_router as twin_admin_router
 from nexora.twins.api import router as twin_router
+from nexora.twins.inline import InlineTwinWorker
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +91,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redis_client=redis_client,
         message="Too many session refresh attempts; retry shortly",
     )
+    app.state.recovery_throttle = DistributedThrottle(
+        "recovery",
+        attempts=10,
+        window_seconds=300,
+        redis_client=redis_client,
+        message="Too many password attempts; retry in a few minutes",
+    )
+    app.state.support_throttle = DistributedThrottle(
+        "support",
+        attempts=10,
+        window_seconds=60,
+        redis_client=redis_client,
+        message="Too many messages; retry shortly",
+    )
     app.state.intelligence_throttle = DistributedThrottle(
         "intelligence",
         attempts=30,
@@ -102,6 +120,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         message="Too many optimization requests; retry shortly",
     )
     app.state.metrics = MetricsRegistry()
+    inline_twins = (
+        InlineTwinWorker(factory) if settings.inline_twin_worker and factory else None
+    )
     request_id_pattern = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
     @app.middleware("http")
@@ -159,7 +180,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             request._receive = bounded_receive
             try:
+                if inline_twins and inline_twins.before(request):
+                    await run_in_threadpool(inline_twins.drain)
                 response = await call_next(request)
+                if inline_twins and inline_twins.after(request, response.status_code):
+                    await run_in_threadpool(inline_twins.drain)
             except Exception as error:
                 if too_large or isinstance(error, _BodyTooLarge):
                     response = JSONResponse(
@@ -208,6 +233,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(identity_router)
     app.include_router(catalog_router)
     app.include_router(commerce_router)
+    app.include_router(engagement_router)
+    app.include_router(support_router)
+    app.include_router(storefront)
     app.include_router(intelligence_router)
     app.include_router(compatibility_router)
     app.include_router(bundles_router)

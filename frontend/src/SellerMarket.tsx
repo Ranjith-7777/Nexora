@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "./api";
-import { Loading, Pagination } from "./CatalogPages";
+import { Loading, Pagination } from "./products";
 import {
-  fieldLabel,
+  specFieldLabel,
+  specLabel,
+  specValue,
   useRemote,
   type Category,
   type Offer,
@@ -27,7 +29,7 @@ function ImageFields({ initial = [] }: { initial?: ProductImage[] }) {
       <legend className="mb-2 font-semibold">Product images</legend>
       {rows.map(({ id, image }) => (
         <div
-          className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+          className="grid gap-2 rounded-lg border border-line bg-cream p-3"
           key={id}
         >
           <Field
@@ -132,7 +134,7 @@ function ListingEditor({
     <article className="panel">
       <div>
         <h3 className="font-semibold">{listing.name}</h3>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-soft">
           {listing.sku} ·{" "}
           {listing.published && listing.active
             ? "Published"
@@ -197,11 +199,68 @@ function ListingEditor({
         <button className="secondary" disabled={busy}>
           Adjust stock
         </button>
-        <p className="w-full text-sm text-slate-700">
+        <p className="w-full text-sm text-soft">
           {listing.available} available · {listing.reserved} reserved
         </p>
       </form>
     </article>
+  );
+}
+
+function VariantForm({
+  product,
+  busy,
+  save,
+}: {
+  product: Product;
+  busy: boolean;
+  save: (body: object) => Promise<void>;
+}) {
+  return (
+    <details className="w-full">
+      <summary className="cursor-pointer font-semibold">
+        Variants ({product.variants.length})
+      </summary>
+      <ul className="my-3">
+        {product.variants.map((variant) => (
+          <li key={variant.id}>
+            {variant.name} <span className="text-soft">{variant.sku}</span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(event) => {
+          const data = values(event);
+          const option = String(data.option)
+            .trim()
+            .toLowerCase()
+            .replaceAll(/\s+/g, "_");
+          void save({
+            sku: data.sku,
+            name: data.name,
+            options: option && data.value ? { [option]: data.value } : {},
+          });
+        }}
+      >
+        <Field label="Variant name" name="name" maxLength={120} required />
+        <Field
+          label="SKU"
+          name="sku"
+          pattern="[A-Z0-9][A-Z0-9_\-]{2,79}"
+          required
+        />
+        <Field
+          label="What differs, for example colour"
+          name="option"
+          pattern="[A-Za-z][A-Za-z0-9 _]{0,39}"
+        />
+        <Field label="Its value, for example oak" name="value" maxLength={80} />
+        <button className="secondary justify-self-start" disabled={busy}>
+          Add variant
+        </button>
+      </form>
+    </details>
   );
 }
 
@@ -257,41 +316,10 @@ export function SellerMarket({
   );
 
   return (
-    <section className="space-y-6 py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="nx-page-title">
-            {inventoryOnly ? "Inventory" : "Seller marketplace"}
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Manage canonical product submissions, active offers, stock levels,
-            and buyer requests.
-          </p>
-        </div>
-      </div>
-      <nav
-        className="flex flex-wrap gap-2 border-b border-slate-200 pb-4"
-        aria-label="Seller marketplace"
-      >
-        <Link
-          className={!inventoryOnly ? "action" : "secondary"}
-          to="/seller/marketplace"
-        >
-          Products and listings
-        </Link>
-        <Link
-          className={inventoryOnly ? "action" : "secondary"}
-          to="/seller/inventory"
-        >
-          Inventory
-        </Link>
-        <Link className="secondary" to="/seller/orders">
-          Seller orders
-        </Link>
-        <Link className="secondary" to="/seller/sourcing">
-          Buyer requests
-        </Link>
-      </nav>
+    <section className="space-y-6">
+      <h1 className="nx-page-title">
+        {inventoryOnly ? "Inventory" : "Seller marketplace"}
+      </h1>
       <Feedback error={error} message={message} />
       {!catalogue.data ? (
         <Loading error={catalogue.error} retry={catalogue.reload} />
@@ -299,28 +327,6 @@ export function SellerMarket({
         <>
           {!inventoryOnly && (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="panel p-4">
-                  <span className="text-xs font-medium text-slate-500">
-                    Submitted products
-                  </span>
-                  <strong className="nx-num text-2xl font-bold text-slate-900">
-                    {catalogue.data.products.length}
-                  </strong>
-                </div>
-                <div className="panel p-4">
-                  <span className="text-xs font-medium text-slate-500">
-                    Published listings
-                  </span>
-                  <strong className="nx-num text-2xl font-bold text-slate-900">
-                    {
-                      catalogue.data.listings.filter(
-                        (item) => item.active && item.published,
-                      ).length
-                    }
-                  </strong>
-                </div>
-              </div>
               <div className="detail-layout">
                 <form
                   className="panel"
@@ -352,7 +358,7 @@ export function SellerMarket({
                     );
                   }}
                 >
-                  <h2 className="text-2xl font-bold text-slate-900">
+                  <h2 className="text-2xl font-bold text-ink">
                     Submit a product
                   </h2>
                   <Field
@@ -363,7 +369,7 @@ export function SellerMarket({
                     maxLength={160}
                   />
                   <Field
-                    label="Canonical SKU"
+                    label="SKU"
                     name="sku"
                     required
                     pattern="[A-Z0-9][A-Z0-9_\-]{2,79}"
@@ -425,7 +431,7 @@ export function SellerMarket({
                         <Field
                           key={key}
                           label={
-                            fieldLabel(key) +
+                            specFieldLabel(key) +
                             (key in categorySpec.fields ? "" : " (optional)")
                           }
                           name={`spec.${key}`}
@@ -461,11 +467,11 @@ export function SellerMarket({
                     );
                   }}
                 >
-                  <h2 className="text-2xl font-bold text-slate-900">
+                  <h2 className="text-2xl font-bold text-ink">
                     Add a seller listing
                   </h2>
                   <Field
-                    label="Find a canonical product"
+                    label="Find a product"
                     type="search"
                     maxLength={120}
                     value={search}
@@ -515,8 +521,8 @@ export function SellerMarket({
                 </form>
               </div>
               <section>
-                <h2 className="mb-3 text-2xl font-bold text-slate-900">
-                  Your canonical submissions
+                <h2 className="mb-3 text-2xl font-bold text-ink">
+                  Products you submitted
                 </h2>
                 {!catalogue.data.products.length && (
                   <p>No submitted products yet.</p>
@@ -621,6 +627,19 @@ export function SellerMarket({
                             </button>
                           </div>
                         ))}
+                      <VariantForm
+                        product={product}
+                        busy={busy}
+                        save={(body) =>
+                          run(() =>
+                            save(
+                              `/seller/products/${product.id}/variants`,
+                              body,
+                              "Variant added.",
+                            ),
+                          )
+                        }
+                      />
                       {product.status === "approved" && (
                         <Link
                           className="text-link"
@@ -676,7 +695,7 @@ export function SellerMarket({
             </>
           )}
           <section>
-            <h2 className="mb-3 text-2xl font-bold text-slate-900">
+            <h2 className="mb-3 text-2xl font-bold text-ink">
               {inventoryOnly ? "On-hand and reserved stock" : "Your listings"}
             </h2>
             {catalogue.data.listings.length ? (
@@ -705,7 +724,6 @@ export function AdminCatalogue() {
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [indexMessage, setIndexMessage] = useState("");
   const overview = useRemote<{
     products: number;
     pending: number;
@@ -730,44 +748,13 @@ export function AdminCatalogue() {
     }
   }
   return (
-    <section className="space-y-6 py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="nx-page-title">Marketplace administration</h1>
-        <Link className="secondary" to="/admin/seller-applications">
-          Review seller applications
-        </Link>
-      </div>
-      <div className="panel">
-        <h2 className="text-xl font-bold text-slate-900">Intelligence index</h2>
-        <button
-          className="secondary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setIndexMessage("");
-            setError("");
-            try {
-              await api("/admin/intelligence/reindex", "POST");
-              setIndexMessage("Catalogue index scan requested.");
-            } catch (failure) {
-              setError(errorMessage(failure));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Request index scan
-        </button>
-        <Feedback error="" message={indexMessage} />
-        <Link className="text-link" to="/discover">
-          View discovery status
-        </Link>
-      </div>
+    <section className="space-y-6">
+      <h1 className="nx-page-title">Marketplace administration</h1>
       {overview.data ? (
         <dl className="platform-metrics">
           {Object.entries(overview.data).map(([key, value]) => (
             <div key={key}>
-              <dt className="capitalize">{fieldLabel(key)}</dt>
+              <dt>{specLabel(key)}</dt>
               <dd>{value}</dd>
             </div>
           ))}
@@ -775,7 +762,7 @@ export function AdminCatalogue() {
       ) : (
         <Loading error={overview.error} retry={overview.reload} />
       )}
-      <h2 className="text-2xl font-bold text-slate-900">Catalogue review</h2>
+      <h2 className="text-2xl font-bold text-ink">Catalogue review</h2>
       <label className="field max-w-xs">
         Review status
         <select
@@ -801,9 +788,7 @@ export function AdminCatalogue() {
             {catalogue.data.items.map((product) => (
               <article className="panel" key={product.id}>
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xl font-bold text-slate-900">
-                    {product.name}
-                  </h3>
+                  <h3 className="text-xl font-bold text-ink">{product.name}</h3>
                   <Badge
                     tone={
                       product.status === "approved"
@@ -825,8 +810,8 @@ export function AdminCatalogue() {
                 <dl className="spec-list w-full">
                   {Object.entries(product.attributes).map(([key, value]) => (
                     <div key={key}>
-                      <dt>{fieldLabel(key)}</dt>
-                      <dd>{value}</dd>
+                      <dt>{specLabel(key)}</dt>
+                      <dd>{specValue(key, value)}</dd>
                     </div>
                   ))}
                 </dl>

@@ -75,8 +75,8 @@ async def test_index_idempotence_filters_and_model_separation(clients, test_engi
         seed_demo(db)
     encoder = ControlledEncoder()
     settings = Settings()
-    assert index_catalogue(factory, encoder, settings) == {"text": 208, "image": 55}
-    assert index_catalogue(factory, encoder, settings) == {"reused": 263}
+    assert index_catalogue(factory, encoder, settings) == {"text": 208, "image": 210}
+    assert index_catalogue(factory, encoder, settings) == {"reused": 418}
     with factory() as db:
         result = retrieve(
             db,
@@ -92,7 +92,8 @@ async def test_index_idempotence_filters_and_model_separation(clients, test_engi
         visual = retrieve(
             db, encoder, SearchFilters(), image=decode_image(image_data())
         )
-        assert visual["total"] == 53
+        # Every demo product has a picture; seven of the 208 are out of stock.
+        assert visual["total"] == 201
         composed = retrieve(
             db,
             encoder,
@@ -100,9 +101,9 @@ async def test_index_idempotence_filters_and_model_separation(clients, test_engi
             query="wood chair",
             image=decode_image(image_data()),
         )
-        assert composed["total"] == 6
+        assert composed["total"] == 12
         assert {item["slug"] for item in composed["items"]} == {
-            f"demo-chairs-{i:02}" for i in range(1, 7)
+            f"demo-chairs-{i:02}" for i in range(1, 13)
         }
         encoder.identity = "another-model"
         assert retrieve(db, encoder, SearchFilters(), query="chair")["total"] == 0

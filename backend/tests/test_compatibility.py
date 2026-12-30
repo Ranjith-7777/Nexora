@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from nexora.catalog.demo import seed_demo
+from nexora.compatibility.demo import seed_links
 from nexora.compatibility.evidence import Component
 from nexora.compatibility.schemas import RoomConstraints
 from nexora.compatibility.service import evaluate
@@ -239,6 +240,35 @@ async def test_private_ownership_configuration_photo_and_authorization(market):
     ).json()["name"] == "Restored chair"
     assert (await buyer.delete(f"{API}/owned/{item_id}")).status_code == 204
     assert (await buyer.get(f"{API}/configurations")).json()[0]["items"] == []
+
+
+@pytest.mark.anyio
+async def test_demo_links_repeat_safely_and_say_only_what_products_publish(
+    market, test_engine
+):
+    with Session(test_engine) as db, db.begin():
+        seed_demo(db)
+        assert seed_links(db) == seed_links(db) > 40
+    catalogue = "/api/v1/catalog/products/demo-"
+    buyer = market["buyer1"]
+    table = (await buyer.get(f"{catalogue}tables-01")).json()
+    graph = (await buyer.get(f"{API}/products/{table['id']}/graph")).json()
+    links = [edge for edge in graph["edges"] if edge["source_id"] == table["id"]]
+    assert links
+    slugs = {node["id"]: node["slug"] for node in graph["nodes"]}
+    for edge in links:
+        assert edge["kind"] == "complements"
+        other = (
+            await buyer.get(f"/api/v1/catalog/products/{slugs[edge['target_id']]}")
+        ).json()
+        shared = {
+            value.lower()
+            for key, value in table["attributes"].items()
+            if key in {"style", "material", "colour"}
+            and other["attributes"][key] == value
+        }
+        assert shared
+        assert all(f"({value})" in edge["explanation"] for value in shared)
 
 
 @pytest.mark.anyio

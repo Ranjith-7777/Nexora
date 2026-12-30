@@ -1,331 +1,244 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { api, errorMessage, type Address } from "./api";
-import { Loading } from "./CatalogPages";
-import { inr, useRemote, type Category, type Order } from "./commerce";
-import { Badge, EmptyState, Feedback, Field } from "./forms";
+import { addressText } from "./AddressForm";
+import { singular } from "./BuildPage";
+import {
+  categoryName,
+  day,
+  plural,
+  price,
+  specValue,
+  useRemote,
+  type Order,
+} from "./commerce";
+import { CordSteps, CordTimeline } from "./cord";
+import { ConfirmDialog, EmptyState, Feedback, Field, useAction } from "./forms";
+import { Icon } from "./icons";
+import { useMeta } from "./meta";
+import {
+  needsOf,
+  NeedsEditor,
+  pickSet,
+  slotsOf,
+  type Mine,
+  type Need,
+} from "./NeedsEditor";
+import { Sheet } from "./overlay";
+import { Loading } from "./products";
+import {
+  Checks,
+  editable,
+  eventWord,
+  finished,
+  itemStatus,
+  note,
+  priorities,
+  searchWord,
+  SetupTabs,
+  stageOf,
+  stages,
+  StateBadge,
+  stateWord,
+  Thumb,
+  usePictures,
+  wish,
+  type Domain,
+  type Mission,
+  type MissionHeader,
+  type Room,
+  type Selection,
+  type Version,
+} from "./setups";
+import { useShopper } from "./shopper";
 
-type Domain = "pc" | "home";
-type Slot = {
-  category: string;
-  placement?: Record<string, number | boolean | null>;
-  must_match?: Record<string, string>;
-  prefer?: Record<string, string>;
-  product_id?: string | null;
-  listing_id?: string | null;
-  owned_product_id?: string | null;
-};
-type Requirements = {
-  configuration_id?: string | null;
-  slots: Slot[];
-  room?: Record<string, unknown> | null;
-  reuse_owned?: boolean;
-  priority?: string;
-  max_vendors?: number;
-};
-type MissionHeader = {
-  id: string;
-  title: string;
-  intent: string;
-  domain: Domain;
-  budget: string;
-  state: string;
-  revision: number;
-  deadline: string;
-};
-type Selection = {
-  slot: number;
-  category: string;
-  name?: string;
-  product_id?: string;
-  listing_id?: string;
-  owned_product_id?: string;
-  status?: string;
-};
-type Version = {
-  number: number;
-  revision: number;
-  generation: string;
-  reason: string;
-  solver_status: string;
-  created_at: string;
-  bundle: {
-    cost: string;
-    delivery_days: number;
-    vendor_count: number;
-    preference_matches: number;
-    selections: Selection[];
-    lines: {
-      listing_id: string;
-      name: string;
-      seller: string;
-      subtotal: string;
-      slug: string;
-      quantity: number;
-    }[];
-    reused_products: { id: string; name: string }[];
-    compatibility: {
-      findings: { rule: string; explanation: string; status: string }[];
-    };
-  } | null;
-  result: {
-    possible_relaxations: string[];
-    diagnostics: {
-      missing_specifications: string[];
-      frequent_conflicts: string[];
-    };
-  };
-};
-export type Mission = MissionHeader & {
-  requirements: Requirements;
-  approved_version: number | null;
-  missing_requirements: string[];
-  reference: {
-    colour: string;
-    width: number;
-    height: number;
-    detections: { category: string; confidence: number }[];
-  } | null;
-  budget_tracking: Record<
-    | "authorized"
-    | "estimated"
-    | "reserved"
-    | "confirmed"
-    | "remaining"
-    | "refunds",
-    string
-  > & { potential_violation: boolean };
-  versions: Version[];
-  orders: Order[];
-  progress: Selection[];
-  events: {
-    id: string;
-    sequence: number;
-    kind: string;
-    created_at: string;
-    details: Record<string, unknown>;
-  }[];
-};
-type Saved = { id: string; name: string; domain: Domain };
-type Personal = {
+type Saved = {
   id: string;
   name: string;
-  category: string;
-  product_id: string | null;
+  domain: Domain;
+  requirements: Room;
 };
-const dimensions = ["width_cm", "depth_cm", "height_cm"];
-const placement = [
-  "x_cm",
-  "y_cm",
-  "z_cm",
-  "clearance_width_cm",
-  "clearance_depth_cm",
-  "clearance_height_cm",
-];
-const priorities = {
-  price: "Lowest cost",
-  delivery: "Earliest delivery",
-  vendors: "Fewest sellers",
-  preferences: "Best preference match",
-  reuse: "Most owned items reused",
-  quality: "Highest declared performance",
-  harmony: "Highest structured visual harmony",
-};
-const editable = ["DRAFT", "AWAITING_APPROVAL", "APPROVED", "FAILED"];
-const attrPattern = "[a-z][a-z0-9_\\-]*=[^=,]+(, *[a-z][a-z0-9_\\-]*=[^=,]+)*";
-const label = (value: string) =>
-  value.replaceAll("_", " ").replaceAll("-", " ");
-const temporal = (value: string) => new Date(value).toLocaleString();
+const tomorrow = () =>
+  new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
-function pairs(value: FormDataEntryValue | null) {
-  return Object.fromEntries(
-    String(value ?? "")
-      .split(",")
-      .filter((text) => text.trim())
-      .map((text) => text.split("=", 2).map((part) => part.trim())),
-  );
-}
-function attributes(values?: Record<string, string>) {
-  return Object.entries(values ?? {})
-    .map(([key, value]) => `${key}=${value}`)
-    .join(", ");
-}
-
-function MissionForm({
+function SetupForm({
   mission,
+  start,
   busy,
   submit,
 }: {
   mission?: Mission;
+  /** A saved room or PC to begin from. */
+  start?: Saved;
   busy: boolean;
   submit: (data: object, photo: File | null) => void;
 }) {
-  const categories = useRemote<Category[]>("/catalog/categories");
-  const configurations = useRemote<Saved[]>("/compatibility/configurations");
-  const owned = useRemote<Personal[]>("/compatibility/owned");
-  const [domain, setDomain] = useState<Domain>(mission?.domain ?? "home");
-  const [configuration, setConfiguration] = useState(
-    mission?.requirements.configuration_id ?? "",
+  const saved = useRemote<Saved[]>("/compatibility/configurations");
+  const owned = useRemote<Mine[]>("/compatibility/owned");
+  const wanted = mission?.requirements;
+  const [domain, setDomain] = useState<Domain>(
+    mission?.domain ?? start?.domain ?? "home",
   );
-  const [rows, setRows] = useState<(Slot & { key: number })[]>(
-    mission?.requirements.slots.map((slot, key) => ({ ...slot, key })) ?? [],
+  const [base, setBase] = useState(wanted?.configuration_id ?? start?.id ?? "");
+  const [needs, setNeeds] = useState<Need[]>(() =>
+    needsOf(wanted?.slots ?? []),
   );
-  const [next, setNext] = useState(rows.length);
-  const [requirementsStep, setRequirementsStep] = useState(false);
-  const add = (category = "") => {
-    setRows((current) => [...current, { key: next, category }]);
-    setNext((value) => value + 1);
-  };
-  const choices =
-    categories.data?.filter((category) => category.domain === domain) ?? [];
-  const suggestions = [
-    ...new Set(
-      mission?.reference?.detections.map(({ category }) => category) ?? [],
-    ),
-  ].filter((category) => choices.some((choice) => choice.slug === category));
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  const [room, setRoom] = useState<Room>({
+    width_cm: wanted?.room?.width_cm,
+    depth_cm: wanted?.room?.depth_cm,
+    height_cm: wanted?.room?.height_cm,
+  });
+  const [step, setStep] = useState(mission ? 1 : 0);
+  const pictures = usePictures(needs.map((need) => need.product_id));
+  const origin = saved.data?.find((item) => item.id === base);
+  const seen = [
+    ...new Set(mission?.reference?.detections.map((item) => item.category)),
+  ];
+  function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mission && !requirementsStep) {
-      setRequirementsStep(true);
+    if (step === 0) {
+      setStep(1);
       return;
     }
     const fields = new FormData(event.currentTarget);
-    const num = (name: string) =>
-      fields.get(name) ? Number(fields.get(name)) : undefined;
-    const currentRoom = mission?.requirements.room ?? {};
-    const room = {
-      ...currentRoom,
-      ...Object.fromEntries(dimensions.map((key) => [key, num(key)])),
-    };
+    const size = { ...origin?.requirements, ...pickSet(room) };
     const photo = fields.get("image");
     submit(
       {
         title: fields.get("title"),
         intent: fields.get("intent"),
         domain,
-        budget: fields.get("budget"),
+        budget: String(fields.get("budget")).replace(/[^\d.]/g, ""),
         deadline: fields.get("deadline"),
         requirements: {
-          ...mission?.requirements,
+          ...wanted,
           reuse_owned: fields.has("reuse"),
-          max_vendors: num("vendors") ?? 8,
+          max_vendors: Number(fields.get("vendors")) || 8,
           priority: fields.get("priority"),
-          configuration_id: configuration || null,
+          configuration_id: base || null,
           room:
-            domain === "home" &&
-            (!configuration || dimensions.some((key) => num(key)))
-              ? room
+            domain === "home" && (!base || Object.keys(pickSet(room)).length)
+              ? { ...wanted?.room, ...room }
               : null,
-          slots: rows.map((slot) => ({
-            category: slot.category,
-            owned_product_id: fields.get(`owned.${slot.key}`) || null,
-            product_id: slot.product_id,
-            listing_id: slot.listing_id,
-            must_match: pairs(fields.get(`hard.${slot.key}`)),
-            prefer: pairs(fields.get(`soft.${slot.key}`)),
-            ...(domain === "home"
-              ? {
-                  placement: {
-                    ...Object.fromEntries(
-                      placement.map((key) => [key, num(`${key}.${slot.key}`)]),
-                    ),
-                    rotate: fields.has(`rotate.${slot.key}`),
-                  },
-                }
-              : {}),
-          })),
+          slots: slotsOf(needs, domain, size, owned.data ?? []),
         },
       },
       photo instanceof File && photo.size ? photo : null,
     );
   }
+  const goal = (
+    <>
+      <Field
+        label="Name"
+        name="title"
+        required
+        maxLength={160}
+        placeholder="Reading corner"
+        defaultValue={mission?.title}
+      />
+      <label className="field">
+        What do you want to end up with?
+        <textarea
+          name="intent"
+          required
+          minLength={5}
+          maxLength={3000}
+          rows={3}
+          defaultValue={mission?.intent}
+          placeholder="A quiet desk for photo editing, with room for the shelf I have"
+        />
+      </label>
+      <div className="grid w-full gap-4 sm:grid-cols-2">
+        <Field
+          label="Budget (₹)"
+          name="budget"
+          required
+          inputMode="numeric"
+          pattern="[0-9][0-9,]*(\.[0-9]{1,2})?"
+          title="Numbers only, for example 80,000"
+          defaultValue={mission ? mission.budget.replace(/\.00$/, "") : ""}
+        />
+        <Field
+          label="Everything delivered by"
+          name="deadline"
+          required
+          type="date"
+          min={tomorrow()}
+          defaultValue={mission?.deadline}
+        />
+      </div>
+      <Field
+        label="A photo of the look you want (optional)"
+        name="image"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+      />
+    </>
+  );
   return (
-    <form className="panel" onSubmit={onSubmit}>
-      <h2 className="text-2xl font-bold text-slate-900">
-        {mission || requirementsStep
-          ? "Mission requirements"
-          : "Your shopping goal"}
-      </h2>
-      <fieldset className="grid gap-4" disabled={busy}>
-        <div
-          id="mission-goal-fields"
-          className={!mission && requirementsStep ? "hidden" : "grid gap-4"}
-        >
-          <Field
-            label="Mission title"
-            name="title"
-            required
-            maxLength={160}
-            defaultValue={mission?.title}
-          />
-          <label className="field">
-            Original shopping goal
-            <textarea
-              name="intent"
-              required
-              minLength={5}
-              maxLength={3000}
-              rows={3}
-              defaultValue={mission?.intent}
-              placeholder="A quiet workstation for photo editing, with room to reuse my storage"
-            />
-          </label>
-          <label className="field">
-            Shopping domain
-            <select
-              value={domain}
-              disabled={Boolean(mission)}
-              onChange={(event) => {
-                setDomain(event.target.value as Domain);
-                setConfiguration("");
-                setRows([]);
-              }}
-            >
-              <option value="home">Furniture and interiors</option>
-              <option value="pc">PC and workstation</option>
-            </select>
-          </label>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Field
-              label="Authorized budget (INR)"
-              name="budget"
-              required
-              type="number"
-              min="0"
-              max="1000000000"
-              step=".01"
-              defaultValue={mission?.budget}
-            />
-            <Field
-              label="Delivery deadline"
-              name="deadline"
-              required
-              type="date"
-              defaultValue={mission?.deadline}
-            />
-          </div>
-          <Field
-            label="Reference image (optional)"
-            name="image"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-          />
+    <form className="panel setup-form" onSubmit={send}>
+      {!mission && (
+        <CordSteps
+          label="Starting a setup"
+          steps={["The goal", "The items"]}
+          current={step}
+        />
+      )}
+      <fieldset className="grid w-full gap-5" disabled={busy}>
+        <div className="grid gap-4" hidden={!mission && step === 1}>
+          {!mission && (
+            <fieldset className="segments">
+              <legend>What is it for?</legend>
+              {(
+                [
+                  ["home", "A room"],
+                  ["pc", "A PC"],
+                ] as const
+              ).map(([value, name]) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="domain"
+                    checked={domain === value}
+                    onChange={() => {
+                      setDomain(value);
+                      setBase("");
+                      setNeeds([]);
+                    }}
+                  />
+                  {name}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {goal}
         </div>
-        <details hidden={!mission && !requirementsStep} open={rows.length > 0}>
-          <summary className="cursor-pointer font-semibold">
-            Structured requirements and preferences
-          </summary>
-          <div className="mt-3 grid gap-3">
+        <div className="grid gap-5" hidden={step === 0}>
+          <div>
+            <h2>What does it need?</h2>
+            <p className="text-soft">
+              {mission
+                ? "Changing this makes a new draft. Earlier plans stay under Versions."
+                : domain === "home"
+                  ? "Add the furniture, then drag each piece to where it should stand."
+                  : "Add the parts you want to buy, or start with a complete PC."}
+            </p>
+          </div>
+          {(saved.data?.some((item) => item.domain === domain) || base) && (
             <label className="field">
-              Saved configuration
+              Start from {domain === "home" ? "a saved room" : "a saved PC"}
               <select
-                value={configuration}
-                onChange={(event) => setConfiguration(event.target.value)}
+                value={base}
+                onChange={(event) => setBase(event.target.value)}
               >
-                <option value="">
-                  Choose a saved configuration (optional)
-                </option>
-                {configurations.data
+                <option value="">Start fresh</option>
+                {saved.data
                   ?.filter((item) => item.domain === domain)
                   .map((item) => (
                     <option key={item.id} value={item.id}>
@@ -334,27 +247,24 @@ function MissionForm({
                   ))}
               </select>
             </label>
-            <label>
-              <input
-                type="checkbox"
-                name="reuse"
-                defaultChecked={mission?.requirements.reuse_owned ?? true}
-              />{" "}
-              Consider other products I own
-            </label>
-            <Field
-              label="Maximum sellers"
-              name="vendors"
-              type="number"
-              min="1"
-              max="8"
-              defaultValue={mission?.requirements.max_vendors ?? 8}
-            />
+          )}
+          <NeedsEditor
+            domain={domain}
+            needs={needs}
+            change={setNeeds}
+            room={room}
+            setRoom={setRoom}
+            savedRoom={origin?.requirements}
+            mine={owned.data ?? []}
+            seen={seen}
+            locked={pictures}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className="field">
-              Bundle priority
+              When there is a choice, prefer
               <select
                 name="priority"
-                defaultValue={mission?.requirements.priority ?? "price"}
+                defaultValue={wanted?.priority ?? "price"}
               >
                 {Object.entries(priorities).map(([key, title]) => (
                   <option key={key} value={key}>
@@ -363,515 +273,530 @@ function MissionForm({
                 ))}
               </select>
             </label>
-            {domain === "home" && (
-              <fieldset className="grid gap-2 sm:grid-cols-3">
-                <legend className="font-semibold">
-                  Room size (leave blank to use the saved room)
-                </legend>
-                {dimensions.map((key) => (
-                  <Field
-                    key={key}
-                    label={label(key)}
-                    name={key}
-                    type="number"
-                    min=".001"
-                    max="100000"
-                    step="any"
-                    defaultValue={String(
-                      mission?.requirements.room?.[key] ?? "",
-                    )}
-                  />
+            <label className="field">
+              Buy from at most
+              <select name="vendors" defaultValue={wanted?.max_vendors ?? 8}>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => (
+                  <option key={count} value={count}>
+                    {plural(count, "seller")}
+                  </option>
                 ))}
-              </fieldset>
-            )}
-            {suggestions.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {suggestions.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="secondary"
-                    disabled={rows.length >= 8}
-                    onClick={() => add(key)}
-                  >
-                    Add detected {label(key)}
-                  </button>
-                ))}
-              </div>
-            )}
-            {rows.map((slot, index) => (
-              <fieldset
-                key={slot.key}
-                className="grid gap-2 rounded-lg border border-slate-200 p-3"
-              >
-                <legend className="font-semibold">
-                  Requirement {index + 1}
-                </legend>
-                <label className="field">
-                  Category for requirement {index + 1}
-                  <select
-                    required
-                    value={slot.category}
-                    onChange={(event) => {
-                      const category = event.target.value;
-                      setRows((current) =>
-                        current.map((item) =>
-                          item.key === slot.key
-                            ? { key: slot.key, category }
-                            : item,
-                        ),
-                      );
-                    }}
-                  >
-                    <option value="">Choose a category</option>
-                    {choices.map((category) => (
-                      <option key={category.slug} value={category.slug}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  Use owned item for requirement {index + 1}
-                  <select
-                    key={slot.category}
-                    name={`owned.${slot.key}`}
-                    defaultValue={slot.owned_product_id ?? ""}
-                  >
-                    <option value="">No specific owned item</option>
-                    {owned.data
-                      ?.filter((item) => item.category === slot.category)
-                      .map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                {(slot.product_id || slot.listing_id) && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() =>
-                      setRows((current) =>
-                        current.map((item) =>
-                          item.key === slot.key
-                            ? { ...item, product_id: null, listing_id: null }
-                            : item,
-                        ),
-                      )
-                    }
-                  >
-                    Clear product lock
-                  </button>
-                )}
-                <Field
-                  label={`Hard attributes for requirement ${index + 1}`}
-                  name={`hard.${slot.key}`}
-                  defaultValue={attributes(slot.must_match)}
-                  pattern={attrPattern}
-                  placeholder="material=oak"
-                />
-                <Field
-                  label={`Preferred attributes for requirement ${index + 1}`}
-                  name={`soft.${slot.key}`}
-                  defaultValue={attributes(slot.prefer)}
-                  pattern={attrPattern}
-                  placeholder="colour=olive"
-                />
-                {domain === "home" && (
-                  <details open={slot.placement?.x_cm !== undefined}>
-                    <summary className="cursor-pointer">
-                      Placement for requirement {index + 1}
-                    </summary>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {placement.map((key) => (
-                        <Field
-                          key={key}
-                          label={`${label(key)} for requirement ${index + 1}`}
-                          name={`${key}.${slot.key}`}
-                          type="number"
-                          min="0"
-                          max="100000"
-                          step="any"
-                          defaultValue={String(slot.placement?.[key] ?? "")}
-                        />
-                      ))}
-                      <label>
-                        <input
-                          type="checkbox"
-                          name={`rotate.${slot.key}`}
-                          defaultChecked={Boolean(slot.placement?.rotate)}
-                        />{" "}
-                        Rotate footprint 90°
-                      </label>
-                    </div>
-                  </details>
-                )}
-                <button
-                  type="button"
-                  className="secondary justify-self-start"
-                  onClick={() =>
-                    setRows((current) =>
-                      current.filter((item) => item.key !== slot.key),
-                    )
-                  }
-                >
-                  Remove requirement {index + 1}
-                </button>
-              </fieldset>
-            ))}
+              </select>
+            </label>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              name="reuse"
+              defaultChecked={wanted?.reuse_owned ?? true}
+            />
+            Use things I already own when they fit
+          </label>
+        </div>
+        <Feedback error={saved.error || owned.error || ""} />
+        <div className="flex flex-wrap gap-3">
+          {!mission && step === 1 && (
             <button
               type="button"
-              className="secondary justify-self-start"
-              disabled={rows.length >= 8}
-              onClick={() => add()}
+              className="secondary"
+              onClick={() => setStep(0)}
             >
-              Add requirement
+              Back
             </button>
-          </div>
-        </details>
-        <Feedback
-          error={categories.error || configurations.error || owned.error || ""}
-        />
-        {!mission && !requirementsStep ? (
-          <button
-            className="action justify-self-start"
-            type="button"
-            onClick={(event) => {
-              const fields = Array.from(
-                event.currentTarget.form?.querySelectorAll<
-                  HTMLInputElement | HTMLTextAreaElement
-                >(
-                  "#mission-goal-fields input, #mission-goal-fields textarea",
-                ) ?? [],
-              );
-              if (fields.every((field) => field.reportValidity()))
-                setRequirementsStep(true);
-            }}
-          >
-            Continue to requirements
+          )}
+          <button className="action" disabled={busy}>
+            {mission ? "Save changes" : step ? "Save setup" : "Next: the items"}
           </button>
-        ) : (
-          <div className="flex flex-wrap gap-3">
-            {!mission && (
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => setRequirementsStep(false)}
-              >
-                Back to goal
-              </button>
-            )}
-            <button className="action">
-              {mission ? "Save requirements" : "Create mission"}
-            </button>
-          </div>
-        )}
+        </div>
       </fieldset>
     </form>
   );
 }
 
-function missionStateTone(state: string) {
-  switch (state) {
-    case "FULFILLED":
-    case "APPROVED":
-      return "success" as const;
-    case "AWAITING_APPROVAL":
-    case "PURCHASING":
-    case "PARTIALLY_FULFILLED":
-      return "accent" as const;
-    case "AT_RISK":
-      return "warning" as const;
-    case "FAILED":
-    case "CANCELLED":
-      return "danger" as const;
-    default:
-      return "neutral" as const;
-  }
-}
-
-const LIFECYCLE_STAGES = [
-  { key: "DRAFT", label: "Draft" },
-  { key: "AWAITING_APPROVAL", label: "Planned" },
-  { key: "APPROVED", label: "Approved" },
-  { key: "PURCHASING", label: "Purchasing" },
-  { key: "FULFILLED", label: "Fulfilled" },
-];
-
-function stageIndex(state: string) {
-  if (state === "PARTIALLY_FULFILLED") return 3;
-  const idx = LIFECYCLE_STAGES.findIndex((s) => s.key === state);
-  return idx === -1 ? 0 : idx;
-}
-
 export function MissionListPage() {
-  const missions = useRemote<MissionHeader[]>("/missions");
+  useMeta({ title: "My setups" });
+  const setups = useRemote<MissionHeader[]>("/missions");
   return (
-    <section className="space-y-6 py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="nx-page-title">My Shopping Missions</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Track multi-item plans, budgets, approvals, and autonomous recovery.
-          </p>
-        </div>
+    <section className="setups-page">
+      <header className="lead">
+        <h1 className="nx-page-title">My setups</h1>
+        <p>
+          One place for a longer project: its budget, its date, and every
+          version of the plan.
+        </p>
+      </header>
+      <div className="flex flex-wrap gap-3">
         <Link className="action" to="/missions/new">
-          Create mission
+          Start a setup
+        </Link>
+        <Link className="secondary" to="/build">
+          Try a quick build first
         </Link>
       </div>
-      {!missions.data ? (
-        <Loading error={missions.error} retry={missions.reload} />
-      ) : missions.data.length ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {missions.data.map((mission) => (
-            <article className="panel justify-between" key={mission.id}>
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge tone={missionStateTone(mission.state)}>
-                    {label(mission.state)}
-                  </Badge>
-                  <span className="nx-num text-xs font-medium text-slate-500">
-                    Due {mission.deadline}
-                  </span>
+      {!setups.data ? (
+        <Loading error={setups.error} retry={setups.reload} />
+      ) : setups.data.length ? (
+        <ul className="setup-list">
+          {setups.data.map((setup) => (
+            <li key={setup.id} data-state={setup.state}>
+              <StateBadge state={setup.state} />
+              <h2>
+                <Link to={`/missions/${setup.id}`}>{setup.title}</Link>
+              </h2>
+              <p>{setup.intent}</p>
+              <dl>
+                <div>
+                  <dt>Budget</dt>
+                  <dd>{price(setup.budget)}</dd>
                 </div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  <Link className="text-link" to={`/missions/${mission.id}`}>
-                    {mission.title}
-                  </Link>
-                </h2>
-                <p className="text-sm text-slate-600">{mission.intent}</p>
-              </div>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
-                <span className="text-slate-500">
-                  {mission.domain === "pc"
-                    ? "PC & Workstations"
-                    : "Furniture & Interiors"}
-                </span>
-                <strong className="nx-num text-slate-900">
-                  {inr(mission.budget)}
-                </strong>
-              </div>
-            </article>
+                <div>
+                  <dt>Delivered by</dt>
+                  <dd>{day(setup.deadline)}</dd>
+                </div>
+              </dl>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
         <EmptyState
-          title="No shopping missions yet"
-          description="Start with a shopping goal, a budget, and a delivery date."
+          title="No setups yet"
+          description="Say what you want to end up with, what you can spend, and when you need it."
           action={
             <Link className="action" to="/missions/new">
-              Create mission
+              Start a setup
             </Link>
           }
         />
       )}
+      <p className="text-soft">
+        Looking for something you saved from a quick build? It is under{" "}
+        <Link className="text-link" to="/saved">
+          Saved
+        </Link>
+        .
+      </p>
     </section>
   );
 }
 
-async function savePhoto(id: string, photo: File) {
+const savePhoto = (id: string, photo: File) => {
   const body = new FormData();
   body.set("image", photo);
   return api<Mission>(`/missions/${id}/reference`, "PUT", body);
-}
+};
 
 export function NewMissionPage() {
+  useMeta({ title: "Start a setup" });
   const go = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function save(data: object, photo: File | null) {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api<Mission>("/missions", "POST", data);
-      if (photo) {
-        try {
-          await savePhoto(result.id, photo);
-        } catch (failure) {
-          go(`/missions/${result.id}`, {
-            state: { referenceError: errorMessage(failure) },
-          });
-          return;
-        }
-      }
-      go(`/missions/${result.id}`);
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [params] = useSearchParams();
+  const from = params.get("from");
+  const start = useRemote<Saved[]>(
+    from ? "/compatibility/configurations" : null,
+  );
+  const { busy, error, run } = useAction();
+  const save = (data: object, photo: File | null) =>
+    run(async () => {
+      const made = await api<Mission>("/missions", "POST", data);
+      let photoError: string | undefined;
+      if (photo)
+        await savePhoto(made.id, photo).catch((failure: unknown) => {
+          photoError = errorMessage(failure);
+        });
+      go(`/missions/${made.id}`, { state: { photoError } });
+    });
   return (
-    <section className="space-y-6 py-8 sm:py-10">
-      <Link to="/missions" className="text-link text-sm">
-        ← My Shopping Missions
-      </Link>
-      <div>
-        <h1 className="nx-page-title">Create Mission</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Define your goal, budget, deadline, and structured slot requirements.
+    <section className="setups-page narrow">
+      <header className="setup-head">
+        <p className="crumbs">
+          <Link to="/missions">My setups</Link>
         </p>
-      </div>
-      <div className="max-w-3xl">
-        <Feedback error={error} />
-        <MissionForm
+        <h1 className="nx-page-title">Start a setup</h1>
+      </header>
+      <Feedback error={error} />
+      {from && !start.data ? (
+        <Loading error={start.error} retry={start.reload} />
+      ) : (
+        <SetupForm
           busy={busy}
+          start={start.data?.find((item) => item.id === from)}
           submit={(data, photo) => void save(data, photo)}
         />
-      </div>
+      )}
     </section>
   );
 }
 
-function VersionCard({
+function Option({
   version,
-  active,
+  name,
+  choosing,
+  chosen,
   busy,
-  onApprove,
-  onLock,
+  approve,
+  lock,
 }: {
   version: Version;
-  active: boolean;
+  name: string;
+  choosing: boolean;
+  chosen: boolean;
   busy: boolean;
-  onApprove: () => void;
-  onLock: (item: Selection) => void;
+  approve: () => void;
+  lock?: (item: Selection) => void;
 }) {
-  const bundle = version.bundle;
+  const { addMany } = useShopper();
+  const bundle = version.bundle!;
+  const pictures = usePictures(
+    bundle.selections.map((item) => item.product_id),
+  );
+  const line = (item: Selection) =>
+    bundle.lines.find((entry) => entry.listing_id === item.listing_id);
   return (
-    <article className="panel">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <article className="option" data-chosen={chosen || undefined}>
+      <header>
         <div>
-          <h3 className="text-xl font-bold text-slate-900">
-            Bundle version {version.number}
-          </h3>
-          <p className="nx-num mt-0.5 text-xs text-slate-500">
-            {temporal(version.created_at)} · Revision {version.revision}
-          </p>
+          <h3>{name}</h3>
+          <p className="option-price">{price(bundle.cost)}</p>
         </div>
-        <Badge tone={bundle ? "success" : "warning"}>
-          {version.solver_status}
-        </Badge>
-      </div>
-      {version.reason && (
-        <p className="text-sm text-slate-600">{version.reason}</p>
-      )}
-      {bundle ? (
-        <>
-          <div className="grid w-full grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-4">
-            <div>
-              <p className="text-xs text-slate-500">Total cost</p>
-              <strong className="nx-num text-slate-900">
-                {inr(bundle.cost)}
-              </strong>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Delivery</p>
-              <strong className="nx-num text-slate-900">
-                {bundle.delivery_days
-                  ? `Up to ${bundle.delivery_days} days`
-                  : "Owned only"}
-              </strong>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Sellers</p>
-              <strong className="nx-num text-slate-900">
-                {bundle.vendor_count}
-              </strong>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Preferences</p>
-              <strong className="nx-num text-slate-900">
-                {bundle.preference_matches} matched
-              </strong>
-            </div>
-          </div>
-          <ul className="grid w-full gap-2 text-sm">
-            {bundle.lines.map((line) => (
-              <li
-                key={line.listing_id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
-              >
-                <div>
-                  <Link className="text-link" to={`/shop/${line.slug}`}>
-                    {line.name}
+        <ul>
+          <li>
+            {bundle.delivery_days
+              ? `Arrives within ${plural(bundle.delivery_days, "day")}`
+              : "Nothing to deliver"}
+          </li>
+          <li>{plural(bundle.vendor_count, "seller")}</li>
+          {bundle.preference_matches > 0 && (
+            <li>{plural(bundle.preference_matches, "wish", "wishes")} met</li>
+          )}
+        </ul>
+      </header>
+      <ul className="plan-list">
+        {bundle.selections.map((item) => {
+          const from = line(item);
+          return (
+            <li key={item.slot}>
+              <Thumb
+                product={pictures.get(item.product_id ?? "")}
+                category={item.category}
+              />
+              <span className="min-w-0 flex-1">
+                {from ? (
+                  <Link className="text-link" to={`/shop/${from.slug}`}>
+                    {item.name}
                   </Link>
-                  <span className="text-slate-600">
-                    {" "}
-                    · {line.quantity} from {line.seller}
-                  </span>
-                </div>
-                <strong className="nx-num text-slate-900">
-                  {inr(line.subtotal)}
-                </strong>
-              </li>
-            ))}
-          </ul>
-          {bundle.reused_products.length > 0 && (
-            <div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-              Keep {bundle.reused_products.map((item) => item.name).join(", ")}.
-            </div>
-          )}
-          <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-            <summary className="cursor-pointer font-semibold text-slate-800">
-              Compatibility report ({bundle.compatibility.findings.length})
-            </summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
-              {bundle.compatibility.findings.map((item, index) => (
-                <li key={`${item.rule}-${index}`}>{item.explanation}</li>
-              ))}
-            </ul>
-          </details>
-          {active && (
-            <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <summary className="cursor-pointer font-semibold text-slate-800">
-                Lock a product from this plan
-              </summary>
-              <ul className="grid gap-2 py-2">
-                {bundle.selections.map((item) => (
-                  <li key={item.slot}>
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => onLock(item)}
-                    >
-                      Lock {item.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {active && (
-            <button
-              type="button"
-              className="action w-full"
-              disabled={busy}
-              onClick={onApprove}
-            >
-              Approve bundle version {version.number}
-            </button>
-          )}
-        </>
-      ) : (
-        <div className="grid gap-2 text-sm text-slate-600">
-          <p className="font-medium text-slate-800">
-            No verified bundle for this planning attempt.
-          </p>
-          <ul className="list-disc space-y-1 pl-5">
-            {[
-              ...version.result.diagnostics.missing_specifications,
-              ...version.result.diagnostics.frequent_conflicts,
-              ...version.result.possible_relaxations,
-            ].map((message, index) => (
-              <li key={index}>{message}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+                ) : (
+                  <strong>{item.name}</strong>
+                )}
+                <small>
+                  {singular(item.category)}
+                  {from
+                    ? `, from ${from.seller}`
+                    : item.owned_product_id && ", yours already"}
+                  {from && from.quantity > 1 && `, ${from.quantity} of these`}
+                </small>
+              </span>
+              {from && <span className="nx-num">{price(from.subtotal)}</span>}
+              {lock && (
+                <button
+                  type="button"
+                  className="icon-button small"
+                  aria-label={`Lock ${item.name}`}
+                  title="Keep this one when the plan is made again"
+                  disabled={busy}
+                  onClick={() => lock(item)}
+                >
+                  <Icon name="lock" size={18} />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <Checks findings={bundle.compatibility.findings} />
+      <div className="flex flex-wrap items-center gap-3">
+        {choosing && (
+          <button
+            type="button"
+            className="action"
+            disabled={busy}
+            onClick={approve}
+          >
+            Approve this plan
+            <span className="sr-only">, {price(bundle.cost)}</span>
+          </button>
+        )}
+        {bundle.lines.length > 0 && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={(event) => void addMany(bundle.lines, event.currentTarget)}
+          >
+            Put these in my cart
+          </button>
+        )}
+      </div>
     </article>
+  );
+}
+
+function Money({ mission }: { mission: Mission }) {
+  const track = mission.budget_tracking;
+  const total = Math.max(0.01, Number(track.authorized));
+  const share = (value: string) => Math.min(100, (Number(value) / total) * 100);
+  const spent = share(track.confirmed);
+  const held = Math.min(100 - spent, share(track.reserved));
+  const planned = Math.max(
+    0,
+    Math.min(100, share(track.estimated)) - spent - held,
+  );
+  const rows = [
+    ["Budget", track.authorized],
+    ["This plan", track.estimated],
+    ["Paid (simulated)", track.confirmed],
+    ...(Number(track.reserved) ? [["Payment pending", track.reserved]] : []),
+    ...(Number(track.refunds) ? [["Refunded", track.refunds]] : []),
+  ];
+  return (
+    <section className="panel">
+      <h2>Money</h2>
+      <div
+        className="money-bar"
+        role="img"
+        aria-label={`${price(track.confirmed)} paid and ${price(track.estimated)} planned, of ${price(track.authorized)}`}
+      >
+        <span data-part="paid" style={{ width: `${spent}%` }} />
+        <span data-part="held" style={{ width: `${held}%` }} />
+        <span data-part="planned" style={{ width: `${planned}%` }} />
+      </div>
+      <dl className="spec-list w-full">
+        {rows.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{price(value)}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>Left to spend</dt>
+          <dd>{price(track.remaining)}</dd>
+        </div>
+      </dl>
+      {track.potential_violation && (
+        <p className="problem" role="alert">
+          This plan costs more than the budget.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Checkout({
+  mission,
+  busy,
+  run,
+}: {
+  mission: Mission;
+  busy: boolean;
+  run: (work: () => Promise<Mission>, done: string) => void;
+}) {
+  const addresses = useRemote<Address[]>("/account/addresses");
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  return (
+    <form
+      className="grid w-full gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        run(async () => {
+          const result = await api<{ mission: Mission }>(
+            `/missions/${mission.id}/purchase`,
+            "POST",
+            {
+              version: mission.approved_version,
+              address_id: fields.get("address"),
+              simulation: fields.get("simulation"),
+              idempotency_key: key,
+            },
+          );
+          setKey(crypto.randomUUID());
+          return result.mission;
+        }, "");
+      }}
+    >
+      {addresses.data && !addresses.data.length ? (
+        <p>
+          Add a delivery address first.{" "}
+          <Link className="text-link" to="/account#addresses">
+            Go to my addresses
+          </Link>
+        </p>
+      ) : (
+        <label className="field">
+          Deliver to
+          <select name="address" required>
+            {addresses.data?.map((item) => (
+              <option key={item.id} value={item.id}>
+                {addressText(item)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <fieldset className="choice">
+        <legend>Payment simulation</legend>
+        <label>
+          <input
+            type="radio"
+            name="simulation"
+            value="success"
+            defaultChecked
+          />
+          <span>
+            Payment succeeds
+            <small>No card is asked for and no money moves.</small>
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="simulation" value="failure" />
+          <span>
+            Payment is declined
+            <small>Shows what happens when a bank says no.</small>
+          </span>
+        </label>
+      </fieldset>
+      <button
+        className="action justify-self-start"
+        disabled={busy || !addresses.data?.length}
+      >
+        Place simulated order
+      </button>
+    </form>
+  );
+}
+
+function Orders({ orders }: { orders: Order[] }) {
+  if (!orders.length) return null;
+  return (
+    <section className="panel">
+      <h2>Orders</h2>
+      <ul className="order-list w-full">
+        {orders.map((order) => (
+          <li key={order.id}>
+            <Link to={`/orders/${order.id}`}>
+              <span>
+                {order.seller}
+                <small>
+                  {order.shipments
+                    .map(
+                      (item) =>
+                        item.carrier &&
+                        `${item.carrier}, ${item.tracking_number}`,
+                    )
+                    .filter(Boolean)
+                    .join("; ") || plural(order.items.length, "item")}
+                </small>
+              </span>
+              <strong className="capitalize">
+                {order.status === "fulfilled" ? "delivered" : order.status}
+              </strong>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Asked({ mission }: { mission: Mission }) {
+  const { slots, room } = mission.requirements;
+  const pictures = usePictures(slots.map((slot) => slot.product_id));
+  const state = (index: number) =>
+    mission.progress.find((item) => item.slot === index + 1);
+  if (!slots.length)
+    return <p className="text-soft">Nothing has been added yet.</p>;
+  return (
+    <>
+      <ul className="asked">
+        {slots.map((slot, index) => {
+          const now = state(index);
+          const must = Object.entries(slot.must_match ?? {});
+          const like = Object.entries(slot.prefer ?? {});
+          return (
+            <li key={index}>
+              <strong>{singular(slot.category)}</strong>
+              {slot.product_id && (
+                <small>
+                  <Icon name="lock" size={14} /> Locked to{" "}
+                  {pictures.get(slot.product_id)?.name ?? "one product"}
+                </small>
+              )}
+              {must.length > 0 && (
+                <small>
+                  Must have{" "}
+                  {must.map(([key, value]) => wish(key, value)).join(", ")}
+                </small>
+              )}
+              {like.length > 0 && (
+                <small>
+                  Would like{" "}
+                  {like.map(([key, value]) => wish(key, value)).join(", ")}
+                </small>
+              )}
+              {now?.status && now.status !== "pending" && (
+                <small>{itemStatus[now.status] ?? now.status}</small>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {room?.width_cm && (
+        <p className="text-soft">
+          Room {specValue("width_cm", String(room.width_cm))} by{" "}
+          {specValue("depth_cm", String(room.depth_cm))}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Steps worth telling. Bookkeeping stays in the full record. */
+const quiet = ["StateChanged", "BudgetReserved", "RequirementFulfilled"];
+function Story({ mission }: { mission: Mission }) {
+  const [all, setAll] = useState(false);
+  const told = mission.events.filter((event) => !quiet.includes(event.kind));
+  const plans = told.filter(
+    (event, index) =>
+      event.kind !== "BundleGenerated" ||
+      told[index + 1]?.details.generation !== event.details.generation,
+  );
+  const shown = all ? plans : plans.slice(-6);
+  return (
+    <section className="panel">
+      <h2>What happened</h2>
+      {shown.length < plans.length && (
+        <button
+          type="button"
+          className="text-link"
+          onClick={() => setAll(true)}
+        >
+          Show {plans.length - shown.length} earlier
+        </button>
+      )}
+      <CordTimeline
+        entries={shown.map((event) => ({
+          key: event.id,
+          title: eventWord(event.kind),
+          at: event.created_at,
+          text:
+            event.kind === "BundleGenerated"
+              ? note(String(event.details.reason ?? ""))
+              : event.details.amount !== undefined
+                ? price(String(event.details.amount))
+                : event.kind === "BundleApproved"
+                  ? price(String(event.details.cost))
+                  : undefined,
+        }))}
+      />
+    </section>
   );
 }
 
@@ -879,450 +804,362 @@ export function MissionDetailPage() {
   const { missionId } = useParams();
   const location = useLocation();
   const remote = useRemote<Mission>(`/missions/${missionId}`);
-  const addresses = useRemote<Address[]>("/account/addresses");
-  const [override, setOverride] = useState<Mission>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>(
-    location.state?.referenceError ?? "",
-  );
-  const [message, setMessage] = useState("");
-  const mission = override ?? remote.data;
-  const active = mission ? editable.includes(mission.state) : false;
-  const [purchaseKey, setPurchaseKey] = useState(() => crypto.randomUUID());
-
-  async function run(operation: () => Promise<Mission>, confirmation: string) {
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      setOverride(await operation());
-      setMessage(confirmation);
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [newer, setNewer] = useState<Mission>();
+  const [editing, setEditing] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const { busy, error, message, run } = useAction();
+  const mission = newer?.id === missionId ? newer : remote.data;
+  useMeta({ title: mission?.title ?? "My setup" });
   if (!mission) return <Loading error={remote.error} retry={remote.reload} />;
   const base = `/missions/${mission.id}`;
+  const open = editable(mission.state);
+  const act = (work: () => Promise<Mission>, done: string) =>
+    run(async () => setNewer(await work()), done);
+  const change = (path: string, data: object, done: string, method = "POST") =>
+    void act(() => api<Mission>(`${base}${path}`, method, data), done);
   const latest = mission.versions[0]?.generation;
-  const change = (
-    path: string,
-    data: object | undefined,
-    confirmation: string,
-    method = "POST",
-  ) =>
-    void run(() => api<Mission>(`${base}${path}`, method, data), confirmation);
-  const authorized = Math.max(0.01, Number(mission.budget_tracking.authorized));
-  const confirmed = Number(mission.budget_tracking.confirmed);
-  const reserved = Number(mission.budget_tracking.reserved);
-  const estimated = Number(mission.budget_tracking.estimated);
-  const confirmedPct = Math.min(100, (confirmed / authorized) * 100);
-  const reservedPct = Math.min(
-    100 - confirmedPct,
-    (reserved / authorized) * 100,
+  const options = mission.versions
+    .filter((version) => version.generation === latest)
+    .sort((a, b) => a.number - b.number);
+  const plans = options.filter((version) => version.bundle);
+  const current = plans[0]?.revision === mission.revision;
+  const approved = mission.versions.find(
+    (version) => version.number === mission.approved_version,
   );
-  const currentStage = stageIndex(mission.state);
-
+  const failed = !plans.length ? options[0] : undefined;
+  const noOrders = mission.orders.every(
+    (order) => order.status === "cancelled",
+  );
+  const photoError = location.state?.photoError as string | undefined;
   return (
-    <section className="space-y-6 py-8 sm:py-10">
-      <nav
-        aria-label="Mission workspace navigation"
-        className="flex flex-wrap items-center gap-2 text-sm"
-      >
-        <Link className="secondary" to="/missions">
-          ← My Shopping Missions
-        </Link>
-        <Link className="secondary" to={`/missions/${mission.id}/history`}>
-          Shopping Time Machine
-        </Link>
-        <Link className="secondary" to={`/missions/${mission.id}/twin`}>
-          Shopping Digital Twin
-        </Link>
-        <Link className="secondary" to={`/missions/${mission.id}/contracts`}>
-          Shopping Contracts
-        </Link>
-        <Link className="secondary" to={`/missions/${mission.id}/sourcing`}>
-          Seller requests
-        </Link>
-        <Link className="secondary" to={`/missions/${mission.id}/recovery`}>
-          Recovery
-        </Link>
-      </nav>
-
-      <header className="panel space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="nx-page-title">{mission.title}</h1>
-            <p className="mt-1.5 text-base text-slate-600">{mission.intent}</p>
-          </div>
-          <Badge tone={missionStateTone(mission.state)}>
-            <span role="status">
-              {label(mission.state)} · Due {mission.deadline}
-            </span>
-          </Badge>
-        </div>
-
-        <ol
-          aria-label="Mission lifecycle stages"
-          className="grid w-full grid-cols-2 gap-2 border-t border-slate-100 pt-4 text-xs sm:grid-cols-5"
-        >
-          {LIFECYCLE_STAGES.map((stage, idx) => {
-            const reached = idx <= currentStage;
-            return (
-              <li
-                key={stage.key}
-                className={`rounded-lg border px-2.5 py-2 text-center font-medium ${
-                  reached
-                    ? "border-indigo-200 bg-indigo-50 text-indigo-800"
-                    : "border-slate-200 bg-slate-50 text-slate-500"
-                }`}
-              >
-                {stage.label}
-              </li>
-            );
-          })}
-        </ol>
+    <section className="setups-page">
+      <header className="setup-head">
+        <p className="crumbs">
+          <Link to="/missions">My setups</Link>
+        </p>
+        <h1 className="nx-page-title">{mission.title}</h1>
+        <p className="lead">{mission.intent}</p>
+        <p className="setup-facts" role="status">
+          <StateBadge state={mission.state} />
+          <span>{price(mission.budget)} budget</span>
+          <span>Delivered by {day(mission.deadline)}</span>
+        </p>
+        <SetupTabs id={mission.id} />
       </header>
-      <Feedback error={error} message={message} />
-      <div className="detail-layout">
-        <div className="grid content-start gap-4">
-          <section className="panel">
-            <div className="flex w-full items-baseline justify-between gap-2">
-              <h2 className="text-xl font-bold text-slate-900">
-                Budget dashboard
-              </h2>
-              <span className="nx-num text-xs font-medium text-slate-500">
-                Est. {inr(String(estimated))} / {inr(String(authorized))}
-              </span>
-            </div>
-            <div
-              className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100"
-              role="img"
-              aria-label={`Budget usage: ${confirmedPct.toFixed(0)}% confirmed, ${reservedPct.toFixed(0)}% reserved`}
-            >
-              <div
-                className="bg-emerald-500 transition-all"
-                style={{ width: `${confirmedPct}%` }}
-              />
-              <div
-                className="bg-indigo-500 transition-all"
-                style={{ width: `${reservedPct}%` }}
-              />
-            </div>
-            <dl className="spec-list w-full">
-              {(
-                [
-                  "authorized",
-                  "estimated",
-                  "reserved",
-                  "confirmed",
-                  "remaining",
-                  "refunds",
-                ] as const
-              ).map((key) => (
-                <div key={key}>
-                  <dt className="capitalize text-slate-600">{key}</dt>
-                  <dd>{inr(mission.budget_tracking[key])}</dd>
+      {mission.state !== "CANCELLED" && (
+        <CordSteps
+          label="Progress"
+          steps={stages}
+          current={stageOf(mission.state)}
+        />
+      )}
+      <Feedback
+        error={
+          error || (photoError ? `The photo was not saved. ${photoError}` : "")
+        }
+        message={message}
+      />
+      <div className="setup-layout">
+        <div className="grid content-start gap-6">
+          <section className="panel" aria-live="polite">
+            {open && mission.missing_requirements.length > 0 ? (
+              <>
+                <h2>A few details are missing</h2>
+                <ul className="list-disc pl-5">
+                  {mission.missing_requirements.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="action"
+                  onClick={() => setEditing(true)}
+                >
+                  Add them
+                </button>
+              </>
+            ) : mission.state === "APPROVED" ? (
+              <>
+                <h2>Order the approved plan</h2>
+                <Checkout
+                  mission={mission}
+                  busy={busy}
+                  run={(work, done) => void act(work, done)}
+                />
+              </>
+            ) : open ? (
+              <>
+                <h2>
+                  {mission.state === "FAILED"
+                    ? "The payment was declined"
+                    : plans.length && current
+                      ? "Choose a plan"
+                      : "Make a plan"}
+                </h2>
+                <p>
+                  {mission.state === "FAILED"
+                    ? "Nothing was ordered and no money moved. Make the plan again to try once more with today's prices and stock."
+                    : plans.length && current
+                      ? "Approve one, or lock what you like and make the plan again. Nothing is ordered yet."
+                      : "Nexora compares what sellers have in stock and keeps to your budget, your date and what has to fit."}
+                </p>
+                <form
+                  className="flex w-full flex-wrap items-end gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const reason = new FormData(event.currentTarget).get(
+                      "reason",
+                    );
+                    change("/plan", reason ? { reason } : {}, "");
+                  }}
+                >
+                  {latest && (
+                    <label className="field max-w-sm">
+                      Note for this version (optional)
+                      <input
+                        name="reason"
+                        maxLength={300}
+                        placeholder="Cheaper desk"
+                      />
+                    </label>
+                  )}
+                  <button
+                    className={
+                      plans.length && current && mission.state !== "FAILED"
+                        ? "secondary"
+                        : "action"
+                    }
+                    disabled={busy}
+                  >
+                    {busy
+                      ? "Working it out…"
+                      : latest
+                        ? "Make the plan again"
+                        : "Make a plan"}
+                  </button>
+                </form>
+              </>
+            ) : mission.state === "FULFILLED" ? (
+              <>
+                <h2>Everything is in place</h2>
+                <p>
+                  Add the new pieces to{" "}
+                  <Link className="text-link" to="/owned">
+                    what you own
+                  </Link>{" "}
+                  and later checks will include them.
+                </p>
+              </>
+            ) : mission.state === "CANCELLED" ? (
+              <>
+                <h2>This setup is closed</h2>
+                <Link className="secondary" to="/missions/new">
+                  Start another
+                </Link>
+              </>
+            ) : (
+              <>
+                <h2>
+                  {mission.state === "AT_RISK"
+                    ? "Something changed"
+                    : "On its way"}
+                </h2>
+                <p>
+                  {mission.state === "AT_RISK"
+                    ? "An order was cancelled or is late. See what can replace it."
+                    : "This page updates as sellers send and deliver."}
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  {mission.state === "AT_RISK" && (
+                    <Link className="action" to={`${base}/recovery`}>
+                      See the fixes
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => change("/refresh", {}, "Up to date.")}
+                  >
+                    Check for news
+                  </button>
                 </div>
-              ))}
-            </dl>
-            {mission.budget_tracking.potential_violation && (
-              <p className="feedback error w-full" role="alert">
-                The current estimate exceeds the authorized budget.
+              </>
+            )}
+          </section>
+          {failed && open && failed.revision === mission.revision && (
+            <section className="panel">
+              <h2>No plan met every condition</h2>
+              <p className="text-soft">
+                {searchWord(
+                  failed.solver_status,
+                  failed.result.complete_within_scope,
+                )}
               </p>
+              <ul className="list-disc pl-5">
+                {[
+                  ...failed.result.possible_relaxations,
+                  ...failed.result.diagnostics.frequent_conflicts,
+                  ...failed.result.diagnostics.missing_specifications,
+                ]
+                  .slice(0, 8)
+                  .map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+              </ul>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setEditing(true)}
+              >
+                Change what I need
+              </button>
+            </section>
+          )}
+          {approved?.bundle ? (
+            <Option
+              version={approved}
+              name="Approved plan"
+              choosing={false}
+              chosen
+              busy={busy}
+              approve={() => undefined}
+            />
+          ) : (
+            current &&
+            plans.map((version, index) => (
+              <Option
+                key={version.number}
+                version={version}
+                name={
+                  plans.length > 1 ? `Plan ${"ABCDEFGH"[index]}` : "The plan"
+                }
+                choosing={mission.state === "AWAITING_APPROVAL"}
+                chosen={false}
+                busy={busy}
+                approve={() =>
+                  change("/approve", { version: version.number }, "Approved.")
+                }
+                lock={(item) =>
+                  change(
+                    "/lock",
+                    {
+                      slot: item.slot,
+                      product_id: item.product_id,
+                      listing_id: item.listing_id,
+                      owned_product_id: item.owned_product_id,
+                    },
+                    `${item.name} is locked. Make the plan again to work around it.`,
+                    "PUT",
+                  )
+                }
+              />
+            ))
+          )}
+          {plans.length > 0 && current && !approved && (
+            <p className="text-soft">
+              {searchWord(
+                plans[0].solver_status,
+                plans[0].result.complete_within_scope,
+              )}
+            </p>
+          )}
+          <Orders orders={mission.orders} />
+        </div>
+        <aside className="grid content-start gap-6">
+          <Money mission={mission} />
+          <section className="panel">
+            <h2>What it needs</h2>
+            <Asked mission={mission} />
+            {open && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setEditing(true)}
+              >
+                Change
+              </button>
             )}
           </section>
           {mission.reference && (
             <section className="panel">
-              <h2 className="text-xl font-bold text-slate-900">
-                Reference image evidence
-              </h2>
-              <p className="nx-num text-sm text-slate-600">
-                {mission.reference.width} × {mission.reference.height} ·
-                Dominant colour {mission.reference.colour}
+              <h2>From your photo</h2>
+              <p>
+                <span
+                  className="swatch"
+                  aria-hidden="true"
+                  style={{ background: mission.reference.colour }}
+                />{" "}
+                Main colour {mission.reference.colour}
               </p>
               {mission.reference.detections.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {mission.reference.detections.map((item, idx) => (
-                    <Badge key={idx} tone="accent">
-                      Detected {label(item.category)} (
-                      {Math.round(item.confidence * 100)}%)
-                    </Badge>
-                  ))}
-                </div>
+                <p className="text-soft">
+                  Seems to show{" "}
+                  {[
+                    ...new Set(
+                      mission.reference.detections.map((item) =>
+                        categoryName(item.category).toLowerCase(),
+                      ),
+                    ),
+                  ].join(", ")}
+                  .
+                </p>
               )}
             </section>
           )}
-          {active && (
-            <MissionForm
-              key={mission.revision}
-              mission={mission}
-              busy={busy}
-              submit={(data, photo) =>
-                void run(async () => {
-                  const saved = await api<Mission>(
-                    `${base}/requirements`,
-                    "PUT",
-                    data,
-                  );
-                  setOverride(saved);
-                  return photo ? savePhoto(mission.id, photo) : saved;
-                }, "Mission requirements saved.")
-              }
-            />
+          <Story mission={mission} />
+          {!finished(mission.state) && (open || noOrders) && (
+            <button
+              type="button"
+              className="text-link justify-self-start"
+              onClick={() => setClosing(true)}
+            >
+              Close this setup
+            </button>
           )}
-        </div>
-        <div className="grid content-start gap-4">
-          <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">Mission plan</h2>
-            {mission.missing_requirements.length > 0 && (
-              <ul className="list-disc pl-5">
-                {mission.missing_requirements.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            )}
-            {active && (
-              <form
-                className="grid gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const reason = new FormData(event.currentTarget).get(
-                    "reason",
-                  );
-                  change(
-                    "/plan",
-                    reason ? { reason } : {},
-                    "Planning completed.",
-                  );
-                }}
-              >
-                <Field
-                  label="Reason for planning (optional)"
-                  name="reason"
-                  maxLength={300}
-                />
-                <button
-                  className="action"
-                  disabled={
-                    busy || Boolean(mission.missing_requirements.length)
-                  }
-                >
-                  {latest ? "Regenerate plan" : "Generate shopping plan"}
-                </button>
-              </form>
-            )}
-            {mission.state === "APPROVED" && mission.approved_version && (
-              <form
-                className="grid gap-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const fields = new FormData(event.currentTarget);
-                  void run(async () => {
-                    const result = await api<{ mission: Mission }>(
-                      `${base}/purchase`,
-                      "POST",
-                      {
-                        version: mission.approved_version,
-                        address_id: fields.get("address"),
-                        simulation: fields.get("simulation"),
-                        idempotency_key: purchaseKey,
-                      },
-                    );
-                    setPurchaseKey(crypto.randomUUID());
-                    return result.mission;
-                  }, "Simulated checkout recorded.");
-                }}
-              >
-                <label className="field">
-                  Delivery address
-                  <select name="address" required>
-                    <option value="">Choose a saved address</option>
-                    {addresses.data?.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.recipient} · {item.line1}, {item.city}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Link className="text-link" to="/account">
-                  Manage delivery addresses
-                </Link>
-                <label className="field">
-                  Simulated payment
-                  <select name="simulation">
-                    <option value="success">Approve simulated payment</option>
-                    <option value="failure">Simulate a declined payment</option>
-                  </select>
-                </label>
-                <button
-                  className="action"
-                  disabled={busy || !addresses.data?.length}
-                >
-                  Place simulated orders
-                </button>
-              </form>
-            )}
-            {["PURCHASING", "PARTIALLY_FULFILLED", "AT_RISK"].includes(
-              mission.state,
-            ) && (
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() => change("/refresh", {}, "Fulfillment refreshed.")}
-              >
-                Refresh fulfillment
-              </button>
-            )}
-            {(active ||
-              (mission.state === "AT_RISK" &&
-                mission.orders.every(
-                  (order) => order.status === "cancelled",
-                ))) && (
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() => change("/cancel", {}, "Mission cancelled.")}
-              >
-                Cancel mission
-              </button>
-            )}
-          </section>
-          <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">
-              Requirements and dependencies
-            </h2>
-            {mission.progress.length ? (
-              <ul className="grid gap-2">
-                {mission.progress.map((item) => (
-                  <li
-                    key={item.slot}
-                    className="flex flex-wrap items-center gap-2"
-                  >
-                    <span className="rounded border border-slate-300 px-2 py-1">
-                      Requirement {item.slot} · {label(item.category)}
-                    </span>
-                    {item.name && (
-                      <>
-                        <span aria-hidden="true">→</span>
-                        <span>{item.name}</span>
-                      </>
-                    )}
-                    {item.product_id && (
-                      <Link
-                        className="text-link"
-                        to={`/dependency/${item.product_id}`}
-                      >
-                        Dependencies
-                      </Link>
-                    )}
-                    <strong className="capitalize">{item.status}</strong>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Add requirements to track progress.</p>
-            )}
-          </section>
-          <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">
-              Orders and shipments
-            </h2>
-            {mission.orders.length ? (
-              <ul className="grid gap-2">
-                {mission.orders.map((order) => (
-                  <li key={order.id}>
-                    <Link className="text-link" to={`/orders/${order.id}`}>
-                      {order.seller}
-                    </Link>{" "}
-                    · {order.status}
-                    {order.shipments.map((shipment, index) => (
-                      <p key={index}>
-                        {shipment.status}
-                        {shipment.carrier
-                          ? ` · ${shipment.carrier} ${shipment.tracking_number}`
-                          : ""}
-                      </p>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No orders linked.</p>
-            )}
-          </section>
-        </div>
+        </aside>
       </div>
-      <section className="grid gap-4">
-        <h2 className="text-2xl font-bold text-slate-900">
-          Bundle version history
-        </h2>
-        {!latest && (
-          <p>Generate a plan to compare bundles and review compatibility.</p>
-        )}
-        <div className="grid gap-4 lg:grid-cols-2">
-          {mission.versions.map((version) => (
-            <VersionCard
-              key={version.number}
-              version={version}
-              active={
-                mission.state === "AWAITING_APPROVAL" &&
-                version.generation === latest
-              }
-              busy={busy}
-              onApprove={() =>
-                change(
-                  "/approve",
-                  { version: version.number },
-                  "Selected bundle approved.",
-                )
-              }
-              onLock={(item) =>
-                change(
-                  "/lock",
-                  {
-                    slot: item.slot,
-                    product_id: item.product_id,
-                    listing_id: item.listing_id,
-                    owned_product_id: item.owned_product_id,
-                  },
-                  "Product locked. Regenerate the plan to continue.",
-                  "PUT",
-                )
-              }
-            />
-          ))}
-        </div>
-      </section>
-      <section className="panel">
-        <h2 className="text-2xl font-bold text-slate-900">
-          Mission event timeline
-        </h2>
-        <ol className="divide-y divide-slate-200">
-          {mission.events.map((event) => (
-            <li key={event.id} className="py-2">
-              <strong>{event.kind.replace(/([a-z])([A-Z])/g, "$1 $2")}</strong>{" "}
-              ·{" "}
-              <time dateTime={event.created_at}>
-                {temporal(event.created_at)}
-              </time>
-              {event.details.version !== undefined && (
-                <span> · Bundle {String(event.details.version)}</span>
-              )}
-              {event.details.slot !== undefined && (
-                <span> · Requirement {String(event.details.slot)}</span>
-              )}
-              {event.details.to !== undefined && (
-                <span> · {label(String(event.details.to))}</span>
-              )}
-              {event.details.reason !== undefined && (
-                <p>{String(event.details.reason)}</p>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Sheet
+        open={editing}
+        side="wide"
+        title="Change this setup"
+        onClose={() => setEditing(false)}
+      >
+        <Feedback error={error} />
+        <SetupForm
+          key={mission.revision}
+          mission={mission}
+          busy={busy}
+          submit={(data, photo) =>
+            void act(async () => {
+              const next = await api<Mission>(
+                `${base}/requirements`,
+                "PUT",
+                data,
+              );
+              setNewer(next);
+              return photo ? savePhoto(mission.id, photo) : next;
+            }, "Saved. Make a plan when you are ready.").then(
+              (done) => done && setEditing(false),
+            )
+          }
+        />
+      </Sheet>
+      <ConfirmDialog
+        open={closing}
+        title={`Close “${mission.title}”?`}
+        description={`It stays in your list as ${stateWord("CANCELLED").toLowerCase()}, with its versions, but it cannot be changed or ordered.`}
+        confirmLabel="Close setup"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setClosing(false)}
+        onConfirm={() =>
+          void act(
+            () => api<Mission>(`${base}/cancel`, "POST", {}),
+            "Setup closed.",
+          ).then(() => setClosing(false))
+        }
+      />
     </section>
   );
 }

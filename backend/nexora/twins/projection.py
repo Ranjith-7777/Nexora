@@ -105,7 +105,7 @@ def project(db: Session, mission):
             risks.append(
                 risk(
                     "configuration_missing",
-                    "The saved configuration is no longer available.",
+                    "The saved room or PC no longer exists.",
                 )
             )
     room = room or RoomConstraints()
@@ -122,7 +122,7 @@ def project(db: Session, mission):
         risks.append(
             risk(
                 "owned_missing",
-                "A previously selected owned product has been removed.",
+                "Something you own that this plan used was removed.",
                 product_id=None,
             )
         )
@@ -196,7 +196,7 @@ def project(db: Session, mission):
                     risks.append(
                         risk(
                             "owned_changed",
-                            "Owned product specifications changed since planning.",
+                            "The details of something you own changed since this plan was made.",
                             slot,
                             product_id,
                         )
@@ -230,7 +230,7 @@ def project(db: Session, mission):
                 risks.append(
                     risk(
                         "order_cancelled",
-                        "The purchase satisfying this requirement was cancelled.",
+                        "The order for this item was cancelled.",
                         slot,
                         product_id,
                     )
@@ -243,7 +243,7 @@ def project(db: Session, mission):
                     risks.append(
                         risk(
                             "offer_unavailable",
-                            "The selected seller offer is unavailable.",
+                            "The seller no longer offers this item.",
                             slot,
                             product_id,
                         )
@@ -252,7 +252,7 @@ def project(db: Session, mission):
                     risks.append(
                         risk(
                             "out_of_stock",
-                            "Available stock is below the outstanding requirement quantity.",
+                            "There is not enough stock left for this item.",
                             slot,
                             product_id,
                         )
@@ -262,7 +262,7 @@ def project(db: Session, mission):
                         risks.append(
                             risk(
                                 "price_increased",
-                                "The current seller price exceeds the recorded plan price.",
+                                "The price went up since this plan was made.",
                                 slot,
                                 product_id,
                             )
@@ -271,7 +271,7 @@ def project(db: Session, mission):
                         risks.append(
                             risk(
                                 "delivery_estimate",
-                                "Current delivery estimate exceeds the mission deadline.",
+                                "This item would now arrive after your date.",
                                 slot,
                                 product_id,
                             )
@@ -292,7 +292,7 @@ def project(db: Session, mission):
                 risks.append(
                     risk(
                         "specifications_changed",
-                        "Catalogue specifications changed since planning.",
+                        "The published details changed since this plan was made.",
                         slot,
                         product_id,
                     )
@@ -318,13 +318,11 @@ def project(db: Session, mission):
         risks.append(
             risk(
                 "budget_exceeded",
-                "Current outstanding offer prices exceed the remaining budget.",
+                "What is left to buy now costs more than what is left of the budget.",
             )
         )
     if mission.deadline < now and mission.state not in {"FULFILLED", "CANCELLED"}:
-        risks.append(
-            risk("deadline_passed", "The mission delivery deadline has passed.")
-        )
+        risks.append(risk("deadline_passed", "The delivery date has passed."))
     reservations = list(
         db.scalars(
             select(InventoryReservation)
@@ -353,7 +351,7 @@ def project(db: Session, mission):
             risks.append(
                 risk(
                     "reservation_expired",
-                    "A reservation for an outstanding selected offer expired.",
+                    "Stock that was held for this setup is no longer held.",
                 )
             )
     keys = {item.product_id for item in components if item.product_id}
@@ -367,7 +365,7 @@ def project(db: Session, mission):
         risks.append(
             risk(
                 "compatibility_changed",
-                "The currently observed configuration is not verified compatible.",
+                "As things stand, the items are not confirmed to work together.",
             )
         )
     affected = {}

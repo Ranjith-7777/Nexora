@@ -1,206 +1,349 @@
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  api,
-  errorMessage,
-  type Address,
-  type AddressFields,
-  type User,
-} from "./api";
+import { useState, type FormEvent } from "react";
+import { AddressForm, addressText } from "./AddressForm";
+import { api, type Address, type User } from "./api";
 import { useAuth } from "./auth";
-import { Feedback, Field, Page } from "./forms";
+import { day, useRemote } from "./commerce";
+import { ConfirmDialog, Feedback, Field, Page, useAction } from "./forms";
+import { useMeta } from "./meta";
+import { Loading } from "./products";
+import { useShopper } from "./shopper";
 
-const addressFields: {
-  name: keyof AddressFields;
-  label: string;
-  maxLength: number;
-  optional?: boolean;
-}[] = [
-  { name: "recipient", label: "Recipient", maxLength: 120 },
-  { name: "line1", label: "Street address", maxLength: 160 },
-  { name: "line2", label: "Apartment or unit", maxLength: 160, optional: true },
-  { name: "city", label: "City", maxLength: 100 },
-  { name: "region", label: "State or region", maxLength: 100, optional: true },
-  { name: "postal_code", label: "Postal code", maxLength: 24 },
-  { name: "country_code", label: "Two-letter country code", maxLength: 2 },
-];
-
-export function AccountPage() {
+function Profile() {
   const { user, updateUser } = useAuth();
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [editor, setEditor] = useState<Address | "new" | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    void api<Address[]>("/account/addresses")
-      .then((value) => {
-        if (active) setAddresses(value);
-      })
-      .catch((failure: unknown) => {
-        if (active) setError(errorMessage(failure));
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function perform(action: () => Promise<void>, confirmation: string) {
-    setPending(true);
-    setError("");
-    setMessage("");
-    try {
-      await action();
-      setMessage(confirmation);
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  const { busy, error, message, run } = useAction();
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    void perform(async () => {
+    void run(async () => {
       updateUser(await api<User>("/account/profile", "PATCH", fields));
     }, "Profile updated.");
   }
-
-  function saveAddress(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editor) return;
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
-    const data = {
-      ...fields,
-      country_code: String(fields.country_code).toUpperCase(),
-    };
-    const id = editor === "new" ? null : editor.id;
-    void perform(async () => {
-      const saved = await api<Address>(
-        id ? `/account/addresses/${id}` : "/account/addresses",
-        id ? "PUT" : "POST",
-        data,
-      );
-      setAddresses((current) =>
-        id
-          ? current.map((item) => (item.id === id ? saved : item))
-          : [...current, saved],
-      );
-      setEditor(null);
-    }, "Address saved.");
-  }
-
-  function removeAddress(id: string) {
-    void perform(async () => {
-      await api(`/account/addresses/${id}`, "DELETE");
-      setAddresses((current) => current.filter((item) => item.id !== id));
-      setEditor(null);
-    }, "Address removed.");
-  }
-
   return (
-    <Page title="Account profile">
+    <section id="profile">
+      <h2>Profile</h2>
       <Feedback error={error} message={message} />
-      <form className="panel mb-10 max-w-lg" onSubmit={saveProfile}>
-        <p className="text-sm text-slate-600">{user?.email}</p>
+      <form className="grid max-w-md gap-4" onSubmit={save}>
+        <p className="text-soft">{user?.email}</p>
         <Field
           label="Display name"
           name="display_name"
           defaultValue={user?.display_name}
           maxLength={120}
+          autoComplete="name"
           required
         />
-        <button className="action" disabled={pending}>
+        <button className="action justify-self-start" disabled={busy}>
           Save profile
         </button>
       </form>
+    </section>
+  );
+}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-slate-900">Addresses</h2>
-        <button
-          className="text-link"
-          disabled={pending}
-          onClick={() => setEditor("new")}
-        >
-          Add address
-        </button>
-      </div>
-      {addresses.length === 0 && !editor && (
-        <p className="text-slate-600">You have no saved addresses.</p>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {addresses.map((address) => (
-          <article className="panel" key={address.id}>
-            <h3 className="font-semibold">{address.recipient}</h3>
-            <p>{[address.line1, address.line2].filter(Boolean).join(", ")}</p>
-            <p>
-              {[
-                address.city,
-                address.region,
-                address.postal_code,
-                address.country_code,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </p>
-            <div className="flex gap-4">
-              <button
-                className="text-link"
-                disabled={pending}
-                onClick={() => setEditor(address)}
-              >
-                Edit address
-              </button>
-              <button
-                className="text-link"
-                disabled={pending}
-                onClick={() => removeAddress(address.id)}
-              >
-                Remove address
-              </button>
+function Addresses() {
+  const addresses = useRemote<Address[]>("/account/addresses", true);
+  const [editor, setEditor] = useState<Address | "new" | null>(null);
+  const [removing, setRemoving] = useState<Address | null>(null);
+  const { busy, error, message, run } = useAction();
+  return (
+    <section id="addresses">
+      <h2>Addresses</h2>
+      <Feedback error={error} message={message} />
+      {!addresses.data ? (
+        <Loading error={addresses.error} retry={addresses.reload} />
+      ) : (
+        <>
+          {!addresses.data.length && !editor && (
+            <p className="text-soft">You have no saved addresses.</p>
+          )}
+          <ul className="address-list">
+            {addresses.data.map((address) => (
+              <li key={address.id}>
+                <h3>{address.recipient}</h3>
+                <p>{addressText(address, false)}</p>
+                <div className="flex gap-4">
+                  <button
+                    className="text-link"
+                    disabled={busy}
+                    onClick={() => setEditor(address)}
+                  >
+                    Edit address
+                  </button>
+                  <button
+                    className="text-link"
+                    disabled={busy}
+                    onClick={() => setRemoving(address)}
+                  >
+                    Remove address
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {editor ? (
+            <div className="mt-5 max-w-lg">
+              <h3 className="mb-3 text-xl">
+                {editor === "new" ? "New address" : "Edit address"}
+              </h3>
+              <AddressForm
+                key={editor === "new" ? "new" : editor.id}
+                address={editor === "new" ? undefined : editor}
+                onCancel={() => setEditor(null)}
+                onSaved={() => {
+                  setEditor(null);
+                  addresses.reload();
+                  void run(async () => undefined, "Address saved.");
+                }}
+              />
             </div>
-          </article>
-        ))}
-      </div>
-      {editor && (
-        <form
-          className="panel mt-5 max-w-lg"
-          key={editor === "new" ? editor : editor.id}
-          onSubmit={saveAddress}
-        >
-          <h3 className="text-xl font-bold text-slate-900">
-            {editor === "new" ? "New address" : "Edit address"}
-          </h3>
-          {addressFields.map((field) => (
-            <Field
-              key={field.name}
-              label={field.label}
-              name={field.name}
-              maxLength={field.maxLength}
-              required={!field.optional}
-              pattern={
-                field.name === "country_code" ? "[a-zA-Z]{2}" : undefined
-              }
-              defaultValue={editor === "new" ? "" : (editor[field.name] ?? "")}
-            />
-          ))}
-          <div className="flex gap-4">
-            <button className="action" disabled={pending}>
-              Save address
-            </button>
+          ) : (
             <button
-              className="text-link"
-              type="button"
-              disabled={pending}
-              onClick={() => setEditor(null)}
+              className="secondary mt-4"
+              disabled={busy}
+              onClick={() => setEditor("new")}
             >
-              Cancel
+              Add address
             </button>
-          </div>
-        </form>
+          )}
+        </>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        title="Remove this address?"
+        description="Orders already sent there keep their own copy."
+        confirmLabel="Remove address"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() =>
+          void run(async () => {
+            await api(`/account/addresses/${removing!.id}`, "DELETE");
+            addresses.reload();
+          }, "Address removed.").then(() => setRemoving(null))
+        }
+      />
+    </section>
+  );
+}
+
+function Password() {
+  const { busy, error, message, run } = useAction();
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    void run(
+      () =>
+        api("/account/password", "PUT", Object.fromEntries(new FormData(form))),
+      "Password changed. Your other devices are signed out.",
+    ).then((done) => done && form.reset());
+  }
+  return (
+    <section id="password">
+      <h2>Password</h2>
+      <Feedback error={error} message={message} />
+      <form className="grid max-w-md gap-4" onSubmit={save}>
+        <Field
+          label="Current password"
+          name="current_password"
+          type="password"
+          autoComplete="current-password"
+          maxLength={128}
+          required
+        />
+        <Field
+          label="New password, at least 12 characters"
+          name="new_password"
+          type="password"
+          autoComplete="new-password"
+          minLength={12}
+          maxLength={128}
+          required
+        />
+        <button className="action justify-self-start" disabled={busy}>
+          Change password
+        </button>
+      </form>
+    </section>
+  );
+}
+
+type Session = {
+  id: string;
+  device: string | null;
+  created_at: string;
+  expires_at: string;
+  current: boolean;
+};
+
+/** Turns a browser's user agent into words a person would use. */
+function deviceName(agent: string | null) {
+  if (!agent) return "Unknown device";
+  const browser = /Edg\//.test(agent)
+    ? "Edge"
+    : /Firefox\//.test(agent)
+      ? "Firefox"
+      : /Chrome\//.test(agent)
+        ? "Chrome"
+        : /Safari\//.test(agent)
+          ? "Safari"
+          : "A browser";
+  const system = /iPhone|iPad/.test(agent)
+    ? "iPhone or iPad"
+    : /Android/.test(agent)
+      ? "Android"
+      : /Windows/.test(agent)
+        ? "Windows"
+        : /Mac OS/.test(agent)
+          ? "Mac"
+          : /Linux/.test(agent)
+            ? "Linux"
+            : "";
+  return system ? `${browser} on ${system}` : browser;
+}
+
+function Sessions() {
+  const sessions = useRemote<Session[]>("/account/sessions", true);
+  const { busy, error, message, run } = useAction();
+  return (
+    <section id="devices">
+      <h2>Signed-in devices</h2>
+      <Feedback error={error} message={message} />
+      {!sessions.data ? (
+        <Loading error={sessions.error} retry={sessions.reload} />
+      ) : (
+        <>
+          <ul className="plain-rows">
+            {sessions.data.map((session) => (
+              <li key={session.id}>
+                <span>
+                  <strong>{deviceName(session.device)}</strong>
+                  <small>
+                    {session.current
+                      ? "This device"
+                      : `Signed in ${day(session.created_at)}`}
+                  </small>
+                </span>
+                {!session.current && (
+                  <button
+                    className="text-link"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await api(`/account/sessions/${session.id}`, "DELETE");
+                        sessions.reload();
+                      }, "That device is signed out.")
+                    }
+                  >
+                    Sign out
+                    <span className="sr-only">
+                      {" "}
+                      {deviceName(session.device)}
+                    </span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {sessions.data.length > 1 && (
+            <button
+              className="secondary mt-4"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await api("/account/sessions", "DELETE");
+                  sessions.reload();
+                }, "All other devices are signed out.")
+              }
+            >
+              Sign out all other devices
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+type Preferences = { orders: boolean; alerts: boolean; support: boolean };
+const kinds: [keyof Preferences, string, string][] = [
+  ["orders", "Orders", "Shipping, delivery and returns"],
+  ["alerts", "Price and stock alerts", "Only for products you asked about"],
+  ["support", "Support replies", "Answers to your requests"],
+];
+
+function Notifications() {
+  const saved = useRemote<Preferences>("/account/preferences", true);
+  const { busy, error, message, run } = useAction();
+  return (
+    <section id="notifications">
+      <h2>Notifications</h2>
+      <p className="mb-4 text-soft">
+        These appear inside Nexora. This demo sends no email or text messages.
+      </p>
+      <Feedback error={error} message={message} />
+      {!saved.data ? (
+        <Loading error={saved.error} retry={saved.reload} />
+      ) : (
+        <div className="grid gap-2">
+          {kinds.map(([key, title, text]) => (
+            <label className="switch" key={key}>
+              <input
+                type="checkbox"
+                checked={saved.data![key]}
+                disabled={busy}
+                onChange={(event) => {
+                  const next = {
+                    orders: saved.data!.orders,
+                    alerts: saved.data!.alerts,
+                    support: saved.data!.support,
+                    [key]: event.target.checked,
+                  };
+                  void run(async () => {
+                    await api("/account/preferences", "PUT", next);
+                    saved.reload();
+                  }, "Preferences saved.");
+                }}
+              />
+              <span>
+                {title}
+                <small>{text}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function AccountPage() {
+  useMeta({ title: "Account" });
+  const { say } = useShopper();
+  const auth = useAuth();
+  return (
+    <Page title="Account profile">
+      <div className="stacked">
+        <Profile />
+        <Addresses />
+        <Password />
+        <Sessions />
+        <Notifications />
+        <section>
+          <h2>Leave this device</h2>
+          <button
+            className="secondary"
+            onClick={() =>
+              void auth.signOut().catch(() =>
+                say("Sign out did not go through. Try again.", {
+                  tone: "problem",
+                }),
+              )
+            }
+          >
+            Sign out here
+          </button>
+        </section>
+      </div>
     </Page>
   );
 }

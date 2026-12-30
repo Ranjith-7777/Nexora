@@ -23,17 +23,19 @@ signals for combined search.
 
 ## Catalogue images
 
-The reproducible render script creates 53 original product-specific
-illustrations across nine furnishing categories. Cabinet doors, sofa seats,
-table shape, colour and other rendered features come from the corresponding
-synthetic SKU's structured data. A contact sheet was visually checked before
-the final run. The illustrations are geometric and do not simulate the
-material finish or photographic detail of actual merchandise. They are
-labelled as synthetic catalogue illustrations alongside the two existing
-assets, yielding 55 images for 208 products. Fifty-three of those products had
-eligible stocked offers in the evaluated catalogue.
+Every demo product has its own picture. `frontend/tools/studio.ts` builds the
+product from the same procedural 3D model the home page uses
+(`frontend/src/three/models.ts`) and photographs it on a plain stage, so
+cabinet doors, sofa seats, table shape, card length, colour and material come
+from that SKU's structured data. Two products also keep their earlier photo,
+which gives 210 images for 208 products. The pictures are labelled as
+illustrations and do not claim to show real merchandise.
 
-Generate the assets with `python infra/generate-demo-renders.py`; seed and index
+The measurements below were taken with the previous set of 55 flatter
+illustrations. They have not been repeated with the new pictures.
+
+Generate the assets with `frontend/tools/render-demo.mjs` (its header has the
+command; `REFERENCE=1` makes the separate query views); seed and index
 using the process in [the intelligence guide](intelligence.md). Ingestion uses
 an explicit SKU-to-path mapping with safe decoding, normalized pixel hashes
 and per-product deduplication. Re-seeding the same catalogue leaves existing

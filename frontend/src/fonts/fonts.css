@@ -1,0 +1,23 @@
+/* Made by tools/fonts.py. These come after the package's own faces, so the
+   everyday letters and the rupee sign load from two small files, and other
+   scripts still find theirs. */
+@font-face {
+  font-family: "Anek Latin Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 800;
+  font-stretch: 80% 125%;
+  src: url("./anek.woff2") format("woff2-variations");
+  unicode-range:
+    U+20-7E, U+A0-FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+2212;
+}
+@font-face {
+  font-family: "Anek Latin Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 800;
+  font-stretch: 80% 125%;
+  src: url("./anek-rupee.woff2") format("woff2-variations");
+  unicode-range: U+20B9;
+}

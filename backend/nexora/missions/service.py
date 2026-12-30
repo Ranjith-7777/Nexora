@@ -74,9 +74,7 @@ def move(db, mission, state):
     if mission.state == state:
         return
     if state not in TRANSITIONS[mission.state]:
-        raise HTTPException(
-            409, f"Mission cannot transition from {mission.state} to {state}"
-        )
+        raise HTTPException(409, "This setup is at a stage where that is not possible")
     previous = mission.state
     mission.state = state
     event(db, mission, "StateChanged", {"from": previous, "to": state})
@@ -102,24 +100,28 @@ def infer_slots(domain, intent):
 
 def ensure_editable(mission):
     if mission.state not in EDITABLE:
-        raise HTTPException(409, "Requirements can only be edited before purchasing")
+        raise HTTPException(
+            409, "This setup can no longer be changed because it was ordered or closed"
+        )
 
 
 def verify_requirements(db, owner, domain, requirements):
     if requirements.configuration_id:
         saved = find_private(db, Configuration, owner, requirements.configuration_id)
         if saved.domain != domain:
-            raise HTTPException(422, "The configuration must match the mission domain")
+            raise HTTPException(
+                422, "The saved room or PC must match the kind of setup"
+            )
     if requirements.room and domain != "home":
-        raise HTTPException(422, "Room requirements apply only to furnishings")
+        raise HTTPException(422, "Room sizes apply only to furniture")
     if requirements.replace_owned_product_ids and not requirements.configuration_id:
         raise HTTPException(
-            422, "Select the configuration containing the owned items to replace"
+            422, "Choose the saved room or PC that holds the items to replace"
         )
     for slot in requirements.slots:
         if category_spec(slot.category).domain != domain:
             raise HTTPException(
-                422, "All requirements must belong to the selected domain"
+                422, "Every item must belong to the chosen kind of setup"
             )
         if slot.owned_product_id:
             item = find_private(db, OwnedProduct, owner, slot.owned_product_id)
@@ -181,7 +183,7 @@ def create(db, owner, data: MissionInput):
 def revise(db, mission, data: MissionInput):
     ensure_editable(mission)
     if data.domain != mission.domain:
-        raise HTTPException(422, "Create a separate mission for a different domain")
+        raise HTTPException(422, "Start another setup for a different kind of project")
     mission.requirements = assign_requirements(db, mission.owner_id, data)
     mission.title, mission.intent, mission.budget, mission.deadline = (
         data.title,
@@ -211,7 +213,7 @@ def lock_product(db, mission, data):
     ensure_editable(mission)
     requirements = Requirements(**mission.requirements)
     if data.slot > len(requirements.slots):
-        raise HTTPException(404, "Mission requirement slot not found")
+        raise HTTPException(404, "That item is not in this setup")
     requirements.slots[data.slot - 1] = requirements.slots[data.slot - 1].model_copy(
         update=data.model_dump(exclude={"slot"})
     )
@@ -233,7 +235,7 @@ def missing_inputs(db, mission):
     missing = []
     saved = None
     if not req.slots and not req.configuration_id:
-        missing.append("Select product requirements or a saved configuration.")
+        missing.append("Add at least one item, or start from a saved room or PC.")
     if req.configuration_id:
         saved = find_private(db, Configuration, mission.owner_id, req.configuration_id)
     if mission.domain == "home":
@@ -245,9 +247,9 @@ def missing_inputs(db, mission):
         ):
             missing.append("Enter the room width, depth and height in centimetres.")
         if any(slot.placement.x_cm is None for slot in req.slots):
-            missing.append("Provide floor coordinates for each furnishing requirement.")
+            missing.append("Place every piece of furniture on the floor plan.")
     if mission.deadline <= today():
-        missing.append("Update the delivery deadline.")
+        missing.append("Choose a delivery date after today.")
     return missing
 
 
@@ -255,7 +257,7 @@ def optimizer_input(mission, requirements=None):
     data = requirements or Requirements(**mission.requirements)
     days = (mission.deadline - today()).days
     if days < 1:
-        raise HTTPException(409, "The mission delivery deadline has passed")
+        raise HTTPException(409, "The delivery date has passed. Choose a later one")
     return OptimizationInput(
         domain=mission.domain,
         budget=mission.budget,
@@ -360,14 +362,14 @@ def compatible_version(db, mission, version):
     ):
         raise HTTPException(
             409,
-            "The bundle or its compatibility evidence changed. Regenerate and approve a new plan.",
+            "A price, stock level or detail changed since this plan was made. Make a new plan and approve it.",
         )
     return snapshot
 
 
 def approve(db, mission, number):
     if mission.state != "AWAITING_APPROVAL":
-        raise HTTPException(409, "Generate a feasible plan before approval")
+        raise HTTPException(409, "Make a plan before you approve one")
     version = version_for(db, mission, number)
     latest = db.scalar(
         select(BundleVersion.generation)
@@ -381,7 +383,7 @@ def approve(db, mission, number):
         or version.generation != latest
         or not version.snapshot["bundle"]
     ):
-        raise HTTPException(409, "Choose a feasible alternative from the latest plan")
+        raise HTTPException(409, "Choose one of the options from the latest plan")
     snapshot = compatible_version(db, mission, version)
     mission.approved_version = number
     move(db, mission, "APPROVED")
@@ -454,7 +456,9 @@ def purchase(db, mission, data, *, sourced=False):
     from nexora.sourcing import service as sourcing
 
     if not sourced and sourcing.requires_orchestration(db, mission, data.version):
-        raise HTTPException(409, "Use the accepted seller composition checkout")
+        raise HTTPException(
+            409, "You accepted a seller quote. Order it from the Ask sellers page"
+        )
     scope = f"{mission.id}:{data.version}"
     checkout_input = CheckoutInput(
         address_id=data.address_id,
@@ -476,13 +480,11 @@ def purchase(db, mission, data, *, sourced=False):
             != commerce.checkout_request_hash(checkout_input, scope)
         ):
             raise HTTPException(
-                409, "This purchase key belongs to a different approval"
+                409, "This order request belongs to a different approval"
             )
         return commerce.checkout_result(db, checkout)
     if mission.state != "APPROVED" or mission.approved_version != data.version:
-        raise HTTPException(
-            409, "Explicitly approve this bundle before simulated checkout"
-        )
+        raise HTTPException(409, "Approve this plan before you order")
     version = version_for(db, mission, data.version)
     bundle = compatible_version(db, mission, version)
     move(db, mission, "PURCHASING")
@@ -661,7 +663,7 @@ def observe_order(db, order):
 
 def cancel(db, mission):
     if any(order.status != "cancelled" for order in linked_orders(db, mission)):
-        raise HTTPException(409, "Resolve active orders before cancelling the mission")
+        raise HTTPException(409, "Cancel the open orders before you close this setup")
     move(db, mission, "CANCELLED")
     event(db, mission, "MissionCancelled", dedupe="cancelled")
 

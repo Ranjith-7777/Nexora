@@ -32,7 +32,7 @@ def events_for(db, mission, through=None):
 def replay(db, mission, through):
     events = events_for(db, mission, through)
     if not events or (through is not None and events[-1].sequence != through):
-        raise HTTPException(404, "Mission event sequence not found")
+        raise HTTPException(404, "That moment was not found")
     state, revision, approval = "DRAFT", 1, None
     requirements = {"slots": []}
     versions, orders, fulfilled = [], {}, {}
@@ -126,7 +126,7 @@ def replay(db, mission, through):
 def require_version(db, mission, number):
     version = service.version_for(db, mission, number)
     if version is None:
-        raise HTTPException(404, "Bundle version not found")
+        raise HTTPException(404, "Plan not found")
     return version
 
 
@@ -230,7 +230,7 @@ def restore(db, mission, number, replacement_deadline):
     deadline = replacement_deadline or date.fromisoformat(snapshot["deadline"])
     if deadline <= service.today():
         raise HTTPException(
-            422, "The earlier deadline has passed. Enter a new delivery date."
+            422, "The delivery date of that version has passed. Choose a new one."
         )
     service.revise(
         db,

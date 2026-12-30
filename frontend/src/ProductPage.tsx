@@ -428,9 +428,14 @@ function SetupCheck({ product }: { product: Product }) {
             ? `It needs ${product.attributes.width_cm} × ${product.attributes.depth_cm} cm of floor and stands ${product.attributes.height_cm} cm tall.`
             : "The seller has not published every size."}
         </p>
-        <Link className="secondary" to="/builder/room">
-          Place it on a floor plan
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link className="secondary" to="/builder/room">
+            Place it on a floor plan
+          </Link>
+          <Link className="text-link" to={`/dependency/${product.id}`}>
+            What goes with it
+          </Link>
+        </div>
       </section>
     );
   return (

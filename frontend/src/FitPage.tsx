@@ -80,8 +80,11 @@ export function PartPicker({
   pick,
   exclude = [],
   attribute,
+  all = false,
 }: {
   category: string;
+  /** Also offer what is out of stock, for things a shopper already owns. */
+  all?: boolean;
   pick: (product: Product) => void;
   exclude?: string[];
   attribute?: string;
@@ -89,7 +92,7 @@ export function PartPicker({
   const [q, setQ] = useState("");
   const params = new URLSearchParams({
     category,
-    available: "true",
+    ...(all ? {} : { available: "true" }),
     size: "12",
     sort: "price_asc",
   });
@@ -110,7 +113,9 @@ export function PartPicker({
       {!found.data ? (
         <Loading error={found.error} retry={found.reload} />
       ) : !found.data.items.length ? (
-        <p role="status">Nothing in stock matches that.</p>
+        <p role="status">
+          {all ? "Nothing" : "Nothing in stock"} matches that.
+        </p>
       ) : (
         <ul>
           {found.data.items

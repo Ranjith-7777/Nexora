@@ -36,20 +36,16 @@ def publish(db, mission, data):
     if not requirements.slots or data.expires_at.date() > mission.deadline:
         raise HTTPException(
             422,
-            "Select explicit requirement slots and a request expiry within the mission deadline",
+            "Choose the items to ask about, and a closing time before your delivery date",
         )
     if missions.missing_inputs(db, mission):
-        raise HTTPException(
-            422, "Complete the mission requirements before publishing a request"
-        )
+        raise HTTPException(422, "Finish the setup before you ask sellers")
     invitations = data.invitations or requirements.allowed_seller_ids
     if (
         requirements.allowed_seller_ids
         and not invitations <= requirements.allowed_seller_ids
     ):
-        raise HTTPException(
-            422, "Invitations must satisfy the mission seller restriction"
-        )
+        raise HTTPException(422, "One of these sellers is not allowed in this setup")
     sellers = set(
         db.scalars(
             select(SellerProfile.id).where(
@@ -59,7 +55,7 @@ def publish(db, mission, data):
         )
     )
     if sellers != invitations:
-        raise HTTPException(422, "Invitations must identify approved sellers")
+        raise HTTPException(422, "One of these sellers cannot be invited")
     row = Request(
         mission_id=mission.id,
         revision=mission.revision,
@@ -98,7 +94,7 @@ def buyer_request(db, owner, request_id, *, write=False):
         .where(Request.id == request_id, Mission.owner_id == owner)
     )
     if not row:
-        raise HTTPException(404, "Shopping request not found")
+        raise HTTPException(404, "Request not found")
     mission = missions.mission_for(db, owner, row.mission_id, write=write)
     if write:
         db.refresh(row, with_for_update=True)
@@ -124,7 +120,7 @@ def seller_request(db, seller, request_id, *, lock=False):
         or row.invitations
         and str(seller.id) not in row.invitations
     ):
-        raise HTTPException(404, "Shopping request is not available")
+        raise HTTPException(404, "This request is closed or not open to you")
     return mission, row
 
 
@@ -161,7 +157,7 @@ def bid_view(row):
 
 def submit_bid(db, seller, mission, row, data):
     if data.expires_at > row.expires_at:
-        raise HTTPException(422, "Bid expiry must be within the request expiry")
+        raise HTTPException(422, "Your quote has to end before the request closes")
     requirements = Requirements(**mission.requirements)
     quantities = Counter(line.listing_id for line in data.lines)
     offers = {
@@ -177,7 +173,7 @@ def submit_bid(db, seller, mission, row, data):
         if line.slot > len(requirements.slots) or line.listing_id not in offers:
             raise HTTPException(
                 422,
-                "Each bid must reference your own listing and a published requirement",
+                "Use your own listings, and answer items the buyer asked about",
             )
         item = offers[line.listing_id]
         product = canonical(db, item["product_id"])
@@ -198,7 +194,7 @@ def submit_bid(db, seller, mission, row, data):
         ):
             raise HTTPException(
                 422,
-                "Bid offer does not satisfy the published requirement or available quantity",
+                "This listing does not match what the buyer asked for, or there is not enough stock",
             )
         lines.append(
             {
@@ -244,7 +240,7 @@ def valid_bids(db, row, ids):
     )
     if {bid.id for bid in offers} != set(ids):
         raise HTTPException(
-            409, "A selected seller bid expired, was withdrawn or became unavailable"
+            409, "One of these quotes ended, was withdrawn or is out of stock"
         )
     current = {
         str(item[0].id): offer_view(item)
@@ -272,7 +268,7 @@ def valid_bids(db, row, ids):
             ):
                 raise HTTPException(
                     409,
-                    "A selected bid quote changed; ask the seller to submit a fresh offer",
+                    "A price in one of these quotes changed. Ask the seller for a new quote",
                 )
             allowed[line["slot"]].add(UUID(line["listing_id"]))
     return allowed, offers
@@ -281,7 +277,7 @@ def valid_bids(db, row, ids):
 def compose(db, mission, row, data):
     if not active(row, mission):
         raise HTTPException(
-            409, "The request is expired or its mission requirements changed"
+            409, "This request has closed, or the setup changed since you asked"
         )
     allowed, offers = valid_bids(db, row, data.bid_ids)
     result = optimize(
@@ -334,13 +330,15 @@ def composition_for(db, row, key, *, lock=False):
     )
     item = db.scalar(statement.with_for_update() if lock else statement)
     if not item:
-        raise HTTPException(404, "Composed offer not found")
+        raise HTTPException(404, "That combination was not found")
     return item
 
 
 def validate_composition(db, mission, row, item):
     if row.revision != mission.revision or row.expires_at <= now():
-        raise HTTPException(409, "The sourcing request expired or requirements changed")
+        raise HTTPException(
+            409, "This request has closed, or the setup changed since you asked"
+        )
     allowed, _ = valid_bids(db, row, {UUID(key) for key in item.snapshot["bid_ids"]})
     bundle = item.snapshot["bundle"]
     requirements = Requirements(**mission.requirements)
@@ -367,16 +365,14 @@ def validate_composition(db, mission, row, item):
     ):
         raise HTTPException(
             409,
-            "The composed offer no longer meets the mission or checkout constraints",
+            "These quotes no longer fit the setup. Combine them again",
         )
     return bundle
 
 
 def accept(db, mission, row, item):
     if not active(row, mission) or item.state != "quoted":
-        raise HTTPException(
-            409, "Choose an available composed offer from an open request"
-        )
+        raise HTTPException(409, "Choose a combination that is still open")
     bundle = validate_composition(db, mission, row, item)
     missions.move(db, mission, "PLANNING")
     mission.approved_version = None
@@ -393,7 +389,7 @@ def accept(db, mission, row, item):
         number=number,
         revision=mission.revision,
         generation=uuid4(),
-        reason="Customer accepted composed seller bids",
+        reason="You accepted seller quotes",
         solver_status=item.snapshot["result"]["solver_status"],
         snapshot=jsonable_encoder(
             {
@@ -446,7 +442,7 @@ def purchase(db, mission, row, item, data):
     if previous:
         if previous.request_hash != digest:
             raise HTTPException(
-                409, "Checkout attempt key was reused with different inputs"
+                409, "This order request was already used with other details"
             )
         return attempt_view(previous)
     count = db.scalar(
@@ -459,7 +455,7 @@ def purchase(db, mission, row, item, data):
         or count >= MAX_ATTEMPTS
         or mission.approved_version != item.bundle_version
     ):
-        raise HTTPException(409, "The accepted sourcing checkout cannot be retried")
+        raise HTTPException(409, "This order cannot be tried again")
     status = "failed"
     details = {}
     try:
@@ -539,7 +535,7 @@ def reconcile(db, mission):
 
 def compensate(db, mission, item):
     if not item.checkout_id:
-        raise HTTPException(409, "No committed seller orders are linked")
+        raise HTTPException(409, "There are no orders to cancel")
     orders = list(
         db.scalars(
             select(Order)

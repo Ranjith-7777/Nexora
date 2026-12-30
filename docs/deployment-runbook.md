@@ -31,7 +31,7 @@ This runbook covers deploying, operating, backing up, troubleshooting, and rolli
 
 ## 3. Startup & Migration Ordering
 
-1. Copy `.env.example` to `.env` and populate unique secrets (`POSTGRES_PASSWORD`, `NEXORA_METRICS_TOKEN`) and `NEXORA_PUBLIC_ORIGIN=https://...`.
+1. Copy `.env.example` to `.env`. The example is set up for local development, so change `NEXORA_ENVIRONMENT` to `production`, populate unique secrets (`POSTGRES_PASSWORD`, `NEXORA_METRICS_TOKEN`) and set `NEXORA_PUBLIC_ORIGIN=https://...`.
 2. Validate the Compose configuration:
    ```bash
    docker compose -f compose.prod.yaml config --quiet

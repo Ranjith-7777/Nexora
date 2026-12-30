@@ -124,7 +124,7 @@ async def test_live_offers_room_fit_customer_requirements_and_read_only_plans(
     ).json()
     assert result["status"] == "no_feasible_in_scope"
     assert any(
-        "room bounds" in reason
+        "does not fit inside the room" in reason
         for reason in result["diagnostics"]["frequent_conflicts"]
     )
     result = (

@@ -30,7 +30,7 @@ def find_private(db: Session, table, owner: UUID, key: UUID, *, lock=False):
     statement = select(table).where(table.id == key, table.owner_id == owner)
     row = db.scalar(statement.with_for_update() if lock else statement)
     if row is None:
-        raise HTTPException(404, "Personal item or configuration not found")
+        raise HTTPException(404, "That item was not found in your account")
     return row
 
 
@@ -39,7 +39,7 @@ def canonical(db: Session, key: UUID):
         select(Product).where(Product.id == key, Product.status == "approved")
     )
     if product is None:
-        raise HTTPException(404, "Catalogue product not found")
+        raise HTTPException(404, "Product not found")
     return product_views(db, [product])[0]
 
 
@@ -101,7 +101,8 @@ def save_owned(
         is not None
     ):
         raise HTTPException(
-            409, "Remove the item from its configurations before changing category"
+            409,
+            "Take this item out of its room or PC before you change what kind of item it is",
         )
     if item is None:
         item = OwnedProduct(owner_id=owner)
@@ -160,7 +161,7 @@ def save_config(
 ):
     member_ids = {item.owned_product_id for item in data.items}
     if len(member_ids) != len(data.items):
-        raise HTTPException(422, "An owned product can only be added once")
+        raise HTTPException(422, "Each item can be added only once")
     items = db.scalars(
         select(OwnedProduct)
         .where(OwnedProduct.id.in_(member_ids), OwnedProduct.owner_id == owner)
@@ -168,9 +169,9 @@ def save_config(
         .with_for_update()
     ).all()
     if len(items) != len(member_ids):
-        raise HTTPException(404, "An owned member could not be found")
+        raise HTTPException(404, "One of these items is no longer in your account")
     if any(category_spec(item.category).domain != data.domain for item in items):
-        raise HTTPException(422, "Configuration members must belong to its domain")
+        raise HTTPException(422, "Furniture goes in a room, and PC parts go in a PC")
     if row is None:
         row = Configuration(owner_id=owner)
         db.add(row)
@@ -244,7 +245,7 @@ def configuration_report(db: Session, row: Configuration, items: list[Component]
 
 def save_relationship(db: Session, data):
     if data.source_id == data.target_id:
-        raise HTTPException(422, "Choose two different catalogue products")
+        raise HTTPException(422, "Choose two different products")
     source, target = data.source_id, data.target_id
     canonical(db, source)
     canonical(db, target)
@@ -348,7 +349,7 @@ def impact(db: Session, row: Configuration, data: ChangeInput):
     items = members(db, row)
     original = next((item for item in items if item.id == data.owned_product_id), None)
     if original is None:
-        raise HTTPException(404, "The changed product is not in the configuration")
+        raise HTTPException(404, "That item is not in this room or PC")
     changed = None
     if data.replacement_product_id:
         changed = catalogue_component(

@@ -6,12 +6,14 @@ import type { ReactNode } from "react";
 export function CordSteps({
   steps,
   current,
+  label = "Checkout progress",
 }: {
   steps: string[];
   current: number;
+  label?: string;
 }) {
   return (
-    <ol className="cord-steps" aria-label="Checkout progress">
+    <ol className="cord-steps" aria-label={label}>
       {steps.map((step, index) => (
         <li
           key={step}
@@ -63,7 +65,12 @@ export function CordTimeline({
                 })}
               </time>
             )}
-            {entry.text && <p>{entry.text}</p>}
+            {entry.text &&
+              (typeof entry.text === "string" ? (
+                <p>{entry.text}</p>
+              ) : (
+                entry.text
+              ))}
           </div>
         </li>
       ))}

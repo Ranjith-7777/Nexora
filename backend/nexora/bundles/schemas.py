@@ -47,13 +47,13 @@ class OptimizationInput(Input):
     @model_validator(mode="after")
     def valid_scope(self):
         if self.configuration_id is None and not self.slots:
-            raise ValueError("Choose a saved configuration or add a bundle item")
+            raise ValueError("Add at least one item, or start from a saved room or PC")
         if self.replace_owned_product_ids and self.configuration_id is None:
             raise ValueError(
-                "Select the saved configuration containing the items to replace"
+                "Choose the saved room or PC that holds the items to replace"
             )
         if self.room and self.domain != "home":
-            raise ValueError("Room requirements apply only to furnishings")
+            raise ValueError("Room sizes apply only to furniture")
         return self
 
 

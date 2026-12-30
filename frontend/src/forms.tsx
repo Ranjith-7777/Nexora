@@ -154,6 +154,7 @@ export function ConfirmDialog({
   busy = false,
   onConfirm,
   onCancel,
+  children,
 }: {
   open: boolean;
   title: string;
@@ -164,6 +165,7 @@ export function ConfirmDialog({
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  children?: ReactNode;
 }) {
   const cancelRef = useRef<HTMLButtonElement | null>(null);
 
@@ -195,6 +197,7 @@ export function ConfirmDialog({
           </h2>
           <p className="text-sm text-soft">{description}</p>
         </div>
+        {children}
         <div className="flex flex-wrap justify-end gap-2.5 pt-2">
           <button
             ref={cancelRef}

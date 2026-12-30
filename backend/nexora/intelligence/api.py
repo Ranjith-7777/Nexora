@@ -42,13 +42,15 @@ def uploaded_image(request: Request, upload: UploadFile):
 
 def guarded(callback):
     if not inference_slots.acquire(blocking=False):
-        raise HTTPException(429, "Intelligence is busy; retry shortly")
+        raise HTTPException(
+            429, "Many people are searching right now. Try again in a moment"
+        )
     try:
         return callback()
     except IntelligenceUnavailable:
         raise HTTPException(
             503,
-            "Intelligence is unavailable. Conventional catalogue search is available.",
+            "Photo and sentence search is not available right now. Ordinary search still works.",
         ) from None
     finally:
         inference_slots.release()
@@ -139,7 +141,7 @@ def scene(request: Request, image: Annotated[UploadFile, File()]):
 @router.post("/admin/intelligence/reindex", status_code=202)
 def reindex(request: Request, db: DatabaseSession, _admin: Admin):
     if not request.app.state.settings.intelligence_enabled:
-        raise HTTPException(503, "Intelligence is disabled")
+        raise HTTPException(503, "Photo and sentence search is switched off")
     request_reindex(db)
     return {"status": "requested"}
 

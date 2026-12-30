@@ -348,7 +348,7 @@ def checkout_allocations(
             ):
                 raise HTTPException(
                     409,
-                    "An approved mission offer changed. Generate and approve a new plan.",
+                    "A price or delivery time in this plan changed. Make a new plan and approve it.",
                 )
             lines.append(
                 {
@@ -358,10 +358,10 @@ def checkout_allocations(
                 }
             )
         if not lines or len(lines) != len(approved):
-            raise HTTPException(409, "An approved mission offer is no longer available")
+            raise HTTPException(409, "Something in this plan is no longer available")
         if sum(Decimal(line["subtotal"]) for line in lines) > spend_limit:
             raise HTTPException(
-                409, "The approved bundle exceeds the remaining mission budget"
+                409, "This plan now costs more than what is left of the budget"
             )
         view = {"lines": lines, "quote": data.quote, "checkout_available": True}
     if view["quote"] != data.quote:

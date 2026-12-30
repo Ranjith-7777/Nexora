@@ -36,6 +36,25 @@ test("discovery exposes honest availability and preserves conventional search", 
   ).toBeVisible();
 });
 
+test("a full outage is not described as a working shop search", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: { code: "http_503", message: "The shop is resting." } },
+    }),
+  );
+  await page.goto("/discover");
+  await expect(
+    page.getByRole("alert").getByText("The shop is resting."),
+  ).toBeVisible();
+  await expect(page.getByText("normal shop search is working")).toBeHidden();
+  await page.unroute("**/api/v1/**");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
 test("real text, visual, composed and scene retrieval link to catalogue products", async ({
   page,
 }) => {

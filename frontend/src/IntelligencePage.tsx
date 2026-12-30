@@ -164,7 +164,7 @@ function Plain({
   query,
   photo,
 }: {
-  categories?: Category[];
+  categories: Category[];
   query: string;
   photo: boolean;
 }) {
@@ -202,7 +202,7 @@ function Plain({
           </label>
           <button className="action">Search the shop</button>
         </form>
-        {photo && categories && (
+        {photo && (
           <ul className="chips">
             {categories.map((entry) => (
               <li key={entry.slug}>
@@ -360,8 +360,16 @@ export function IntelligencePage() {
           </button>
         ))}
       </div>
-      {off ? (
-        <Plain categories={categories.data} query={query} photo={photo} />
+      {off && !categories.data ? (
+        <Loading
+          error={categories.error}
+          retry={() => {
+            status.reload();
+            categories.reload();
+          }}
+        />
+      ) : off ? (
+        <Plain categories={categories.data ?? []} query={query} photo={photo} />
       ) : (
         <div className="discover-layout">
           <form onSubmit={submit}>
@@ -533,11 +541,13 @@ export function IntelligencePage() {
             {search.error && (
               <>
                 <Feedback error={search.error} />
-                <Plain
-                  categories={categories.data}
-                  query={query}
-                  photo={photo}
-                />
+                {categories.data && (
+                  <Plain
+                    categories={categories.data}
+                    query={query}
+                    photo={photo}
+                  />
+                )}
               </>
             )}
             {search.busy && <Loading variant="grid" retry={() => undefined} />}

@@ -76,7 +76,7 @@ export function AccessPage({ register = false }: { register?: boolean }) {
           required
         />
         {register && (
-          <p className="text-sm text-slate-600">Use at least 12 characters.</p>
+          <p className="text-sm text-soft">Use at least 12 characters.</p>
         )}
         <button className="action" disabled={pending} type="submit">
           {pending ? "Please wait…" : register ? "Create account" : "Sign in"}

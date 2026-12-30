@@ -194,10 +194,10 @@ export function IntelligencePage() {
 
   return (
     <section className="py-8 sm:py-10">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-9 flex flex-wrap items-end gap-x-6 gap-y-3">
         <div>
           <h1 className="nx-page-title">Discover by intent</h1>
-          <p className="mt-2 max-w-2xl text-base text-slate-600">
+          <p className="mt-2 max-w-xl text-base text-soft">
             Search by functional goal, upload a reference photo, or detect
             individual objects inside a room scene.
           </p>
@@ -207,7 +207,7 @@ export function IntelligencePage() {
         </Link>
       </div>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center gap-3">
           <Badge tone={modelTone}>
             <span role="status">
@@ -215,7 +215,7 @@ export function IntelligencePage() {
             </span>
           </Badge>
           {status.data?.model.model && (
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-faint">
               {status.data.model.model}
             </span>
           )}
@@ -224,7 +224,7 @@ export function IntelligencePage() {
             .map((item) => (
               <span
                 key={item.modality}
-                className="nx-num rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                className="nx-num rounded-md bg-cream px-2 py-0.5 text-xs font-medium text-soft"
               >
                 {item.count} {item.modality} embeddings
               </span>
@@ -240,7 +240,7 @@ export function IntelligencePage() {
       </div>
 
       <div
-        className="mb-6 inline-flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-1.5"
+        className="mb-6 inline-flex flex-wrap gap-2 rounded-xl border border-line bg-white p-1.5"
         role="group"
         aria-label="Search mode"
       >
@@ -294,7 +294,7 @@ export function IntelligencePage() {
               </label>
 
               {file && preview && (
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                <div className="overflow-hidden rounded-xl border border-line bg-cream">
                   <div className="relative aspect-[4/3] w-full overflow-hidden">
                     <img
                       className="h-full w-full object-cover"
@@ -302,8 +302,8 @@ export function IntelligencePage() {
                       alt="Reference preview"
                     />
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-2 text-xs">
-                    <span className="truncate font-medium text-slate-700">
+                  <div className="flex items-center justify-between gap-2 border-t border-line bg-white px-3 py-2 text-xs">
+                    <span className="truncate font-medium text-soft">
                       {file.name}
                     </span>
                     <div className="flex shrink-0 items-center gap-2">
@@ -316,7 +316,7 @@ export function IntelligencePage() {
                       </button>
                       <button
                         type="button"
-                        className="text-xs font-medium text-red-600 hover:underline"
+                        className="text-xs font-medium text-danger hover:underline"
                         onClick={clearImage}
                       >
                         Remove
@@ -327,7 +327,7 @@ export function IntelligencePage() {
               )}
 
               {mode === "scene" && (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="space-y-3 rounded-xl border border-line bg-cream p-3">
                   <button
                     className="secondary w-full"
                     type="button"
@@ -338,7 +338,7 @@ export function IntelligencePage() {
                   </button>
                   {objects.length > 0 && (
                     <div className="grid w-full gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-faint">
                         Detected objects
                       </p>
                       {objects.map((object, index) => {
@@ -390,7 +390,7 @@ export function IntelligencePage() {
               <label className="field">
                 <span className="flex items-center justify-between">
                   <span>Image weight</span>
-                  <span className="nx-num text-xs font-semibold text-indigo-700">
+                  <span className="nx-num text-xs font-semibold text-blue">
                     {imageWeight.toFixed(2)}
                   </span>
                 </span>
@@ -453,8 +453,8 @@ export function IntelligencePage() {
             />
           </div>
 
-          <details className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-            <summary className="cursor-pointer text-sm font-semibold text-slate-800">
+          <details className="w-full rounded-lg border border-line bg-cream px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">
               Hard attribute and dimension constraints
             </summary>
             <div className="mt-3 grid gap-2.5">
@@ -491,7 +491,7 @@ export function IntelligencePage() {
             {busy ? "Searching…" : "Find products"}
           </button>
 
-          <p className="text-xs leading-relaxed text-slate-500">
+          <p className="text-xs leading-relaxed text-faint">
             Only available seller offers qualify. Reference uploads are held
             only for the discovery request.
           </p>
@@ -508,15 +508,15 @@ export function IntelligencePage() {
           )}
           {result && (
             <>
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <div className="rounded-xl border border-line bg-white px-4 py-3">
                 <p
                   role="status"
-                  className="nx-num text-sm font-semibold text-slate-900"
+                  className="nx-num text-sm font-semibold text-ink"
                 >
                   {result.total} indexed results · {result.eligible} eligible
                   products
                 </p>
-                <p className="mt-1 text-sm text-slate-600">{result.notice}</p>
+                <p className="mt-1 text-sm text-soft">{result.notice}</p>
               </div>
               {!result.items.length ? (
                 <EmptyState
@@ -530,7 +530,7 @@ export function IntelligencePage() {
                       className="panel flex-col gap-4 sm:flex-row sm:items-start"
                       key={item.id}
                     >
-                      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:w-44">
+                      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl bg-cream sm:w-44">
                         {item.images[0] ? (
                           <img
                             className="h-full w-full object-cover"
@@ -542,7 +542,7 @@ export function IntelligencePage() {
                           <div className="placeholder h-full">
                             <span
                               aria-hidden="true"
-                              className="text-2xl text-slate-400"
+                              className="text-2xl text-faint"
                             >
                               {item.domain === "pc" ? "▤" : "◫"}
                             </span>
@@ -553,18 +553,18 @@ export function IntelligencePage() {
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <p className="text-xs font-medium capitalize text-slate-500">
+                            <p className="text-xs font-medium capitalize text-faint">
                               {item.category.replaceAll("-", " ")}
                             </p>
                             <Link
-                              className="text-lg font-semibold text-slate-900 hover:text-indigo-700 hover:underline"
+                              className="text-lg font-semibold text-ink hover:text-blue hover:underline"
                               to={`/shop/${item.slug}`}
                             >
                               {item.name}
                             </Link>
                           </div>
                           {item.from_price && (
-                            <strong className="nx-num text-base font-bold text-slate-900">
+                            <strong className="nx-num text-base font-bold text-ink">
                               {inr(item.from_price)}
                             </strong>
                           )}
@@ -583,7 +583,7 @@ export function IntelligencePage() {
                             </Badge>
                           ))}
                         </div>
-                        <p className="nx-num text-xs text-slate-600">
+                        <p className="nx-num text-xs text-soft">
                           {item.evidence.semantic_similarity !== null &&
                             `Semantic cosine ${item.evidence.semantic_similarity.toFixed(3)}. `}
                           {item.evidence.visual_similarity !== null &&

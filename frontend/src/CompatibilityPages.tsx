@@ -292,7 +292,7 @@ function OwnedEditor({
   }
   return (
     <form className="panel" onSubmit={submit}>
-      <h2 className="text-2xl font-bold text-slate-900">
+      <h2 className="text-2xl font-bold text-ink">
         {item ? "Edit owned product" : "Add an owned product"}
       </h2>
       <label className="field">
@@ -434,7 +434,7 @@ export function OwnedProductsPage() {
                   alt={entry.name}
                 />
               )}
-              <h2 className="text-xl font-bold text-slate-900">{entry.name}</h2>
+              <h2 className="text-xl font-bold text-ink">{entry.name}</h2>
               <p>
                 {categories.data?.find((item) => item.slug === entry.category)
                   ?.name ?? entry.category}
@@ -617,7 +617,7 @@ function ConfigurationEditor({
         }, "Configuration saved.");
       }}
     >
-      <h2 className="text-2xl font-bold text-slate-900">
+      <h2 className="text-2xl font-bold text-ink">
         {config ? "Edit configuration" : "Create configuration"}
       </h2>
       <Field
@@ -654,7 +654,7 @@ function ConfigurationEditor({
             {categories.map((category) => (
               <fieldset
                 key={category.slug}
-                className="my-2 grid gap-2 border-t border-slate-200 pt-2"
+                className="my-2 grid gap-2 border-t border-line pt-2"
               >
                 <legend className="font-semibold">{category.name}</legend>
                 <label>
@@ -695,7 +695,7 @@ function ConfigurationEditor({
           </Link>
         )}
         {owned.map((item) => (
-          <div key={item.id} className="rounded-lg border border-slate-200 p-2">
+          <div key={item.id} className="rounded-lg border border-line p-2">
             <label className="flex gap-2">
               <input
                 type="checkbox"
@@ -797,7 +797,7 @@ function Evidence({ value }: { value: unknown }) {
     );
   if (typeof value === "object")
     return (
-      <dl className="ml-2 border-l border-slate-300 pl-2">
+      <dl className="ml-2 border-l border-line-strong pl-2">
         {Object.entries(value).map(([key, entry]) => (
           <div key={key}>
             <dt className="font-medium">{fieldLabel(key)}</dt>
@@ -853,7 +853,7 @@ function ReportView({
           ))}
         </ul>
       )}
-      <ul className="divide-y divide-slate-200">
+      <ul className="divide-y divide-line">
         {report.findings.map((finding, index) => (
           <li key={`${finding.rule}:${index}`} className="py-2">
             <details>
@@ -921,7 +921,7 @@ function ChangePanel({
         });
       }}
     >
-      <h2 className="text-2xl font-bold text-slate-900">
+      <h2 className="text-2xl font-bold text-ink">
         Replacement impact and upgrades
       </h2>
       <label className="field">
@@ -1035,7 +1035,7 @@ function ChangePanel({
                 : owned
             }
           />
-          <h3 className="text-xl font-bold text-slate-900">
+          <h3 className="text-xl font-bold text-ink">
             Compatible replacement candidates
           </h3>
           <p>
@@ -1145,7 +1145,7 @@ export function ConfigurationPage({ domain }: { domain: Domain }) {
         )}
         {selected && (
           <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-2xl font-bold text-ink">
               Compatibility report
             </h2>
             <button
@@ -1260,14 +1260,14 @@ export function HarmonyPage() {
       </form>
       {result && (
         <section className="panel" aria-label="Harmony result">
-          <h2 className="text-2xl font-bold text-slate-900">Harmony result</h2>
+          <h2 className="text-2xl font-bold text-ink">Harmony result</h2>
           <p>
             {result.score === null
               ? "Insufficient evidence"
               : `Harmony score ${Math.round(100 * result.score)} / 100`}{" "}
             · Evidence coverage {Math.round(100 * result.evidence_coverage)}%
           </p>
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {result.components.map((component) => (
               <li className="py-2" key={component.feature}>
                 <strong className="capitalize">

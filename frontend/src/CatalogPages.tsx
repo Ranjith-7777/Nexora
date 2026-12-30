@@ -17,6 +17,7 @@ import {
   type Product,
   type ProductDetail,
 } from "./commerce";
+import { PartArt } from "./parts";
 import { Badge, EmptyState, Feedback, Field, Skeleton } from "./forms";
 
 export function Loading({
@@ -31,7 +32,7 @@ export function Loading({
   if (error) {
     return (
       <div className="panel flex-row items-center justify-between" role="alert">
-        <span className="text-sm text-red-700">{error}</span>
+        <span className="text-sm text-danger">{error}</span>
         <button type="button" className="secondary" onClick={retry}>
           Retry request
         </button>
@@ -91,7 +92,7 @@ export function Pagination({
   const last = Math.max(1, Math.ceil(total / size));
   return last > 1 || page > 1 ? (
     <nav
-      className="mt-8 flex items-center justify-between gap-4 border-t border-slate-200 pt-5 text-sm"
+      className="mt-8 flex items-center justify-between gap-4 border-t border-line pt-5 text-sm"
       aria-label="Pagination"
     >
       <button
@@ -102,7 +103,7 @@ export function Pagination({
       >
         Previous
       </button>
-      <span className="nx-num text-slate-600">
+      <span className="nx-num text-soft">
         Page {page} of {last}
       </span>
       <button
@@ -134,14 +135,12 @@ function ProductMedia({ product }: { product: Product }) {
         />
       ) : (
         <div className="placeholder">
-          <span aria-hidden="true" className="placeholder-mark text-slate-400">
-            {product.domain === "pc" ? "▤" : "◫"}
-          </span>
-          <span>Photo unavailable</span>
+          <PartArt category={product.category} domain={product.domain} />
+          <span className="sr-only">Photo unavailable</span>
         </div>
       )}
       {product.synthetic && (
-        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 shadow-xs ring-1 ring-slate-200">
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-soft shadow-xs ring-1 ring-line">
           Illustrative
         </span>
       )}
@@ -149,7 +148,7 @@ function ProductMedia({ product }: { product: Product }) {
   );
 }
 
-function ProductGrid({ items }: { items: Product[] }) {
+export function ProductGrid({ items }: { items: Product[] }) {
   return (
     <div className="catalog-grid">
       {items.map((product) => (
@@ -161,15 +160,15 @@ function ProductGrid({ items }: { items: Product[] }) {
             <ProductMedia product={product} />
             <div className="flex flex-1 flex-col justify-between p-4">
               <div>
-                <p className="text-xs font-medium capitalize text-slate-500">
+                <p className="text-xs font-medium capitalize text-faint">
                   {product.category.replaceAll("-", " ")}
                 </p>
-                <h3 className="mt-1 text-base font-semibold text-slate-900 group-hover:text-indigo-700">
+                <h3 className="mt-1 text-base font-semibold text-ink group-hover:text-blue">
                   {product.name}
                 </h3>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                <p className="nx-num text-sm font-semibold text-slate-900">
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                <p className="nx-num text-sm font-semibold text-ink">
                   {product.from_price
                     ? `From ${inr(product.from_price)}`
                     : "No active offers"}
@@ -184,145 +183,6 @@ function ProductGrid({ items }: { items: Product[] }) {
           </Link>
         </article>
       ))}
-    </div>
-  );
-}
-
-export function ShopHome() {
-  const products = useRemote<PageResult<Product>>(
-    "/catalog/products?size=8&available=true",
-  );
-  const categories = useRemote<Category[]>("/catalog/categories");
-  const navigate = useNavigate();
-
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-    navigate(`/shop?${new URLSearchParams({ q })}`);
-  }
-
-  return (
-    <div className="space-y-12 py-6 sm:py-10">
-      <section className="shop-hero">
-        <div className="hero-copy">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-indigo-300">
-            Nexora Shopping Intelligence
-          </p>
-          <h1 className="text-[clamp(2.25rem,4.5vw,3.75rem)] font-bold leading-[1.06] tracking-tight text-white">
-            Start with what you want to build.
-          </h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-slate-300">
-            Search by workstation goal or room aesthetic, verify compatibility,
-            and compare offers from independent sellers.
-          </p>
-          <form className="hero-search mt-6" onSubmit={search}>
-            <input
-              aria-label="Search marketplace"
-              name="q"
-              placeholder="Try a silent coding workstation or an oak dining table"
-            />
-            <button type="submit">Search</button>
-          </form>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-300">
-            <Link
-              to="/discover"
-              className="font-medium text-indigo-300 underline-offset-4 hover:text-white hover:underline"
-            >
-              Visual &amp; scene discovery →
-            </Link>
-            <Link
-              to="/missions"
-              className="font-medium text-slate-300 underline-offset-4 hover:text-white hover:underline"
-            >
-              Plan a shopping mission →
-            </Link>
-          </div>
-        </div>
-        <img
-          className="hero-image"
-          src="/marketplace-cover.jpg"
-          alt="Sunlit oak workspace with a custom PC and a leather chair"
-          fetchPriority="high"
-        />
-      </section>
-
-      <section aria-label="Primary shopping journeys">
-        <div className="domain-grid">
-          <Link className="domain-tile" to="/shop?domain=pc">
-            <div>
-              <span className="block">PC &amp; Workstations</span>
-              <span className="mt-1 block text-sm font-normal text-slate-600">
-                CPUs, GPUs, memory, cooling, and verified builds
-              </span>
-            </div>
-            <span aria-hidden="true" className="text-indigo-600">
-              ↗
-            </span>
-          </Link>
-          <Link className="domain-tile domain-home" to="/shop?domain=home">
-            <div>
-              <span className="block">Furniture &amp; Interiors</span>
-              <span className="mt-1 block text-sm font-normal text-slate-600">
-                Chairs, desks, tables, lighting, and room harmony
-              </span>
-            </div>
-            <span aria-hidden="true" className="text-indigo-600">
-              ↗
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      {categories.data && categories.data.length > 0 && (
-        <section aria-label="Browse categories">
-          <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Explore categories
-            </h2>
-            <Link className="text-link text-sm" to="/shop">
-              All categories
-            </Link>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.data.map((category) => (
-              <Link
-                key={category.slug}
-                to={`/shop?category=${category.slug}`}
-                className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-700"
-              >
-                {category.name}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Browse the marketplace
-          </h2>
-          <Link className="text-link text-sm" to="/shop">
-            View all products
-          </Link>
-        </div>
-        {products.data ? (
-          products.data.items.length ? (
-            <ProductGrid items={products.data.items} />
-          ) : (
-            <EmptyState
-              title="No products are available yet"
-              description="Check back soon or explore AI Discovery to search indexed items."
-            />
-          )
-        ) : (
-          <Loading
-            variant="grid"
-            error={products.error}
-            retry={products.reload}
-          />
-        )}
-      </section>
     </div>
   );
 }
@@ -362,7 +222,7 @@ export function CataloguePage() {
 
   return (
     <section className="py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
         <div>
           <h1 className="nx-page-title">
             {domain === "pc"
@@ -371,33 +231,35 @@ export function CataloguePage() {
                 ? "Furniture & Interiors"
                 : "Marketplace"}
           </h1>
-          <nav
-            className="mt-4 flex flex-wrap gap-2"
-            aria-label="Catalogue departments"
-          >
-            <Link className={!domain ? "action" : "secondary"} to="/shop">
-              All products
-            </Link>
-            <Link
-              className={domain === "pc" ? "action" : "secondary"}
-              to="/shop?domain=pc"
+          <div className="mt-4 flex flex-wrap gap-2">
+            <nav
+              className="flex flex-wrap gap-2"
+              aria-label="Catalogue departments"
             >
-              PC &amp; Workstations
+              <Link className={!domain ? "action" : "secondary"} to="/shop">
+                All products
+              </Link>
+              <Link
+                className={domain === "pc" ? "action" : "secondary"}
+                to="/shop?domain=pc"
+              >
+                PC &amp; Workstations
+              </Link>
+              <Link
+                className={domain === "home" ? "action" : "secondary"}
+                to="/shop?domain=home"
+              >
+                Furniture &amp; Interiors
+              </Link>
+            </nav>
+            <Link className="secondary" to="/discover">
+              AI Discovery
             </Link>
-            <Link
-              className={domain === "home" ? "action" : "secondary"}
-              to="/shop?domain=home"
-            >
-              Furniture &amp; Interiors
-            </Link>
-          </nav>
+          </div>
         </div>
-        <Link className="secondary" to="/discover">
-          AI Discovery
-        </Link>
       </div>
 
-      <div className="shop-layout mt-6">
+      <div className="shop-layout mt-9">
         <form
           className="panel catalog-filters"
           key={params.toString()}
@@ -445,7 +307,7 @@ export function CataloguePage() {
 
           <div
             id="catalog-advanced-filters"
-            className={`${mobileFiltersOpen ? "flex" : "hidden"} w-full flex-col gap-3.5 border-t border-slate-200 pt-3.5 lg:flex lg:border-t-0 lg:pt-0`}
+            className={`${mobileFiltersOpen ? "flex" : "hidden"} w-full flex-col gap-3.5 border-t border-line pt-3.5 lg:flex lg:border-t-0 lg:pt-0`}
           >
             <Field
               label="Search products"
@@ -471,7 +333,7 @@ export function CataloguePage() {
                 defaultValue={params.get("maximum") ?? ""}
               />
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-soft">
               <input
                 name="available"
                 type="checkbox"
@@ -482,7 +344,7 @@ export function CataloguePage() {
             </label>
             {Object.keys(fields).length > 0 && (
               <details className="w-full" open={params.has("attribute")}>
-                <summary className="cursor-pointer text-sm font-semibold text-slate-800">
+                <summary className="cursor-pointer text-sm font-semibold text-ink">
                   Specifications
                 </summary>
                 <div className="mt-3 grid gap-2.5">
@@ -542,7 +404,7 @@ export function CataloguePage() {
           ) : (
             <>
               <p
-                className="nx-num mb-4 text-sm font-medium text-slate-600"
+                className="nx-num mb-4 text-sm font-medium text-soft"
                 role="status"
               >
                 {records.data.total} products
@@ -680,11 +542,11 @@ export function ProductPage() {
             </div>
             <h1 className="nx-page-title">{item.name}</h1>
             {lowestPrice !== null && (
-              <p className="nx-num mt-2 text-2xl font-bold text-slate-900">
+              <p className="nx-num mt-2 text-2xl font-bold text-ink">
                 From {inr(String(lowestPrice))}
               </p>
             )}
-            <p className="mt-3 text-base leading-relaxed text-slate-600">
+            <p className="mt-3 text-base leading-relaxed text-soft">
               {item.description}
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
@@ -698,15 +560,11 @@ export function ProductPage() {
           </div>
 
           <div className="panel">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Specifications
-            </h2>
+            <h2 className="text-lg font-semibold text-ink">Specifications</h2>
             <dl className="spec-list w-full">
               {Object.entries(item.attributes).map(([key, value]) => (
                 <div key={key}>
-                  <dt className="capitalize text-slate-600">
-                    {fieldLabel(key)}
-                  </dt>
+                  <dt className="capitalize text-soft">{fieldLabel(key)}</dt>
                   <dd>{value}</dd>
                 </div>
               ))}
@@ -717,7 +575,7 @@ export function ProductPage() {
 
       <section className="mt-12">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-2xl font-bold text-slate-900">Compare sellers</h2>
+          <h2 className="text-2xl font-bold text-ink">Compare sellers</h2>
           {message && (
             <Link className="text-link text-sm" to="/cart">
               View cart →
@@ -735,13 +593,13 @@ export function ProductPage() {
           {item.offers.map((offer) => (
             <article key={offer.id} className="offer-row">
               <div>
-                <h3 className="font-semibold text-slate-900">{offer.seller}</h3>
-                <p className="nx-num mt-0.5 text-sm text-slate-600">
+                <h3 className="font-semibold text-ink">{offer.seller}</h3>
+                <p className="nx-num mt-0.5 text-sm text-soft">
                   {offer.sku} · {offer.delivery_days} delivery days ·{" "}
                   {offer.available} available
                 </p>
               </div>
-              <strong className="nx-num text-lg font-bold text-slate-900">
+              <strong className="nx-num text-lg font-bold text-ink">
                 {inr(offer.unit_price)}
               </strong>
               {offer.available > 0 ? (

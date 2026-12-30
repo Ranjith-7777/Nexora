@@ -86,9 +86,7 @@ function Replay({ path, mission }: { path: string; mission: Mission }) {
   const record = snapshot.data;
   return (
     <section className="panel">
-      <h2 className="text-2xl font-bold text-slate-900">
-        Replay mission state
-      </h2>
+      <h2 className="text-2xl font-bold text-ink">Replay mission state</h2>
       <label className="field">
         Replay through event
         <select
@@ -175,7 +173,7 @@ function Evidence({ decision }: { decision: Decision }) {
   ];
   return (
     <section className="panel">
-      <h3 className="text-xl font-bold text-slate-900">
+      <h3 className="text-xl font-bold text-ink">
         Decision evidence for version {decision.version}
       </h3>
       <p>
@@ -261,29 +259,29 @@ function Comparison({
   return (
     <div className="grid gap-4">
       <section className="panel">
-        <h2 className="text-2xl font-bold text-slate-900">
+        <h2 className="text-2xl font-bold text-ink">
           Changes from version {result.from} to {result.to}
         </h2>
         {result.deltas && (
           <dl className="spec-list w-full">
             <div>
-              <dt className="text-slate-600">Cost difference</dt>
+              <dt className="text-soft">Cost difference</dt>
               <dd>{inr(result.deltas.cost)}</dd>
             </div>
             <div>
-              <dt className="text-slate-600">Delivery days</dt>
+              <dt className="text-soft">Delivery days</dt>
               <dd>{signed(result.deltas.days)}</dd>
             </div>
             <div>
-              <dt className="text-slate-600">Sellers</dt>
+              <dt className="text-soft">Sellers</dt>
               <dd>{signed(result.deltas.vendors)}</dd>
             </div>
             <div>
-              <dt className="text-slate-600">Reused products</dt>
+              <dt className="text-soft">Reused products</dt>
               <dd>{signed(result.deltas.reused)}</dd>
             </div>
             <div>
-              <dt className="text-slate-600">Preferences matched</dt>
+              <dt className="text-soft">Preferences matched</dt>
               <dd>{signed(result.deltas.preferences)}</dd>
             </div>
           </dl>
@@ -293,9 +291,9 @@ function Comparison({
             {result.selections_changed.map((item) => (
               <li
                 key={item.slot}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                className="rounded-lg border border-line bg-cream px-3 py-2"
               >
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-ink">
                   Requirement {item.slot}
                 </span>{" "}
                 · {item.before?.name ?? "Unfilled"} →{" "}
@@ -308,7 +306,7 @@ function Comparison({
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-soft">
             Recorded product selections are identical.
           </p>
         )}
@@ -380,7 +378,7 @@ export function MissionHistoryPage() {
       <Link className="text-link" to={path}>
         {mission.data.title}
       </Link>
-      <h1 className="nx-page-title">Shopping Time Machine</h1>
+      <h1 className="nx-page-title lg:mb-5">Shopping Time Machine</h1>
       <Replay path={path} mission={mission.data} />
       {versions.length === 1 && (
         <SingleExplanation path={path} version={versions[0].number} />
@@ -398,7 +396,7 @@ export function MissionHistoryPage() {
               });
             }}
           >
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-2xl font-bold text-ink">
               Compare bundle decisions
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -439,7 +437,7 @@ export function MissionHistoryPage() {
               .finally(() => setBusy(false));
           }}
         >
-          <h2 className="text-2xl font-bold text-slate-900">
+          <h2 className="text-2xl font-bold text-ink">
             Restore earlier requirements
           </h2>
           <p>

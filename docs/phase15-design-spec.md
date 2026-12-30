@@ -1,5 +1,8 @@
 # Phase 15 — Visual Audit & Design System Specification
 
+> The visual style described here was replaced. See "UI redesign" in
+> [PROGRESS.md](../PROGRESS.md).
+
 Branch: `phase15-ui-transformation` (branched from `main` / `v1.0.0` at `6455721`)
 
 ---

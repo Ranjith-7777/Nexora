@@ -19,29 +19,34 @@ import { Badge, EmptyState, Feedback, Field } from "./forms";
 
 function PriceSummary({ cart }: { cart: Cart }) {
   return (
-    <div className="panel">
-      <div className="flex w-full items-center justify-between gap-2">
-        <h2 className="text-xl font-bold text-slate-900">Order summary</h2>
-        <Badge tone="neutral">Simulated</Badge>
+    <div>
+      <div className="receipt-slot" />
+      <div className="mx-1 overflow-hidden">
+        <div className="receipt">
+          <div className="flex w-full items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-ink">Order summary</h2>
+            <Badge tone="neutral">Simulated</Badge>
+          </div>
+          <dl className="spec-list w-full">
+            <div>
+              <dt className="text-soft">Items subtotal</dt>
+              <dd>{inr(cart.subtotal)}</dd>
+            </div>
+            <div>
+              <dt className="text-soft">Simulated delivery</dt>
+              <dd>{inr(cart.delivery_charge)}</dd>
+            </div>
+            <div>
+              <dt className="text-soft">Simulated tax</dt>
+              <dd>{inr(cart.tax)}</dd>
+            </div>
+            <div className="total">
+              <dt>Total</dt>
+              <dd>{inr(cart.total)}</dd>
+            </div>
+          </dl>
+        </div>
       </div>
-      <dl className="spec-list w-full">
-        <div>
-          <dt className="text-slate-600">Items subtotal</dt>
-          <dd>{inr(cart.subtotal)}</dd>
-        </div>
-        <div>
-          <dt className="text-slate-600">Simulated delivery</dt>
-          <dd>{inr(cart.delivery_charge)}</dd>
-        </div>
-        <div>
-          <dt className="text-slate-600">Simulated tax</dt>
-          <dd>{inr(cart.tax)}</dd>
-        </div>
-        <div className="font-semibold text-slate-900">
-          <dt>Total</dt>
-          <dd>{inr(cart.total)}</dd>
-        </div>
-      </dl>
     </div>
   );
 }
@@ -62,7 +67,7 @@ function CartItem({
           <Link className="text-link" to={`/shop/${line.product_slug}`}>
             {line.name}
           </Link>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-soft">
             {line.seller} · {line.delivery_days} delivery days
           </p>
         </div>
@@ -71,7 +76,7 @@ function CartItem({
       <p className="text-sm">
         {inr(line.unit_price)} each{" "}
         {!line.can_buy && (
-          <strong className="text-red-800">
+          <strong className="text-danger">
             · Unavailable at this quantity
           </strong>
         )}
@@ -144,7 +149,7 @@ export function CartPage() {
   }
   return (
     <section className="py-8 sm:py-10">
-      <h1 className="nx-page-title mb-6">Shopping cart</h1>
+      <h1 className="nx-page-title mb-6 lg:mb-20">Shopping cart</h1>
       <Feedback error={error} />
       {!cart ? (
         <Loading error={request.error} retry={request.reload} />
@@ -177,7 +182,7 @@ export function CartPage() {
                 Continue to checkout
               </Link>
             ) : (
-              <p className="mt-4 text-sm text-red-800">
+              <p className="mt-4 text-sm text-danger">
                 Update or remove unavailable items to continue.
               </p>
             )}
@@ -239,7 +244,7 @@ export function CheckoutPage() {
 
   return (
     <section className="py-8 sm:py-10">
-      <h1 className="nx-page-title mb-6">Simulated checkout</h1>
+      <h1 className="nx-page-title mb-6 lg:mb-20">Simulated checkout</h1>
       <Feedback error={error} />
       {!cart.data || !addresses.data ? (
         <Loading
@@ -268,7 +273,7 @@ export function CheckoutPage() {
               </div>
             ) : (
               <form className="panel" onSubmit={(event) => void submit(event)}>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="text-xl font-bold text-ink">
                   Delivery and payment
                 </h2>
                 <label className="field">
@@ -288,9 +293,7 @@ export function CheckoutPage() {
                     <option value="failure">Simulate decline</option>
                   </select>
                 </label>
-                <p className="text-sm text-slate-600">
-                  No money will be collected.
-                </p>
+                <p className="text-sm text-soft">No money will be collected.</p>
                 <button className="action" disabled={busy}>
                   {busy ? "Submitting…" : "Place simulated order"}
                 </button>
@@ -321,7 +324,7 @@ export function OrdersPage({ seller = false }: { seller?: boolean }) {
   );
   return (
     <section className="py-8 sm:py-10">
-      <h1 className="nx-page-title mb-6">
+      <h1 className="nx-page-title mb-6 lg:mb-20">
         {seller ? "Seller orders" : "Your orders"}
       </h1>
       {!result.data ? (
@@ -344,7 +347,7 @@ export function OrdersPage({ seller = false }: { seller?: boolean }) {
                   >
                     Order {order.id.slice(0, 8).toUpperCase()}
                   </Link>
-                  <p className="mt-1 text-sm text-slate-600">
+                  <p className="mt-1 text-sm text-soft">
                     {order.items.map((item) => item.name).join(", ")}
                   </p>
                 </div>
@@ -359,9 +362,7 @@ export function OrdersPage({ seller = false }: { seller?: boolean }) {
                 >
                   <span className="capitalize">{order.status}</span>
                 </Badge>
-                <strong className="nx-num text-slate-900">
-                  {inr(order.total)}
-                </strong>
+                <strong className="nx-num text-ink">{inr(order.total)}</strong>
               </article>
             ))}
           </div>
@@ -407,7 +408,7 @@ export function OrderPage({ seller = false }: { seller?: boolean }) {
       <Link className="text-link" to={base}>
         Back to orders
       </Link>
-      <h1 className="nx-page-title my-5">
+      <h1 className="nx-page-title my-5 lg:mb-10">
         Order {order.id.slice(0, 8).toUpperCase()}
       </h1>
       <Feedback error={error} />
@@ -445,9 +446,7 @@ export function OrderPage({ seller = false }: { seller?: boolean }) {
           )}
         </div>
         <div className="panel">
-          <h2 className="text-xl font-bold text-slate-900">
-            Delivery and tracking
-          </h2>
+          <h2 className="text-xl font-bold text-ink">Delivery and tracking</h2>
           <address className="not-italic">
             {[
               "recipient",

@@ -94,20 +94,20 @@ function BundleResults({ result }: { result: Result }) {
     <section className="grid gap-5" aria-label="Bundle results">
       <div className="panel space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-2xl font-bold text-slate-900">
+          <h2 className="text-2xl font-bold text-ink">
             {outcomes[result.status]}
           </h2>
           <Badge tone={result.bundles.length ? "success" : "warning"}>
             Solver · {result.solver_status}
           </Badge>
         </div>
-        <p className="nx-num text-sm text-slate-600">
+        <p className="nx-num text-sm text-soft">
           Evaluated {result.diagnostics.counts.evaluated} combinations and
           verified {result.diagnostics.counts.feasible} against the selected
           constraints.
         </p>
         {!result.complete_within_scope && (
-          <p className="text-sm text-amber-700">
+          <p className="text-sm text-marigold">
             The search covered a limited subset of offers or combinations.
             Additional bundles may exist.
           </p>
@@ -127,11 +127,11 @@ function BundleResults({ result }: { result: Result }) {
 
       {result.diagnostics.missing_specifications.length > 0 && (
         <details className="panel text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-800">
+          <summary className="cursor-pointer font-semibold text-ink">
             Missing specifications (
             {result.diagnostics.missing_specifications.length})
           </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">
             {result.diagnostics.missing_specifications.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -140,11 +140,11 @@ function BundleResults({ result }: { result: Result }) {
       )}
       {result.diagnostics.frequent_conflicts.length > 0 && (
         <details className="panel text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-800">
+          <summary className="cursor-pointer font-semibold text-ink">
             Common compatibility conflicts (
             {result.diagnostics.frequent_conflicts.length})
           </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">
             {result.diagnostics.frequent_conflicts.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -153,10 +153,10 @@ function BundleResults({ result }: { result: Result }) {
       )}
       {result.possible_relaxations.length > 0 && (
         <details className="panel text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-800">
+          <summary className="cursor-pointer font-semibold text-ink">
             Possible constraint changes ({result.possible_relaxations.length})
           </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">
             {result.possible_relaxations.map((text) => (
               <li key={text}>{text}</li>
             ))}
@@ -180,7 +180,7 @@ function BundleResults({ result }: { result: Result }) {
                 <Badge tone={index === 0 ? "accent" : "neutral"}>
                   Option {index + 1}
                 </Badge>
-                <h3 className="nx-num text-2xl font-bold text-slate-900">
+                <h3 className="nx-num text-2xl font-bold text-ink">
                   {inr(bundle.cost)}
                 </h3>
               </div>
@@ -191,44 +191,44 @@ function BundleResults({ result }: { result: Result }) {
               </Badge>
             </div>
 
-            <div className="grid w-full gap-3 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-2">
+            <div className="grid w-full gap-3 rounded-xl bg-cream p-3 text-xs sm:grid-cols-2">
               <div>
-                <div className="mb-1 flex justify-between text-slate-600">
+                <div className="mb-1 flex justify-between text-soft">
                   <span>Relative cost</span>
-                  <span className="nx-num font-semibold text-slate-900">
+                  <span className="nx-num font-semibold text-ink">
                     {inr(bundle.cost)}
                   </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-2 overflow-hidden rounded-full bg-line">
                   <div
-                    className="h-full bg-indigo-600"
+                    className="h-full bg-blue"
                     style={{ width: `${costPct}%` }}
                   />
                 </div>
               </div>
               <div>
-                <div className="mb-1 flex justify-between text-slate-600">
+                <div className="mb-1 flex justify-between text-soft">
                   <span>Delivery window</span>
-                  <span className="nx-num font-semibold text-slate-900">
+                  <span className="nx-num font-semibold text-ink">
                     {bundle.delivery_days} days
                   </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-2 overflow-hidden rounded-full bg-line">
                   <div
-                    className="h-full bg-emerald-600"
+                    className="h-full bg-leaf"
                     style={{ width: `${daysPct}%` }}
                   />
                 </div>
               </div>
             </div>
 
-            <p className="nx-num text-sm text-slate-600">
+            <p className="nx-num text-sm text-soft">
               {bundle.vendor_count} sellers · {bundle.preference_matches}{" "}
               preferences matched · {bundle.reused_products.length} owned
               products reused
             </p>
             {bundle.lines.length > 0 && (
-              <ul className="w-full divide-y divide-slate-200">
+              <ul className="w-full divide-y divide-line">
                 {bundle.lines.map((line) => (
                   <li key={line.listing_id} className="py-2.5">
                     <div className="flex justify-between gap-3">
@@ -238,11 +238,11 @@ function BundleResults({ result }: { result: Result }) {
                       >
                         {line.name}
                       </Link>
-                      <strong className="nx-num text-slate-900">
+                      <strong className="nx-num text-ink">
                         {inr(line.subtotal)}
                       </strong>
                     </div>
-                    <p className="nx-num mt-0.5 text-xs text-slate-500">
+                    <p className="nx-num mt-0.5 text-xs text-faint">
                       {line.quantity} × {line.sku} · {line.seller} ·{" "}
                       {line.delivery_days} days
                     </p>
@@ -251,16 +251,16 @@ function BundleResults({ result }: { result: Result }) {
               </ul>
             )}
             {bundle.reused_products.length > 0 && (
-              <div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              <div className="w-full rounded-lg border border-leaf-line bg-leaf-soft px-3 py-2 text-sm text-leaf">
                 Keep{" "}
                 {bundle.reused_products.map((item) => item.name).join(", ")}.
               </div>
             )}
-            <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <summary className="cursor-pointer font-semibold text-slate-800">
+            <details className="w-full rounded-lg border border-line px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-semibold text-ink">
                 Compatibility evidence ({bundle.compatibility.findings.length})
               </summary>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">
                 {bundle.compatibility.findings.map((finding, position) => (
                   <li key={`${finding.rule}:${position}`}>
                     {finding.explanation}
@@ -272,7 +272,7 @@ function BundleResults({ result }: { result: Result }) {
         );
       })}
       {result.bundles.some((bundle) => bundle.lines.length) && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           Prices and stock reflect the search. Review each seller offer before
           checkout.
         </p>
@@ -476,7 +476,7 @@ export function BundlePage() {
             {slots.map((slot, index) => (
               <fieldset
                 key={slot.key}
-                className="grid gap-3 rounded-lg border border-slate-200 p-3"
+                className="grid gap-3 rounded-lg border border-line p-3"
               >
                 <legend className="font-semibold">
                   Bundle item {index + 1}

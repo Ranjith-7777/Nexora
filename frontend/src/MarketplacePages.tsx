@@ -33,9 +33,9 @@ export function Dashboard() {
   if (!user) return null;
   const entry = workspace[user.role_name];
   return (
-    <Page title="Your dashboard">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <p className="text-slate-600">{user.display_name}</p>
+    <Page title="Your dashboard" wide>
+      <div className="mb-10 flex flex-wrap items-center gap-3">
+        <p className="text-soft">{user.display_name}</p>
         <Badge tone="accent">
           <span className="capitalize">{user.role_name.toLowerCase()}</span>
         </Badge>
@@ -63,45 +63,32 @@ export function Dashboard() {
       {isCustomer && (
         <div className="mt-8 space-y-8">
           <section aria-label="Shopping shortcuts" className="space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">
-              Shopping shortcuts
-            </h2>
+            <h2 className="text-lg font-bold text-ink">Shopping shortcuts</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Link className="panel p-4 hover:border-indigo-300" to="/shop">
-                <span className="font-semibold text-slate-900">
-                  Browse catalogue
-                </span>
-                <span className="text-xs text-slate-600">
+              <Link className="panel p-4 hover:border-blue-line" to="/shop">
+                <span className="font-semibold text-ink">Browse catalogue</span>
+                <span className="text-xs text-soft">
                   PC parts &amp; home furnishings
                 </span>
               </Link>
-              <Link
-                className="panel p-4 hover:border-indigo-300"
-                to="/discover"
-              >
-                <span className="font-semibold text-slate-900">
-                  AI Discovery
-                </span>
-                <span className="text-xs text-slate-600">
+              <Link className="panel p-4 hover:border-blue-line" to="/discover">
+                <span className="font-semibold text-ink">AI Discovery</span>
+                <span className="text-xs text-soft">
                   Intent, visual &amp; scene search
                 </span>
               </Link>
-              <Link className="panel p-4 hover:border-indigo-300" to="/bundles">
-                <span className="font-semibold text-slate-900">
-                  Bundle Planner
-                </span>
-                <span className="text-xs text-slate-600">
+              <Link className="panel p-4 hover:border-blue-line" to="/bundles">
+                <span className="font-semibold text-ink">Bundle Planner</span>
+                <span className="text-xs text-soft">
                   Optimize multi-item builds
                 </span>
               </Link>
               <Link
-                className="panel p-4 hover:border-indigo-300"
+                className="panel p-4 hover:border-blue-line"
                 to="/missions/new"
               >
-                <span className="font-semibold text-slate-900">
-                  New mission
-                </span>
-                <span className="text-xs text-slate-600">
+                <span className="font-semibold text-ink">New mission</span>
+                <span className="text-xs text-soft">
                   Plan with budget &amp; deadline
                 </span>
               </Link>
@@ -111,7 +98,7 @@ export function Dashboard() {
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="panel space-y-4">
               <div className="flex w-full items-baseline justify-between gap-2">
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-ink">
                   Shopping missions
                   {missions.data ? ` (${missions.data.length})` : ""}
                 </h2>
@@ -120,7 +107,7 @@ export function Dashboard() {
                 </Link>
               </div>
               {missions.error ? (
-                <p className="text-sm text-red-700" role="alert">
+                <p className="text-sm text-danger" role="alert">
                   {missions.error}
                 </p>
               ) : !missions.data ? (
@@ -136,7 +123,7 @@ export function Dashboard() {
                   }
                 />
               ) : (
-                <ul className="w-full divide-y divide-slate-200">
+                <ul className="w-full divide-y divide-line">
                   {missions.data.slice(0, 3).map((mission) => (
                     <li
                       key={mission.id}
@@ -149,7 +136,7 @@ export function Dashboard() {
                         >
                           {mission.title}
                         </Link>
-                        <p className="nx-num text-xs text-slate-500">
+                        <p className="nx-num text-xs text-faint">
                           Due {mission.deadline} · {inr(mission.budget)}
                         </p>
                       </div>
@@ -164,7 +151,7 @@ export function Dashboard() {
 
             <section className="panel space-y-4">
               <div className="flex w-full items-baseline justify-between gap-2">
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-ink">
                   Recent orders
                   {orders.data ? ` (${orders.data.total})` : ""}
                 </h2>
@@ -173,7 +160,7 @@ export function Dashboard() {
                 </Link>
               </div>
               {orders.error ? (
-                <p className="text-sm text-red-700" role="alert">
+                <p className="text-sm text-danger" role="alert">
                   {orders.error}
                 </p>
               ) : !orders.data ? (
@@ -184,7 +171,7 @@ export function Dashboard() {
                   description="Simulated orders placed from your cart or missions appear here."
                 />
               ) : (
-                <ul className="w-full divide-y divide-slate-200">
+                <ul className="w-full divide-y divide-line">
                   {orders.data.items.slice(0, 3).map((order) => (
                     <li
                       key={order.id}
@@ -197,7 +184,7 @@ export function Dashboard() {
                         >
                           Order {order.id.slice(0, 8).toUpperCase()}
                         </Link>
-                        <p className="nx-num text-xs text-slate-500">
+                        <p className="nx-num text-xs text-faint">
                           {order.seller} · {inr(order.total)}
                         </p>
                       </div>
@@ -300,7 +287,7 @@ export function SellerPage() {
       ) : profile?.status === "pending" ? (
         <div className="panel max-w-lg">
           <div className="flex w-full items-center justify-between gap-2">
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="text-xl font-bold text-ink">
               {profile.business_name}
             </h2>
             <Badge tone="warning">Pending review</Badge>
@@ -404,7 +391,7 @@ export function AdminPage() {
         {applications?.map((application) => (
           <article className="panel" key={application.id}>
             <div className="flex w-full items-center justify-between gap-2">
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-xl font-bold text-ink">
                 {application.business_name}
               </h2>
               <Badge tone="warning">Pending</Badge>

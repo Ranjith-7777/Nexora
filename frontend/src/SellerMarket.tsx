@@ -27,7 +27,7 @@ function ImageFields({ initial = [] }: { initial?: ProductImage[] }) {
       <legend className="mb-2 font-semibold">Product images</legend>
       {rows.map(({ id, image }) => (
         <div
-          className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+          className="grid gap-2 rounded-lg border border-line bg-cream p-3"
           key={id}
         >
           <Field
@@ -132,7 +132,7 @@ function ListingEditor({
     <article className="panel">
       <div>
         <h3 className="font-semibold">{listing.name}</h3>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-soft">
           {listing.sku} ·{" "}
           {listing.published && listing.active
             ? "Published"
@@ -197,7 +197,7 @@ function ListingEditor({
         <button className="secondary" disabled={busy}>
           Adjust stock
         </button>
-        <p className="w-full text-sm text-slate-700">
+        <p className="w-full text-sm text-soft">
           {listing.available} available · {listing.reserved} reserved
         </p>
       </form>
@@ -263,14 +263,14 @@ export function SellerMarket({
           <h1 className="nx-page-title">
             {inventoryOnly ? "Inventory" : "Seller marketplace"}
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
+          <p className="mt-1.5 text-sm text-soft">
             Manage canonical product submissions, active offers, stock levels,
             and buyer requests.
           </p>
         </div>
       </div>
       <nav
-        className="flex flex-wrap gap-2 border-b border-slate-200 pb-4"
+        className="flex flex-wrap gap-2 border-b border-line pb-4"
         aria-label="Seller marketplace"
       >
         <Link
@@ -301,18 +301,18 @@ export function SellerMarket({
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="panel p-4">
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-faint">
                     Submitted products
                   </span>
-                  <strong className="nx-num text-2xl font-bold text-slate-900">
+                  <strong className="nx-num text-2xl font-bold text-ink">
                     {catalogue.data.products.length}
                   </strong>
                 </div>
                 <div className="panel p-4">
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-faint">
                     Published listings
                   </span>
-                  <strong className="nx-num text-2xl font-bold text-slate-900">
+                  <strong className="nx-num text-2xl font-bold text-ink">
                     {
                       catalogue.data.listings.filter(
                         (item) => item.active && item.published,
@@ -352,7 +352,7 @@ export function SellerMarket({
                     );
                   }}
                 >
-                  <h2 className="text-2xl font-bold text-slate-900">
+                  <h2 className="text-2xl font-bold text-ink">
                     Submit a product
                   </h2>
                   <Field
@@ -461,7 +461,7 @@ export function SellerMarket({
                     );
                   }}
                 >
-                  <h2 className="text-2xl font-bold text-slate-900">
+                  <h2 className="text-2xl font-bold text-ink">
                     Add a seller listing
                   </h2>
                   <Field
@@ -515,7 +515,7 @@ export function SellerMarket({
                 </form>
               </div>
               <section>
-                <h2 className="mb-3 text-2xl font-bold text-slate-900">
+                <h2 className="mb-3 text-2xl font-bold text-ink">
                   Your canonical submissions
                 </h2>
                 {!catalogue.data.products.length && (
@@ -676,7 +676,7 @@ export function SellerMarket({
             </>
           )}
           <section>
-            <h2 className="mb-3 text-2xl font-bold text-slate-900">
+            <h2 className="mb-3 text-2xl font-bold text-ink">
               {inventoryOnly ? "On-hand and reserved stock" : "Your listings"}
             </h2>
             {catalogue.data.listings.length ? (
@@ -731,14 +731,14 @@ export function AdminCatalogue() {
   }
   return (
     <section className="space-y-6 py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="space-y-4">
         <h1 className="nx-page-title">Marketplace administration</h1>
         <Link className="secondary" to="/admin/seller-applications">
           Review seller applications
         </Link>
       </div>
       <div className="panel">
-        <h2 className="text-xl font-bold text-slate-900">Intelligence index</h2>
+        <h2 className="text-xl font-bold text-ink">Intelligence index</h2>
         <button
           className="secondary"
           disabled={busy}
@@ -775,7 +775,7 @@ export function AdminCatalogue() {
       ) : (
         <Loading error={overview.error} retry={overview.reload} />
       )}
-      <h2 className="text-2xl font-bold text-slate-900">Catalogue review</h2>
+      <h2 className="text-2xl font-bold text-ink">Catalogue review</h2>
       <label className="field max-w-xs">
         Review status
         <select
@@ -801,9 +801,7 @@ export function AdminCatalogue() {
             {catalogue.data.items.map((product) => (
               <article className="panel" key={product.id}>
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xl font-bold text-slate-900">
-                    {product.name}
-                  </h3>
+                  <h3 className="text-xl font-bold text-ink">{product.name}</h3>
                   <Badge
                     tone={
                       product.status === "approved"

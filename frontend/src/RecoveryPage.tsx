@@ -65,7 +65,7 @@ function RecoveryCard({
   return (
     <article className="panel space-y-4">
       <div className="flex w-full flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl font-bold text-slate-900">
+        <h2 className="text-2xl font-bold text-ink">
           Recovery proposal {proposal.number}
         </h2>
         <Badge
@@ -80,11 +80,11 @@ function RecoveryCard({
           <span className="capitalize">{proposal.state}</span>
         </Badge>
       </div>
-      <p className="nx-num text-xs text-slate-500">
+      <p className="nx-num text-xs text-faint">
         {proposal.result.solver_status} · Twin revision {proposal.twin_revision}{" "}
         · {proposal.elapsed_ms.toFixed(1)} ms
       </p>
-      <ul className="w-full list-disc space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 pl-7 text-sm text-amber-900">
+      <ul className="w-full list-disc space-y-1 rounded-xl border border-marigold-line bg-marigold-soft p-3 pl-7 text-sm text-marigold">
         {proposal.risks.map((risk, index) => (
           <li key={index}>{risk.message}</li>
         ))}
@@ -110,10 +110,10 @@ function RecoveryCard({
       {proposal.result.bundles.map((bundle, index) => (
         <section
           key={index}
-          className="grid w-full gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+          className="grid w-full gap-3 rounded-xl border border-line bg-cream p-4"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="nx-num text-xl font-bold text-slate-900">
+            <h3 className="nx-num text-xl font-bold text-ink">
               Alternative {index + 1} · {inr(bundle.cost)}
             </h3>
             <Badge tone="neutral">
@@ -260,7 +260,7 @@ export function RecoveryPage() {
       <Link className="text-link" to={`/missions/${missionId}/twin`}>
         Shopping Digital Twin
       </Link>
-      <h1 className="nx-page-title">Mission recovery</h1>
+      <h1 className="nx-page-title lg:mb-5">Mission recovery</h1>
       <Feedback error={error || addresses.error || ""} />
       {proposals ? (
         proposals.length ? (

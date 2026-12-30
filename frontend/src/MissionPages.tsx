@@ -241,12 +241,12 @@ function MissionForm({
   }
   return (
     <form className="panel" onSubmit={onSubmit}>
-      <h2 className="text-2xl font-bold text-slate-900">
+      <h2 className="text-2xl font-bold text-ink">
         {mission || requirementsStep
           ? "Mission requirements"
           : "Your shopping goal"}
       </h2>
-      <fieldset className="grid gap-4" disabled={busy}>
+      <fieldset className="grid w-full gap-4" disabled={busy}>
         <div
           id="mission-goal-fields"
           className={!mission && requirementsStep ? "hidden" : "grid gap-4"}
@@ -402,7 +402,7 @@ function MissionForm({
             {rows.map((slot, index) => (
               <fieldset
                 key={slot.key}
-                className="grid gap-2 rounded-lg border border-slate-200 p-3"
+                className="grid gap-2 rounded-lg border border-line p-3"
               >
                 <legend className="font-semibold">
                   Requirement {index + 1}
@@ -610,10 +610,10 @@ export function MissionListPage() {
   const missions = useRemote<MissionHeader[]>("/missions");
   return (
     <section className="space-y-6 py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-4 lg:pb-5">
         <div>
           <h1 className="nx-page-title">My Shopping Missions</h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-soft">
             Track multi-item plans, budgets, approvals, and autonomous recovery.
           </p>
         </div>
@@ -627,29 +627,29 @@ export function MissionListPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {missions.data.map((mission) => (
             <article className="panel justify-between" key={mission.id}>
-              <div className="space-y-2">
+              <div className="w-full space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge tone={missionStateTone(mission.state)}>
                     {label(mission.state)}
                   </Badge>
-                  <span className="nx-num text-xs font-medium text-slate-500">
+                  <span className="nx-num text-xs font-medium text-faint">
                     Due {mission.deadline}
                   </span>
                 </div>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="text-xl font-bold text-ink">
                   <Link className="text-link" to={`/missions/${mission.id}`}>
                     {mission.title}
                   </Link>
                 </h2>
-                <p className="text-sm text-slate-600">{mission.intent}</p>
+                <p className="text-sm text-soft">{mission.intent}</p>
               </div>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
-                <span className="text-slate-500">
+              <div className="flex w-full items-center justify-between border-t border-line pt-3 text-sm">
+                <span className="text-faint">
                   {mission.domain === "pc"
                     ? "PC & Workstations"
                     : "Furniture & Interiors"}
                 </span>
-                <strong className="nx-num text-slate-900">
+                <strong className="nx-num text-ink">
                   {inr(mission.budget)}
                 </strong>
               </div>
@@ -704,13 +704,13 @@ export function NewMissionPage() {
     }
   }
   return (
-    <section className="space-y-6 py-8 sm:py-10">
+    <section className="space-y-5 py-8 sm:py-10">
       <Link to="/missions" className="text-link text-sm">
         ← My Shopping Missions
       </Link>
       <div>
         <h1 className="nx-page-title">Create Mission</h1>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-soft">
           Define your goal, budget, deadline, and structured slot requirements.
         </p>
       </div>
@@ -743,10 +743,10 @@ function VersionCard({
     <article className="panel">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-xl font-bold text-slate-900">
+          <h3 className="text-xl font-bold text-ink">
             Bundle version {version.number}
           </h3>
-          <p className="nx-num mt-0.5 text-xs text-slate-500">
+          <p className="nx-num mt-0.5 text-xs text-faint">
             {temporal(version.created_at)} · Revision {version.revision}
           </p>
         </div>
@@ -754,35 +754,29 @@ function VersionCard({
           {version.solver_status}
         </Badge>
       </div>
-      {version.reason && (
-        <p className="text-sm text-slate-600">{version.reason}</p>
-      )}
+      {version.reason && <p className="text-sm text-soft">{version.reason}</p>}
       {bundle ? (
         <>
-          <div className="grid w-full grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-4">
+          <div className="grid w-full grid-cols-2 gap-2 rounded-xl bg-cream p-3 text-sm sm:grid-cols-4">
             <div>
-              <p className="text-xs text-slate-500">Total cost</p>
-              <strong className="nx-num text-slate-900">
-                {inr(bundle.cost)}
-              </strong>
+              <p className="text-xs text-faint">Total cost</p>
+              <strong className="nx-num text-ink">{inr(bundle.cost)}</strong>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Delivery</p>
-              <strong className="nx-num text-slate-900">
+              <p className="text-xs text-faint">Delivery</p>
+              <strong className="nx-num text-ink">
                 {bundle.delivery_days
                   ? `Up to ${bundle.delivery_days} days`
                   : "Owned only"}
               </strong>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Sellers</p>
-              <strong className="nx-num text-slate-900">
-                {bundle.vendor_count}
-              </strong>
+              <p className="text-xs text-faint">Sellers</p>
+              <strong className="nx-num text-ink">{bundle.vendor_count}</strong>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Preferences</p>
-              <strong className="nx-num text-slate-900">
+              <p className="text-xs text-faint">Preferences</p>
+              <strong className="nx-num text-ink">
                 {bundle.preference_matches} matched
               </strong>
             </div>
@@ -791,41 +785,41 @@ function VersionCard({
             {bundle.lines.map((line) => (
               <li
                 key={line.listing_id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2"
               >
                 <div>
                   <Link className="text-link" to={`/shop/${line.slug}`}>
                     {line.name}
                   </Link>
-                  <span className="text-slate-600">
+                  <span className="text-soft">
                     {" "}
                     · {line.quantity} from {line.seller}
                   </span>
                 </div>
-                <strong className="nx-num text-slate-900">
+                <strong className="nx-num text-ink">
                   {inr(line.subtotal)}
                 </strong>
               </li>
             ))}
           </ul>
           {bundle.reused_products.length > 0 && (
-            <div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            <div className="w-full rounded-lg border border-leaf-line bg-leaf-soft px-3 py-2 text-sm text-leaf">
               Keep {bundle.reused_products.map((item) => item.name).join(", ")}.
             </div>
           )}
-          <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-            <summary className="cursor-pointer font-semibold text-slate-800">
+          <details className="w-full rounded-lg border border-line px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-semibold text-ink">
               Compatibility report ({bundle.compatibility.findings.length})
             </summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">
               {bundle.compatibility.findings.map((item, index) => (
                 <li key={`${item.rule}-${index}`}>{item.explanation}</li>
               ))}
             </ul>
           </details>
           {active && (
-            <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <summary className="cursor-pointer font-semibold text-slate-800">
+            <details className="w-full rounded-lg border border-line px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-semibold text-ink">
                 Lock a product from this plan
               </summary>
               <ul className="grid gap-2 py-2">
@@ -856,8 +850,8 @@ function VersionCard({
           )}
         </>
       ) : (
-        <div className="grid gap-2 text-sm text-slate-600">
-          <p className="font-medium text-slate-800">
+        <div className="grid gap-2 text-sm text-soft">
+          <p className="font-medium text-ink">
             No verified bundle for this planning attempt.
           </p>
           <ul className="list-disc space-y-1 pl-5">
@@ -954,7 +948,7 @@ export function MissionDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="nx-page-title">{mission.title}</h1>
-            <p className="mt-1.5 text-base text-slate-600">{mission.intent}</p>
+            <p className="mt-1.5 text-base text-soft">{mission.intent}</p>
           </div>
           <Badge tone={missionStateTone(mission.state)}>
             <span role="status">
@@ -965,7 +959,7 @@ export function MissionDetailPage() {
 
         <ol
           aria-label="Mission lifecycle stages"
-          className="grid w-full grid-cols-2 gap-2 border-t border-slate-100 pt-4 text-xs sm:grid-cols-5"
+          className="grid w-full grid-cols-2 gap-2 border-t border-line pt-4 text-xs sm:grid-cols-5"
         >
           {LIFECYCLE_STAGES.map((stage, idx) => {
             const reached = idx <= currentStage;
@@ -974,8 +968,8 @@ export function MissionDetailPage() {
                 key={stage.key}
                 className={`rounded-lg border px-2.5 py-2 text-center font-medium ${
                   reached
-                    ? "border-indigo-200 bg-indigo-50 text-indigo-800"
-                    : "border-slate-200 bg-slate-50 text-slate-500"
+                    ? "border-blue-line bg-blue-soft text-blue"
+                    : "border-line bg-cream text-faint"
                 }`}
               >
                 {stage.label}
@@ -989,24 +983,22 @@ export function MissionDetailPage() {
         <div className="grid content-start gap-4">
           <section className="panel">
             <div className="flex w-full items-baseline justify-between gap-2">
-              <h2 className="text-xl font-bold text-slate-900">
-                Budget dashboard
-              </h2>
-              <span className="nx-num text-xs font-medium text-slate-500">
+              <h2 className="text-xl font-bold text-ink">Budget dashboard</h2>
+              <span className="nx-num text-xs font-medium text-faint">
                 Est. {inr(String(estimated))} / {inr(String(authorized))}
               </span>
             </div>
             <div
-              className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100"
+              className="flex h-3 w-full overflow-hidden rounded-full bg-cream"
               role="img"
               aria-label={`Budget usage: ${confirmedPct.toFixed(0)}% confirmed, ${reservedPct.toFixed(0)}% reserved`}
             >
               <div
-                className="bg-emerald-500 transition-all"
+                className="bg-leaf transition-all"
                 style={{ width: `${confirmedPct}%` }}
               />
               <div
-                className="bg-indigo-500 transition-all"
+                className="bg-blue transition-all"
                 style={{ width: `${reservedPct}%` }}
               />
             </div>
@@ -1022,7 +1014,7 @@ export function MissionDetailPage() {
                 ] as const
               ).map((key) => (
                 <div key={key}>
-                  <dt className="capitalize text-slate-600">{key}</dt>
+                  <dt className="capitalize text-soft">{key}</dt>
                   <dd>{inr(mission.budget_tracking[key])}</dd>
                 </div>
               ))}
@@ -1035,10 +1027,10 @@ export function MissionDetailPage() {
           </section>
           {mission.reference && (
             <section className="panel">
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-xl font-bold text-ink">
                 Reference image evidence
               </h2>
-              <p className="nx-num text-sm text-slate-600">
+              <p className="nx-num text-sm text-soft">
                 {mission.reference.width} × {mission.reference.height} ·
                 Dominant colour {mission.reference.colour}
               </p>
@@ -1075,7 +1067,7 @@ export function MissionDetailPage() {
         </div>
         <div className="grid content-start gap-4">
           <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">Mission plan</h2>
+            <h2 className="text-2xl font-bold text-ink">Mission plan</h2>
             {mission.missing_requirements.length > 0 && (
               <ul className="list-disc pl-5">
                 {mission.missing_requirements.map((item) => (
@@ -1190,7 +1182,7 @@ export function MissionDetailPage() {
             )}
           </section>
           <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-2xl font-bold text-ink">
               Requirements and dependencies
             </h2>
             {mission.progress.length ? (
@@ -1200,7 +1192,7 @@ export function MissionDetailPage() {
                     key={item.slot}
                     className="flex flex-wrap items-center gap-2"
                   >
-                    <span className="rounded border border-slate-300 px-2 py-1">
+                    <span className="rounded border border-line-strong px-2 py-1">
                       Requirement {item.slot} · {label(item.category)}
                     </span>
                     {item.name && (
@@ -1226,7 +1218,7 @@ export function MissionDetailPage() {
             )}
           </section>
           <section className="panel">
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-2xl font-bold text-ink">
               Orders and shipments
             </h2>
             {mission.orders.length ? (
@@ -1255,9 +1247,7 @@ export function MissionDetailPage() {
         </div>
       </div>
       <section className="grid gap-4">
-        <h2 className="text-2xl font-bold text-slate-900">
-          Bundle version history
-        </h2>
+        <h2 className="text-2xl font-bold text-ink">Bundle version history</h2>
         {!latest && (
           <p>Generate a plan to compare bundles and review compatibility.</p>
         )}
@@ -1296,10 +1286,8 @@ export function MissionDetailPage() {
         </div>
       </section>
       <section className="panel">
-        <h2 className="text-2xl font-bold text-slate-900">
-          Mission event timeline
-        </h2>
-        <ol className="divide-y divide-slate-200">
+        <h2 className="text-2xl font-bold text-ink">Mission event timeline</h2>
+        <ol className="divide-y divide-line">
           {mission.events.map((event) => (
             <li key={event.id} className="py-2">
               <strong>{event.kind.replace(/([a-z])([A-Z])/g, "$1 $2")}</strong>{" "}

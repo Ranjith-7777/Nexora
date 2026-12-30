@@ -125,9 +125,7 @@ function ContractForm({
   }
   return (
     <form className="panel" onSubmit={save}>
-      <h2 className="text-2xl font-bold text-slate-900">
-        Create contract version
-      </h2>
+      <h2 className="text-2xl font-bold text-ink">Create contract version</h2>
       <Field label="Contract name" name="name" required maxLength={120} />
       <label className="field">
         Authorized action
@@ -303,10 +301,10 @@ function ContractCard({
     <article className="panel space-y-3">
       <div className="flex w-full flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">
+          <h2 className="text-2xl font-bold text-ink">
             {contract.name} · Version {contract.version}
           </h2>
-          <p className="nx-num mt-0.5 text-sm text-slate-600">
+          <p className="nx-num mt-0.5 text-sm text-soft">
             {pretty(contract.mode)} · {inr(contract.spending_limit)} · Expires{" "}
             {new Date(contract.expires_at).toLocaleString()}
           </p>
@@ -323,7 +321,7 @@ function ContractCard({
           <span className="capitalize">{contract.state}</span>
         </Badge>
       </div>
-      <ul className="w-full list-disc space-y-1 rounded-xl bg-slate-50 p-3 pl-7 text-sm text-slate-700">
+      <ul className="w-full list-disc space-y-1 rounded-xl bg-cream p-3 pl-7 text-sm text-soft">
         {contract.rules.map((rule, index) => (
           <li key={index}>
             {kinds[rule.kind as RuleKind]} ·{" "}
@@ -350,8 +348,8 @@ function ContractCard({
       </button>
       {trial && <Results evidence={trial} />}
       {contract.state === "draft" && mission.state !== "APPROVED" && (
-        <div className="grid w-full gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-          <p className="text-sm text-amber-900">
+        <div className="grid w-full gap-2 rounded-xl border border-marigold-line bg-marigold-soft p-3">
+          <p className="text-sm text-marigold">
             Authorization requires an APPROVED mission (current state:{" "}
             {mission.state}). Approve a planned bundle on the{" "}
             <Link className="text-link" to={`/missions/${mission.id}`}>
@@ -383,7 +381,7 @@ function ContractCard({
         >
           {contract.mode === "simulate_purchase" &&
             (addresses.length === 0 ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-soft">
                 No saved delivery address.{" "}
                 <Link className="text-link" to="/account">
                   Add a delivery address in Account
@@ -500,7 +498,7 @@ export function ContractsPage() {
       <Link className="text-link" to={`/missions/${missionId}`}>
         Shopping mission
       </Link>
-      <h1 className="nx-page-title">Shopping contracts</h1>
+      <h1 className="nx-page-title lg:mb-5">Shopping contracts</h1>
       <Feedback
         error={
           error || mission.error || contracts.error || addresses.error || ""
@@ -508,7 +506,7 @@ export function ContractsPage() {
         message={message}
       />
       {(mission.loading || contracts.loading) && !contracts.data && (
-        <p className="text-sm text-slate-500">Loading mission contracts…</p>
+        <p className="text-sm text-faint">Loading mission contracts…</p>
       )}
       {mission.data &&
         !["FULFILLED", "CANCELLED"].includes(mission.data.state) && (
@@ -530,7 +528,7 @@ export function ContractsPage() {
         Refresh execution history
       </button>
       {!contracts.loading && contracts.data?.length === 0 && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-soft">
           No contract versions created for this mission yet.
         </p>
       )}

@@ -90,9 +90,9 @@ function CompositionCard({
   const canCheckout =
     ["accepted", "failed"].includes(item.state) && item.attempts.length < 3;
   return (
-    <article className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+    <article className="grid gap-3 rounded-xl border border-line bg-white p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="nx-num font-semibold text-slate-900">
+        <h3 className="nx-num font-semibold text-ink">
           {inr(item.bundle.cost)} · {item.bundle.vendor_count} sellers ·{" "}
           {item.bundle.delivery_days} days · {item.state}
         </h3>
@@ -108,7 +108,7 @@ function CompositionCard({
           <span className="capitalize">{item.state}</span>
         </Badge>
       </div>
-      <ul className="space-y-1 text-sm text-slate-700">
+      <ul className="space-y-1 text-sm text-soft">
         {item.bundle.lines.map((line) => (
           <li key={line.listing_id}>
             {line.quantity} × {line.name} from {line.seller}
@@ -133,7 +133,7 @@ function CompositionCard({
       {canCheckout && (
         <>
           {addresses.length === 0 ? (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-soft">
               No saved delivery address.{" "}
               <Link className="text-link" to="/account">
                 Add a delivery address in Account
@@ -221,7 +221,7 @@ function RequestCard({
   const base = `/sourcing/${request.id}`;
   return (
     <section className="panel grid gap-4">
-      <h2 className="text-2xl font-bold text-slate-900">{request.title}</h2>
+      <h2 className="text-2xl font-bold text-ink">{request.title}</h2>
       <p>
         {request.state} · Expires{" "}
         {new Date(request.expires_at).toLocaleString()} ·{" "}
@@ -337,7 +337,7 @@ export function SourcingPage() {
         message={actions.message}
       />
       <form className="panel grid gap-4" onSubmit={publish}>
-        <h2 className="text-2xl font-bold text-slate-900">Publish request</h2>
+        <h2 className="text-2xl font-bold text-ink">Publish request</h2>
         <Field
           label="Public request title"
           name="title"
@@ -369,10 +369,10 @@ export function SourcingPage() {
         Refresh requests
       </button>
       {remote.loading && !remote.data && (
-        <p className="text-sm text-slate-500">Loading seller requests…</p>
+        <p className="text-sm text-faint">Loading seller requests…</p>
       )}
       {!remote.loading && remote.data?.length === 0 && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-soft">
           No seller requests published for this mission yet.
         </p>
       )}
@@ -414,7 +414,7 @@ function SellerRequest({
   }
   return (
     <section className="panel grid gap-4">
-      <h2 className="text-2xl font-bold text-slate-900">{request.title}</h2>
+      <h2 className="text-2xl font-bold text-ink">{request.title}</h2>
       <p>
         Budget {inr(request.requirements.budget)} · Required by{" "}
         {request.requirements.deadline}
@@ -444,7 +444,7 @@ function SellerRequest({
                   ))}
                 </select>
                 {matchingOffers.length === 0 && (
-                  <span className="text-sm text-slate-500">
+                  <span className="text-sm text-faint">
                     No active stocked listings match {slot.category}.
                   </span>
                 )}
@@ -502,7 +502,7 @@ export function SellerSourcingPage() {
         Refresh requests
       </button>
       {remote.loading && !remote.data && (
-        <p className="text-sm text-slate-500">Loading buyer requests…</p>
+        <p className="text-sm text-faint">Loading buyer requests…</p>
       )}
       {!remote.loading && remote.data?.length === 0 && (
         <p>No available buyer requests.</p>

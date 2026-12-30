@@ -72,17 +72,17 @@ const pretty = (value: string) =>
 
 function itemStateClasses(status: string, isSelected: boolean) {
   const s = status.toLowerCase();
-  const ring = isSelected ? "ring-2 ring-indigo-600 ring-offset-1" : "";
+  const ring = isSelected ? "ring-2 ring-blue ring-offset-1" : "";
   if (["unavailable", "cancelled", "failed"].some((k) => s.includes(k))) {
-    return `border-red-300 bg-red-50 text-red-900 ${ring}`;
+    return `border-danger-line bg-danger-soft text-danger ${ring}`;
   }
   if (["risk", "out_of_stock", "missing"].some((k) => s.includes(k))) {
-    return `border-amber-300 bg-amber-50 text-amber-900 ${ring}`;
+    return `border-marigold-line bg-marigold-soft text-marigold ${ring}`;
   }
   if (["ordered", "purchasing", "pending", "sync"].some((k) => s.includes(k))) {
-    return `border-indigo-300 bg-indigo-50 text-indigo-900 ${ring}`;
+    return `border-blue-line bg-blue-soft text-blue ${ring}`;
   }
-  return `border-emerald-300 bg-emerald-50 text-emerald-900 ${ring}`;
+  return `border-leaf-line bg-leaf-soft text-leaf ${ring}`;
 }
 
 function RoomPlan({
@@ -97,7 +97,7 @@ function RoomPlan({
   const { width_cm: width, depth_cm: depth, height_cm: height } = snapshot.room;
   if (!width || !depth || !height)
     return (
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-soft">
         Enter measured room dimensions before viewing the layout.
       </p>
     );
@@ -124,7 +124,7 @@ function RoomPlan({
   });
   return (
     <div className="grid w-full gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-soft">
         <p className="nx-num">
           {width} × {depth} cm floor area · {height} cm ceiling (recorded
           dimensions)
@@ -137,14 +137,14 @@ function RoomPlan({
         </div>
       </div>
       <div
-        className="relative mx-auto w-full overflow-hidden rounded-xl border-2 border-slate-300 bg-slate-100"
+        className="relative mx-auto w-full overflow-hidden rounded-xl border-2 border-line-strong bg-cream"
         style={{ aspectRatio: width / depth, maxHeight: 560 }}
       >
         {furniture.map(({ item, index, x, y, w, d, cw, cd }) => (
           <div key={index}>
             <div
               aria-hidden="true"
-              className="absolute border border-dashed border-slate-400"
+              className="absolute border border-dashed border-line-strong"
               style={{
                 left: `${(100 * x) / width}%`,
                 top: `${(100 * y) / depth}%`,
@@ -182,7 +182,7 @@ function RoomPlan({
         ))}
       </div>
       {furniture.length !== snapshot.items.length && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           {snapshot.items.length - furniture.length} item(s) have incomplete
           dimensions or placement.
         </p>
@@ -230,7 +230,7 @@ function TwinView({ revision }: { revision: Revision }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_0.75fr]">
       <section className="panel">
-        <h2 className="text-2xl font-bold text-slate-900">
+        <h2 className="text-2xl font-bold text-ink">
           {snapshot.domain === "pc"
             ? "PC configuration"
             : "Measured room layout"}
@@ -249,9 +249,9 @@ function TwinView({ revision }: { revision: Revision }) {
           />
         )}
         {selected && (
-          <div className="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
+          <div className="w-full rounded-xl border border-blue-line bg-blue-soft p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="text-base text-slate-900">
+              <strong className="text-base text-ink">
                 {selected.name ?? pretty(selected.category)}
               </strong>
               <Badge tone="accent">{pretty(selected.status)}</Badge>
@@ -259,7 +259,7 @@ function TwinView({ revision }: { revision: Revision }) {
             <dl className="spec-list mt-3 w-full">
               {Object.entries(selected.attributes ?? {}).map(([key, value]) => (
                 <div key={key}>
-                  <dt className="text-slate-600">{pretty(key)}</dt>
+                  <dt className="text-soft">{pretty(key)}</dt>
                   <dd>{value}</dd>
                 </div>
               ))}
@@ -267,11 +267,11 @@ function TwinView({ revision }: { revision: Revision }) {
           </div>
         )}
         {snapshot.compatibility && (
-          <details className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-            <summary className="cursor-pointer font-semibold text-slate-800">
+          <details className="w-full rounded-lg border border-line px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-semibold text-ink">
               Compatibility · {snapshot.compatibility.status}
             </summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">
               {snapshot.compatibility.findings.map((finding, index) => (
                 <li key={index}>
                   {finding.status} · {finding.explanation}
@@ -281,7 +281,7 @@ function TwinView({ revision }: { revision: Revision }) {
           </details>
         )}
         {snapshot.relationships.length > 0 && (
-          <ul className="w-full list-disc space-y-1 pl-5 text-sm text-slate-600">
+          <ul className="w-full list-disc space-y-1 pl-5 text-sm text-soft">
             {snapshot.relationships.map((edge) => (
               <li key={edge.id}>
                 {pretty(edge.kind)} · {edge.explanation}
@@ -295,10 +295,10 @@ function TwinView({ revision }: { revision: Revision }) {
         <section className="panel">
           <div className="flex w-full flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-xl font-bold text-ink">
                 Revision {revision.number}
               </h2>
-              <p className="nx-num mt-0.5 text-sm text-slate-600">
+              <p className="nx-num mt-0.5 text-sm text-soft">
                 {snapshot.state} · Mission revision {snapshot.mission_revision}{" "}
                 · Plan {snapshot.plan_version ?? "pending"}
               </p>
@@ -307,7 +307,7 @@ function TwinView({ revision }: { revision: Revision }) {
               {pretty(revision.source_kind)}
             </Badge>
           </div>
-          <p className="nx-num text-xs text-slate-500">
+          <p className="nx-num text-xs text-faint">
             Observed {new Date(revision.observed_at).toLocaleString()}
           </p>
           <dl className="spec-list w-full">
@@ -315,21 +315,21 @@ function TwinView({ revision }: { revision: Revision }) {
               .filter(([, value]) => typeof value === "string")
               .map(([key, value]) => (
                 <div key={key}>
-                  <dt className="capitalize text-slate-600">{pretty(key)}</dt>
+                  <dt className="capitalize text-soft">{pretty(key)}</dt>
                   <dd>{inr(String(value))}</dd>
                 </div>
               ))}
             <div>
-              <dt className="text-slate-600">Outstanding observed cost</dt>
+              <dt className="text-soft">Outstanding observed cost</dt>
               <dd>{inr(snapshot.outstanding_observed_cost)}</dd>
             </div>
           </dl>
         </section>
 
         <section className="panel">
-          <h2 className="text-xl font-bold text-slate-900">Mission risks</h2>
+          <h2 className="text-xl font-bold text-ink">Mission risks</h2>
           {snapshot.risks.length ? (
-            <ul className="w-full list-disc space-y-1 pl-5 text-sm text-amber-800">
+            <ul className="w-full list-disc space-y-1 pl-5 text-sm text-marigold">
               {snapshot.risks.map((risk, index) => (
                 <li key={index}>
                   {risk.slot != null && `Requirement ${risk.slot} · `}
@@ -338,7 +338,7 @@ function TwinView({ revision }: { revision: Revision }) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-soft">
               No disruption observed in this revision.
             </p>
           )}
@@ -347,7 +347,7 @@ function TwinView({ revision }: { revision: Revision }) {
               {snapshot.orders.map((order) => (
                 <li
                   key={order.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
+                  className="flex items-center justify-between rounded-lg border border-line px-3 py-2"
                 >
                   <Link className="text-link" to={`/orders/${order.id}`}>
                     Order {order.id.slice(0, 8)}
@@ -360,32 +360,30 @@ function TwinView({ revision }: { revision: Revision }) {
         </section>
 
         <section className="panel">
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-bold text-ink">
             Live offer observations
           </h2>
-          <ul className="w-full divide-y divide-slate-200">
+          <ul className="w-full divide-y divide-line">
             {snapshot.items.map((item, index) => (
               <li
                 key={index}
                 className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
               >
                 <div>
-                  <strong className="text-slate-900">
+                  <strong className="text-ink">
                     {item.name ?? pretty(item.category)}
                   </strong>{" "}
-                  <span className="text-slate-500">
-                    · {pretty(item.status)}
-                  </span>
+                  <span className="text-faint">· {pretty(item.status)}</span>
                   {item.observation ? (
-                    <p className="nx-num mt-0.5 text-slate-600">
+                    <p className="nx-num mt-0.5 text-soft">
                       {inr(item.observation.unit_price)} ·{" "}
                       {item.observation.available} available ·{" "}
                       {item.observation.delivery_days} delivery days
                     </p>
                   ) : item.owned_product_id ? (
-                    <p className="text-emerald-700">Owned item</p>
+                    <p className="text-leaf">Owned item</p>
                   ) : item.observation === null ? (
-                    <p className="text-red-700">Offer unavailable</p>
+                    <p className="text-danger">Offer unavailable</p>
                   ) : null}
                 </div>
                 {item.product_id && (
@@ -482,9 +480,7 @@ export function TwinPage() {
       )}
       {compare && comparison.data?.changes && (
         <section className="panel">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Changed observations
-          </h2>
+          <h2 className="text-2xl font-bold text-ink">Changed observations</h2>
           {comparison.data.changes.length ? (
             comparison.data.changes.map((change) => (
               <details key={change.field}>

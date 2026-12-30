@@ -326,3 +326,11 @@ unchanged.
   show a drawing of their category.
 - `HomePage.tsx` is the new home page. `cable.ts` draws its scroll story in
   WebGL. With reduced motion or no WebGL, the story is plain text.
+
+## Marketplace release
+
+The shop, setups, seller and administrator pages were rebuilt, with retail
+features behind them (migration `0013`): lists, guest carts, promotions,
+returns, reviews, support, alerts and reports. The home page tells one 3D story.
+Routes, evidence, open items and the next action are in the
+[release record](docs/nexora-release.md).

@@ -6,6 +6,7 @@ import {
   specValue,
   useRemote,
   type Product,
+  small,
 } from "./commerce";
 import { Skeleton } from "./forms";
 import { Icon } from "./icons";
@@ -62,7 +63,7 @@ export function Loading({
       </div>
     );
   return (
-    <div className="py-6" role="status" aria-label="Loading">
+    <div className="min-h-64 py-6" role="status" aria-label="Loading">
       <Skeleton lines={3} className="h-4 w-full" />
     </div>
   );
@@ -113,12 +114,14 @@ export function ProductPhoto({
   index = 0,
   eager = false,
   name,
+  sizes = "(max-width: 40rem) 45vw, 20rem",
 }: {
   product: Pick<Product, "images" | "category" | "domain">;
   index?: number;
   eager?: boolean;
   /** Shared by the card and the detail page, so the picture carries over. */
   name?: string;
+  sizes?: string;
 }) {
   const [failed, setFailed] = useState<string>();
   const image = product.images[index];
@@ -130,6 +133,12 @@ export function ProductPhoto({
       {image && failed !== image.url ? (
         <img
           src={image.url}
+          srcSet={
+            small(image.url) === image.url
+              ? undefined
+              : `${small(image.url)} 440w, ${image.url} 800w`
+          }
+          sizes={sizes}
           alt={image.alt_text}
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}

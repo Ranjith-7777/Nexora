@@ -8,6 +8,7 @@ import {
   useRemote,
   type Order,
   type Product,
+  small,
 } from "./commerce";
 import { FitBadge } from "./FitCheck";
 import { Badge, type BadgeTone } from "./forms";
@@ -280,7 +281,7 @@ export function Thumb({
   return (
     <span className="tray-thumb">
       {product?.images[0] ? (
-        <img src={product.images[0].url} alt="" />
+        <img src={small(product.images[0].url)} alt="" />
       ) : (
         <PartArt category={category} domain={null} />
       )}

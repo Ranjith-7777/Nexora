@@ -7,6 +7,7 @@ import {
   price,
   useRemote,
   type Product,
+  small,
 } from "./commerce";
 import { PartPicker } from "./FitPage";
 import { Icon } from "./icons";
@@ -247,7 +248,7 @@ export function PlanList({
           <li key={item.category} data-mode={item.mode}>
             <span className="tray-thumb">
               {card?.images[0] && item.mode !== "own" ? (
-                <img src={card.images[0].url} alt="" />
+                <img src={small(card.images[0].url)} alt="" />
               ) : (
                 <PartArt
                   category={item.category}

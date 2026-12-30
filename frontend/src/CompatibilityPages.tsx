@@ -11,6 +11,7 @@ import {
   useRemote,
   type Category,
   type Product,
+  small,
 } from "./commerce";
 import { FitBadge } from "./FitCheck";
 import { PartPicker } from "./FitPage";
@@ -1161,7 +1162,7 @@ function Chooser({
         <h2>{title}</h2>
         <div className="own-photo">
           {side.image ? (
-            <img src={side.image} alt="" />
+            <img src={small(side.image)} alt="" />
           ) : (
             <PartArt category={side.category} domain="home" />
           )}

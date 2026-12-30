@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { errorMessage } from "./api";
 import { useAuth } from "./auth";
-import { useRemote, type Category } from "./commerce";
+import { useRemote, type Category, small } from "./commerce";
 import { Icon, type IconName } from "./icons";
 import { Menu, Sheet } from "./overlay";
 import { PartArt } from "./parts";
@@ -455,7 +455,7 @@ export function CompareTray() {
           <li key={item.id}>
             <span className="tray-thumb">
               {item.images[0] ? (
-                <img src={item.images[0].url} alt="" />
+                <img src={small(item.images[0].url)} alt="" />
               ) : (
                 <PartArt category={item.category} domain={item.domain} />
               )}

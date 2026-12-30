@@ -204,11 +204,17 @@ export class HomeScene {
   private frame = 0;
   private last = 0;
   private slow = 0;
+  private shown = false;
+  private gone = false;
   private dirty = true;
+  /* The graphics driver builds its programs in the background. Drawing before
+     they are done would hold up the page for as long as a second. */
+  private built: "no" | "soon" | "yes" = "no";
   private awake = true;
   private readonly seen: IntersectionObserver;
   private readonly wake = () => {
     if (this.frame || !this.awake || document.hidden) return;
+    if (!this.still && this.built !== "yes") return;
     this.last = performance.now();
     this.frame = requestAnimationFrame(this.step);
   };
@@ -218,6 +224,8 @@ export class HomeScene {
     canvas: HTMLCanvasElement,
     private readonly still = false,
     private readonly failed: () => void = () => undefined,
+    /** Called once, when the first picture stands. */
+    private readonly drawn: () => void = () => undefined,
   ) {
     this.renderer = new WebGLRenderer({
       canvas,
@@ -396,7 +404,6 @@ export class HomeScene {
       scene.add(holder);
       this.slots.set(name, { holder });
     }
-    this.place([]);
 
     canvas.addEventListener("webglcontextlost", this.lost);
     document.addEventListener("visibilitychange", this.wake);
@@ -818,6 +825,7 @@ export class HomeScene {
       this.measure();
     }
     this.touch();
+    this.build();
   }
 
   /** The answer of the fit check. A card that does not fit stays outside. */
@@ -887,6 +895,18 @@ export class HomeScene {
     this.spots.splice(0, Infinity, ...spots);
     this.touch();
   }
+  private build() {
+    if (this.still || this.built !== "no") return;
+    this.built = "soon";
+    void this.renderer
+      .compileAsync(this.scene, this.camera)
+      .catch(() => undefined)
+      .then(() => {
+        if (this.gone) return;
+        this.built = "yes";
+        this.touch();
+      });
+  }
   private touch() {
     this.dirty = true;
     if (!this.still) this.wake();
@@ -915,6 +935,10 @@ export class HomeScene {
       this.dirty = false;
       this.render();
       this.watch(took);
+      if (!this.shown) {
+        this.shown = true;
+        this.drawn();
+      }
     }
     if (moving) this.wake();
   };
@@ -1322,6 +1346,7 @@ export class HomeScene {
   }
 
   dispose() {
+    this.gone = true;
     cancelAnimationFrame(this.frame);
     this.awake = false;
     this.seen.disconnect();

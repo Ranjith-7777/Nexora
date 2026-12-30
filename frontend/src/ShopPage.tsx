@@ -420,6 +420,7 @@ export function ShopPage() {
               Showing products that match any of your words.
             </p>
           )}
+          <h2 className="sr-only">Products</h2>
           {!records.data ? (
             <Loading
               variant="grid"

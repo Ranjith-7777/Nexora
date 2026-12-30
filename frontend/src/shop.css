@@ -2979,6 +2979,9 @@ input[type="range"]::-moz-range-thumb {
   .floor-piece span {
     display: none;
   }
+  .floor-piece b::before {
+    content: attr(data-number);
+  }
   .floor-piece b {
     display: block;
     font-size: 1rem;
@@ -3205,6 +3208,10 @@ input[type="range"]::-moz-range-thumb {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   gap: 1.2rem;
+}
+/* Room for the list that is on its way. */
+.match-side {
+  min-height: 26rem;
 }
 .match-side .own-photo {
   max-width: 18rem;

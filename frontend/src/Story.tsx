@@ -24,6 +24,7 @@ import {
   useRemote,
   type Browse,
   type Product,
+  small,
 } from "./commerce";
 import { FitBadge, useFit } from "./FitCheck";
 import { Icon } from "./icons";
@@ -58,6 +59,8 @@ const chapters = [
 ] as const;
 
 function canPlay() {
+  // The ready-made document shows the picture that the scene opens on.
+  if (typeof window === "undefined") return true;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
   const line = (navigator as { connection?: { saveData?: boolean } })
     .connection;
@@ -77,6 +80,7 @@ function canPlay() {
 /** Runs the scene and keeps it in step with the page. */
 function useStage(root: RefObject<HTMLElement | null>, live: boolean) {
   const [scene, setScene] = useState<HomeScene | null>(null);
+  const [drawn, setDrawn] = useState(false);
   const [broken, setBroken] = useState(false);
   const [at, setAt] = useState(0);
   const on = live && !broken;
@@ -163,6 +167,7 @@ function useStage(root: RefObject<HTMLElement | null>, live: boolean) {
             stage.querySelector("canvas")!,
             false,
             () => setBroken(true),
+            () => !stopped && setDrawn(true),
           );
           measure();
           setScene(running);
@@ -183,10 +188,11 @@ function useStage(root: RefObject<HTMLElement | null>, live: boolean) {
       removeEventListener("scroll", move);
       running?.dispose();
       setScene(null);
+      setDrawn(false);
     };
   }, [root, on]);
 
-  return { scene, on, at };
+  return { scene, drawn, on, at };
 }
 
 const toPart = ({ slug, category, attributes }: Product): Part => ({
@@ -257,6 +263,12 @@ function Chapter({
       <div className="view">
         <img
           src={`/story/${id}.webp`}
+          srcSet={
+            index
+              ? undefined
+              : `/story/${id}-800.webp 800w, /story/${id}.webp 1100w`
+          }
+          sizes="(max-width: 64rem) 100vw, 44rem"
           alt=""
           width={960}
           height={960}
@@ -323,7 +335,7 @@ function Tag({ product, show }: { product?: Product; show: string }) {
 export function Story() {
   const root = useRef<HTMLElement>(null);
   const [live] = useState(canPlay);
-  const { scene, on, at } = useStage(root, live);
+  const { scene, drawn, on, at } = useStage(root, live);
   const [lit, setLit] = useState(false);
   const [fixed, setFixed] = useState(false);
   const [swap, setSwap] = useState<string | null>(null);
@@ -390,14 +402,14 @@ export function Story() {
   }, [at > 2.6, measuring, desk.data, lines.data, example, chosen]);
   const stood = useRef({ measuring, late: at > 2.6 });
   useEffect(() => {
-    if (!scene || !shown.length) return;
+    if (!scene || (!shown.length && !desk.error)) return;
     // Entering a chapter is not a change of product, so nothing pops then.
     const late = at > 2.6;
     const moved =
       stood.current.measuring !== measuring || stood.current.late !== late;
     stood.current = { measuring, late };
     scene.place(shown, moved);
-  }, [scene, shown]);
+  }, [scene, shown, desk.error]);
   useEffect(() => scene?.fit(fits), [scene, fits]);
   useEffect(() => scene?.light(lit), [scene, lit]);
   useEffect(() => {
@@ -417,7 +429,7 @@ export function Story() {
   return (
     <section
       ref={root}
-      className={`tale ${on ? "live" : ""} ${scene ? "ready" : ""}`}
+      className={`tale ${on ? "live" : ""} ${drawn ? "ready" : ""}`}
       aria-label="How a setup comes together"
     >
       <div className="stage-track">
@@ -671,7 +683,11 @@ export function Story() {
               >
                 <span className="tray-thumb">
                   {product.images[0] && (
-                    <img src={product.images[0].url} alt="" loading="lazy" />
+                    <img
+                      src={small(product.images[0].url)}
+                      alt=""
+                      loading="lazy"
+                    />
                   )}
                 </span>
                 <Link

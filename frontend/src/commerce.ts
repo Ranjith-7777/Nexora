@@ -427,3 +427,7 @@ export function usePolled<T>(
 
   return { data, setData, error, setError };
 }
+
+/** The small version of a demo picture. Sellers' own pictures stay as they are. */
+export const small = (url: string) =>
+  url.replace(/^\/demo\/(.+)\.jpg$/, "/demo/small/$1.webp");

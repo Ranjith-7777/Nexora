@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "./api";
-import { categoryName, price, type Product } from "./commerce";
+import { categoryName, price, type Product, small } from "./commerce";
 import { Icon } from "./icons";
 import { PartArt } from "./parts";
 
@@ -229,7 +229,7 @@ export function SearchBox({
               <Link key={entry.slug} {...option(`p-${entry.slug}`)}>
                 <span className="search-thumb">
                   {entry.images[0] ? (
-                    <img src={entry.images[0].url} alt="" />
+                    <img src={small(entry.images[0].url)} alt="" />
                   ) : (
                     <PartArt category={entry.category} domain={entry.domain} />
                   )}

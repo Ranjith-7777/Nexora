@@ -7,6 +7,7 @@ import {
   useRemote,
   type Product,
   type SavedList,
+  small,
 } from "./commerce";
 import { ConfirmDialog, EmptyState } from "./forms";
 import { Icon } from "./icons";
@@ -27,7 +28,7 @@ function GuestSetupCard({ setup }: { setup: GuestSetup }) {
         {cards.data?.slice(0, 5).map((product) => (
           <Link key={product.id} to={`/shop/${product.slug}`}>
             {product.images[0] ? (
-              <img src={product.images[0].url} alt={product.name} />
+              <img src={small(product.images[0].url)} alt={product.name} />
             ) : (
               <span>{product.name}</span>
             )}

@@ -5,6 +5,7 @@ import {
   type Browse,
   type Category,
   type Product,
+  small,
 } from "./commerce";
 import { Icon } from "./icons";
 import { useMeta } from "./meta";
@@ -115,7 +116,7 @@ export function DepartmentPage({ domain }: { domain: "pc" | "home" }) {
                   <Link to={`/shop?category=${entry.slug}`}>
                     <span className="category-face">
                       {image ? (
-                        <img src={image.url} alt="" />
+                        <img src={small(image.url)} alt="" />
                       ) : (
                         <PartArt category={entry.slug} domain={domain} />
                       )}

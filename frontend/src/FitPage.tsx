@@ -7,6 +7,7 @@ import {
   type Browse,
   type Category,
   type Product,
+  small,
 } from "./commerce";
 import { FitBadge, FitFindings, OwnedHint, useFit } from "./FitCheck";
 import { Icon } from "./icons";
@@ -49,7 +50,7 @@ function Slot({
     <li className="fit-part">
       <span className="tray-thumb">
         {item.images[0] ? (
-          <img src={item.images[0].url} alt="" />
+          <img src={small(item.images[0].url)} alt="" />
         ) : (
           <PartArt category={item.category} domain={item.domain} />
         )}
@@ -125,7 +126,7 @@ export function PartPicker({
                 <button type="button" onClick={() => pick(item)}>
                   <span className="tray-thumb">
                     {item.images[0] ? (
-                      <img src={item.images[0].url} alt="" />
+                      <img src={small(item.images[0].url)} alt="" />
                     ) : (
                       <PartArt category={item.category} domain={item.domain} />
                     )}

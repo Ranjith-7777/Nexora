@@ -248,7 +248,7 @@ export function FloorPlan({
                 onPointerCancel={() => (grip.current = null)}
               >
                 <span>{piece.name}</span>
-                <b aria-hidden="true">{placed.indexOf(piece) + 1}</b>
+                <b data-number={placed.indexOf(piece) + 1} />
               </button>
             </div>
           );

@@ -16,6 +16,7 @@ import {
   type Cart,
   type CartGroup,
   type CartLine,
+  small,
 } from "./commerce";
 import { CordSteps } from "./cord";
 import { FitFindings, useFit } from "./FitCheck";
@@ -46,7 +47,7 @@ function Thumb({ line }: { line: CartLine }) {
       aria-hidden="true"
     >
       {line.image ? (
-        <img src={line.image} alt="" />
+        <img src={small(line.image)} alt="" />
       ) : (
         <PartArt
           category={line.category ?? ""}

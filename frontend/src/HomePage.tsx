@@ -6,6 +6,7 @@ import {
   type Category,
   type Product,
   type SavedList,
+  small,
 } from "./commerce";
 import { useMeta } from "./meta";
 import { PartArt } from "./parts";
@@ -47,7 +48,7 @@ function Half({
               <Link to={`/shop?category=${entry.slug}`}>
                 <span className="category-face">
                   {image ? (
-                    <img src={image.url} alt="" loading="lazy" />
+                    <img src={small(image.url)} alt="" loading="lazy" />
                   ) : (
                     <PartArt category={entry.slug} domain={domain} />
                   )}

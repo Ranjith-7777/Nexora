@@ -84,7 +84,7 @@ export function NotificationsPage() {
           <Pagination {...notices.data} change={setPage} />
         </>
       )}
-      <section className="mt-12">
+      <section className="mt-12" hidden={!notices.data && !notices.error}>
         <h2 className="mb-4 text-2xl">Price and stock alerts</h2>
         <Feedback error={error} />
         {!alerts.data ? (

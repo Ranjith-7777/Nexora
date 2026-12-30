@@ -13,6 +13,7 @@ import {
   type Product,
   type ProductDetail,
   type PublicOffer,
+  small,
 } from "./commerce";
 import { FitFindings, FitBadge, OwnedHint, useFit } from "./FitCheck";
 import { Feedback, Field } from "./forms";
@@ -42,6 +43,7 @@ function Gallery({ product }: { product: Product }) {
           product={product}
           index={shown}
           eager
+          sizes="(max-width: 64rem) 92vw, 40rem"
           name="product-photo"
         />
         {image && (
@@ -65,7 +67,7 @@ function Gallery({ product }: { product: Product }) {
               aria-label={`Picture ${index + 1}: ${entry.alt_text}`}
               onClick={() => setShown(index)}
             >
-              <img src={entry.url} alt="" />
+              <img src={small(entry.url)} alt="" />
             </button>
           ))}
         </div>
@@ -381,10 +383,9 @@ function BuyBox({ product }: { product: ProductDetail }) {
             type="button"
             className="action flex-1"
             disabled={busy}
-            aria-label={`Add ${product.name} to cart`}
             onClick={() => void add()}
           >
-            Add to cart
+            Add to cart<span className="sr-only">: {product.name}</span>
           </button>
         </div>
       )}

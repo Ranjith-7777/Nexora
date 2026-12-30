@@ -7,6 +7,7 @@ import { Badge, EmptyState, Feedback, Field, Page } from "./forms";
 import { useMeta } from "./meta";
 import { OrderBadge } from "./OrderPages";
 import { Loading } from "./products";
+import { stateWord } from "./setups";
 
 type MissionSummary = {
   id: string;
@@ -68,7 +69,7 @@ export function Dashboard() {
           ` You are signed in as ${user.role_name.toLowerCase()}.`}
       </p>
       {isCustomer && (
-        <div className="split mb-12">
+        <div className="split mb-12 [&>section]:min-h-52">
           <section>
             <div className="row-head">
               <h2>Recent orders</h2>
@@ -124,9 +125,7 @@ export function Dashboard() {
                         Due {day(mission.deadline)}, {inr(mission.budget)}
                       </small>
                     </Link>
-                    <Badge tone="accent">
-                      {mission.state.toLowerCase().replaceAll("_", " ")}
-                    </Badge>
+                    <Badge tone="accent">{stateWord(mission.state)}</Badge>
                   </li>
                 ))}
               </ul>

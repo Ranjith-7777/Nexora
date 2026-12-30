@@ -51,4 +51,5 @@ writeFileSync(
     sky: "#f8d6ba",
   }),
 );
+writeFileSync("public/story/light-800.webp", await shoot(0, 800));
 await browser.close();

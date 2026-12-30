@@ -35,7 +35,18 @@ export class ApiError extends Error {
   }
 }
 
+/** Answers that `public/early.js` asked for before this script arrived. */
+const early = (
+  globalThis as { nexoraEarly?: Record<string, Promise<Response>> }
+).nexoraEarly;
+
 async function send(path: string, method: string, data?: object) {
+  const waiting = method === "GET" && early?.[path];
+  if (waiting) {
+    delete early[path];
+    const response = await waiting.catch(() => null);
+    if (response) return response;
+  }
   const multipart = data instanceof FormData;
   return fetch(`/api/v1${path}`, {
     method,

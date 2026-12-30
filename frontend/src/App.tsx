@@ -251,7 +251,8 @@ function Views() {
   );
 }
 
-export function App() {
+/** `opening` is the frame alone, for the document that any address can start from. */
+export function App({ opening = false }: { opening?: boolean }) {
   const { pathname, search } = useLocation();
   const home = pathname === "/";
   const { scene, art } = sceneFor(pathname, search);
@@ -272,13 +273,14 @@ export function App() {
         Skip to the content
       </a>
       <SiteHeader home={home} scene={scene} />
-      <main id="main" tabIndex={-1} className="flex flex-1 flex-col">
+      {/* A full screen tall, so the footer never jumps while a page loads. */}
+      <main id="main" tabIndex={-1} className="flex min-h-svh flex-1 flex-col">
         {home ? (
           views
         ) : (
           <div className="workspace">
             <SceneBand scene={scene} art={art} />
-            <PageFrame>{views}</PageFrame>
+            <PageFrame>{!opening && views}</PageFrame>
           </div>
         )}
       </main>

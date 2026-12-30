@@ -34,9 +34,9 @@ export function useMeta({
   canonical?: string;
 }) {
   const { pathname } = useLocation();
-  const address = `${location.origin}${canonical ?? pathname}`;
-  const picture = new URL(image ?? "/social.jpg", location.origin).href;
   useEffect(() => {
+    const address = `${location.origin}${canonical ?? pathname}`;
+    const picture = new URL(image ?? "/social.jpg", location.origin).href;
     const full =
       title === site
         ? `${site}. PCs and the rooms around them`
@@ -53,5 +53,5 @@ export function useMeta({
       node.setAttribute("rel", "canonical");
       return node;
     }).setAttribute("href", address);
-  }, [title, description, index, picture, address]);
+  }, [title, description, index, image, canonical, pathname]);
 }

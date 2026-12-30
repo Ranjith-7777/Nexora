@@ -76,13 +76,15 @@ browser test that uses the page.
 | Check | Result |
 | --- | --- |
 | Pytest on PostgreSQL | 101 passed, 1 skipped (real AI models) |
-| Playwright, production build with the live headers | 21 passed, 1 skipped (real AI models) |
-| Playwright, containers behind Nginx (`infra/test-marketplace.ps1`) | 21 passed, 1 skipped |
+| Playwright, production build with the live headers | 22 passed, 1 skipped (real AI models) |
+| Playwright, containers behind Nginx (`infra/test-marketplace.ps1`) | 21 passed, 1 skipped. Run before the test of a full outage was added |
 | Ruff, ESLint, Prettier, TypeScript, Vite build | Pass |
 | Compose files, all three | Valid |
 | axe, 62 pages at two sizes | No finding |
 | Layout shift, the same pages | Largest 0.06 (target 0.1) |
 | Largest paint on a throttled phone (4× slower CPU, 1.6 Mbit/s, 150 ms) | Home 1.1 s, shop 2.4 s, product 2.3 s, furniture 2.3 s (target 2.5 s). Before the speed work: 3.5, 3.9, 3.3 and 4.9 s |
+| Production, 30 December 2026, commit 1646016 | Home, shop, product, cart, discover, sign-in and help open at 1440 and 390 pixels with no script error. `/api/v1/health` 200, `/api/v1/ready` 503 (no database). Security headers present |
+| Production load time, 80 loads of home and shop | All under 2.1 s |
 
 Pictures in [release](release): before and after of the home page and the shop,
 the product, setup and build pages, and a [recording of the home
@@ -96,6 +98,12 @@ story](release/home-story.webm).
   has not been run since. Run it with `NEXORA_E2E_INTELLIGENCE=1`.
 - **Slow phones:** building the 3D scene still takes the main thread for about a
   second on the throttled phone. It starts after the page can be read and used.
+- **Two slow loads in production.** In the minutes after the last deployment two
+  of eight home page loads waited about 22 s for every script, after the HTML had
+  arrived at once. It did not come back in 120 later loads. It looks like a
+  dropped connection, which is not proven. Look again if visitors report it.
+- **Stuck build.** One Vercel build hung while it downloaded the files. Cancel
+  the deployment and deploy again; the site stays on the previous version.
 - **CI** does not run on the fork until its owner enables GitHub Actions.
 - Link previews on social sites use one general title and picture for all pages.
 

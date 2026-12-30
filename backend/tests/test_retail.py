@@ -484,6 +484,32 @@ async def test_reviews_need_a_delivered_order_and_can_be_moderated(market):
     assert (await buyer.get(path)).json()["rating"] is None
 
 
+async def test_cards_by_id_or_address_carry_the_offer_to_add(market):
+    item, offer = await ready(market, price="1000.00", stock=2)
+    hidden = await product(market, name="Unreviewed card fixture", sku="CARD-HIDDEN")
+    buyer = market["buyer1"]
+    reply = await buyer.get(
+        f"{API}/catalog/cards",
+        params={"slug": [item["slug"], "no-such-product", hidden["slug"]]},
+    )
+    assert reply.status_code == 200, reply.text
+    assert [card["slug"] for card in reply.json()] == [item["slug"]]
+    card = reply.json()[0]
+    assert card["offer"]["id"] == offer["id"]
+    assert card["in_stock"] is True and card["from_price"] == "1000.00"
+    # The same product asked for both ways comes back once.
+    both = await buyer.get(
+        f"{API}/catalog/cards", params={"id": item["id"], "slug": item["slug"]}
+    )
+    assert len(both.json()) == 1
+    added = await buyer.post(
+        f"{API}/cart/items/{card['offer']['id']}", json={"quantity": 1}
+    )
+    assert added.status_code in {200, 201}, added.text
+    crowd = {"slug": [f"product-{number}" for number in range(61)]}
+    assert (await buyer.get(f"{API}/catalog/cards", params=crowd)).status_code == 422
+
+
 async def test_lists_alerts_history_and_isolation(market, test_engine):
     item, offer = await ready(market, price="1000.00", stock=0)
     seller, buyer, other = (market[key] for key in ("seller1", "buyer1", "buyer2"))

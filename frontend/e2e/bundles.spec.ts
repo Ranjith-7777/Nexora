@@ -1,65 +1,56 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./shop";
 
 test("the bundle planner ranks verified stocked furnishings without changing the cart", async ({
   page,
 }) => {
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("buyer-e2e@example.com");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(process.env.NEXORA_E2E_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your dashboard" }),
-  ).toBeVisible();
+  await signIn(page, "buyer");
   await page.goto("/bundles");
-  await page.getByLabel("Consider other products I already own").uncheck();
-  await page.getByLabel("Maximum spend (INR)").fill("12000");
-  await page.getByLabel("Latest delivery (days)").fill("10");
-  await page.getByLabel("Maximum sellers").fill("2");
+  await page.getByLabel("Use things I already own when they fit").uncheck();
+  await page.getByLabel("Most you would pay (₹)").fill("12000");
+  await page.getByLabel("Needed within (days)").fill("10");
   await page
-    .getByRole("combobox", { name: "Rank trade-offs by" })
+    .getByRole("combobox", { name: "Buy from at most" })
+    .selectOption("2");
+  await page
+    .getByRole("combobox", { name: "Put first" })
     .selectOption("delivery");
-  await page.getByLabel("width cm", { exact: true }).fill("450");
-  await page.getByLabel("depth cm", { exact: true }).fill("400");
-  await page.getByLabel("height cm", { exact: true }).fill("250");
+  await page.getByLabel("Width (cm)", { exact: true }).fill("450");
+  await page.getByLabel("Depth (cm)", { exact: true }).fill("400");
+  await page.getByLabel("Height (cm)", { exact: true }).fill("250");
+  await page.getByRole("button", { name: "Chair", exact: true }).click();
   await page
-    .getByRole("combobox", { name: "Category for item 1" })
-    .selectOption("chairs");
-  await page.getByText("Specifications and placement", { exact: true }).click();
-  await page.getByLabel("x cm for item 1", { exact: true }).fill("0");
-  await page.getByLabel("y cm for item 1", { exact: true }).fill("0");
-  await page.getByRole("button", { name: "Add bundle item" }).click();
-  await page
-    .getByRole("combobox", { name: "Category for item 2" })
-    .selectOption("tables");
-  await page
-    .getByText("Specifications and placement", { exact: true })
-    .nth(1)
+    .getByRole("button", { name: "Desk or table", exact: true })
     .click();
-  await page.getByLabel("x cm for item 2", { exact: true }).fill("180");
-  await page.getByLabel("y cm for item 2", { exact: true }).fill("0");
-  await page.getByRole("button", { name: "Find compatible bundles" }).click();
-  const results = page.getByRole("region", { name: "Bundle results" });
+  await page.getByText("Exact place and free space").first().click();
+  await page.getByLabel("From the left wall (cm) for Chair").fill("0");
+  await page.getByLabel("From the back wall (cm) for Chair").fill("0");
+  await page.getByText("Exact place and free space").nth(1).click();
+  await page
+    .getByLabel("From the left wall (cm) for Desk or table")
+    .fill("180");
+  await page.getByLabel("From the back wall (cm) for Desk or table").fill("0");
+  await page.getByRole("button", { name: "Compare combinations" }).click();
+  const results = page.getByRole("region", { name: "Combinations" });
   await expect(
-    results.getByRole("heading", { name: "Verified bundles" }),
+    results.getByRole("heading", { name: "These work" }),
   ).toBeVisible();
   const first = results.getByRole("article").first();
-  await expect(first.getByRole("link", { name: /Chairs/ })).toHaveAttribute(
+  await expect(first.getByRole("link", { name: / chair$/ })).toHaveAttribute(
     "href",
     /\/shop\/demo-chairs-/,
   );
-  await expect(first.getByRole("link", { name: /Tables/ })).toHaveAttribute(
+  await expect(first.getByRole("link", { name: / table$/ })).toHaveAttribute(
     "href",
     /\/shop\/demo-tables-/,
   );
   const cart = await (await page.request.get("/api/v1/cart")).json();
   expect(cart.lines).toHaveLength(0);
-  await page.getByLabel("Maximum spend (INR)").fill("1");
-  await page.getByRole("button", { name: "Find compatible bundles" }).click();
+  await page.getByLabel("Most you would pay (₹)").fill("1");
+  await page.getByRole("button", { name: "Compare combinations" }).click();
   await expect(
     results.getByRole("heading", {
-      name: "No bundle met all selected constraints",
+      name: "Nothing met every condition",
     }),
   ).toBeVisible();
 });

@@ -26,6 +26,7 @@ from nexora.identity.schemas import (
     Registration,
     SellerInput,
     SellerView,
+    SessionState,
     UserView,
 )
 from nexora.identity.throttle import client_ip
@@ -142,8 +143,12 @@ def refresh_session(
     settings: AppSettings,
     refresh: RefreshCookie = None,
 ) -> None:
-    request.app.state.refresh_throttle.acquire(client_ip(request))
-    tokens = service.rotate_session(db, refresh, settings) if refresh else None
+    tokens = None
+    if refresh:
+        # A visitor without a session has nothing to guess, so they never use up
+        # the attempts that everyone at the same address shares.
+        request.app.state.refresh_throttle.acquire(client_ip(request))
+        tokens = service.rotate_session(db, refresh, settings)
     if tokens is None:
         raise HTTPException(401, "Session has expired. Sign in again.")
     write_cookies(response, tokens, settings)
@@ -171,6 +176,15 @@ def logout(
 @router.get("/auth/me", response_model=UserView)
 def me(user: CurrentUser) -> User:
     return user
+
+
+@router.get("/auth/session", response_model=SessionState)
+def session_state(
+    db: DatabaseSession, access: AccessCookie = None, refresh: RefreshCookie = None
+) -> dict:
+    """Who is visiting. A guest is an ordinary answer here, not an error."""
+    user = service.lookup_user(db, access) if access else None
+    return {"user": user, "renewable": user is None and bool(refresh)}
 
 
 @router.post("/auth/recovery", status_code=202)

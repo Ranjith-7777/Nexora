@@ -1,21 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const password = process.env.NEXORA_E2E_PASSWORD;
-if (!process.env.NEXORA_E2E_ORIGIN || !password) {
-  throw new Error(
-    "Run infra/test-marketplace.ps1 to start the disposable browser stack",
-  );
-}
-
-async function signIn(page: Page, email: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your dashboard" }),
-  ).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { noSidewaysScroll, origin, register, signIn } from "./shop";
 
 test("mobile catalogue uses persisted seeded products and category filters", async ({
   page,
@@ -23,36 +7,26 @@ test("mobile catalogue uses persisted seeded products and category filters", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Start with what you want to build." }),
+    page.getByRole("heading", {
+      name: "Build your PC. Bring the room together.",
+    }),
   ).toBeVisible();
+  await noSidewaysScroll(page);
+  await page.goto("/furniture");
   await expect(
-    page.getByAltText(
-      "Sunlit oak workspace with a custom PC and a leather chair",
-    ),
+    page.getByRole("heading", { level: 1, name: "Furniture" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("status").getByText("API online", { exact: true }),
-  ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-  await page.getByRole("link", { name: "Furniture & Interiors" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Furniture & Interiors" }),
-  ).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Category", exact: true })
-    .selectOption("tables");
+  await page.goto("/shop?category=tables");
   await expect(
     page.getByRole("status").getByText("12 products", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: /Aster Tables 01/ }).click();
+  await page.getByRole("link", { name: /Aster rectangular table/ }).click();
   await expect(
     page.getByRole("heading", { name: "Compare sellers" }),
   ).toBeVisible();
-  await expect(page.getByText("Synthetic demo product")).toBeVisible();
+  await expect(
+    page.getByText("Synthetic demo product", { exact: true }),
+  ).toBeVisible();
   const offers = page.locator("article.offer-row");
   await expect(offers).toHaveCount(2);
   await page.goto("/shop/demo-chairs-01");
@@ -69,30 +43,30 @@ test("seller submits a product and fulfils a buyer's simulated order", async ({
   browser,
 }) => {
   const seller = await browser.newPage({
-    baseURL: process.env.NEXORA_E2E_ORIGIN,
+    baseURL: origin,
   });
   const admin = await browser.newPage({
-    baseURL: process.env.NEXORA_E2E_ORIGIN,
+    baseURL: origin,
   });
   const buyer = await browser.newPage({
-    baseURL: process.env.NEXORA_E2E_ORIGIN,
+    baseURL: origin,
   });
   const productName = "Browser Workstation CPU";
   try {
     await signIn(seller, "seller-e2e@example.com");
     await seller.getByRole("link", { name: "Seller marketplace" }).click();
     await seller.getByLabel("Product name").fill(productName);
-    await seller.getByLabel("Canonical SKU").fill("E2E-CPU-100");
+    await seller.getByLabel("SKU", { exact: true }).fill("E2E-CPU-100");
     await seller
       .getByLabel("Description", { exact: true })
       .fill("Browser test workstation processor.");
     await seller
       .getByRole("combobox", { name: "Category", exact: true })
       .selectOption("processors");
-    await seller.getByLabel("socket", { exact: true }).fill("AM5");
-    await seller.getByLabel("cores", { exact: true }).fill("8");
-    await seller.getByLabel("boost ghz", { exact: true }).fill("5.2");
-    await seller.getByLabel("power w", { exact: true }).fill("65");
+    await seller.getByLabel("Socket", { exact: true }).fill("AM5");
+    await seller.getByLabel("Cores", { exact: true }).fill("8");
+    await seller.getByLabel(/^Boost/).fill("5.2");
+    await seller.getByLabel(/^Power/).fill("65");
     await seller.getByRole("button", { name: "Submit product" }).click();
     await expect(
       seller.getByText("Product submitted for review."),
@@ -138,6 +112,9 @@ test("seller submits a product and fulfils a buyer's simulated order", async ({
     await buyer.getByRole("button", { name: "Add to cart" }).click();
     await buyer.getByRole("link", { name: "View cart" }).click();
     await buyer.getByRole("link", { name: "Continue to checkout" }).click();
+    // A saved address is chosen already, and both choices stay changeable.
+    await buyer.getByRole("button", { name: "Change delivery" }).click();
+    await buyer.getByRole("button", { name: "Review the order" }).click();
     await buyer
       .getByRole("combobox", { name: "Payment simulation" })
       .selectOption("failure");
@@ -152,17 +129,17 @@ test("seller submits a product and fulfils a buyer's simulated order", async ({
     await expect(buyer.getByText("Simulated payment: succeeded")).toBeVisible();
     await expect(buyer.getByText("Total ₹4,500.50")).toBeVisible();
 
-    await seller.getByRole("link", { name: "Seller orders" }).click();
-    await seller.getByRole("link", { name: /^Order / }).click();
+    await seller.getByRole("link", { name: "Orders", exact: true }).click();
+    await seller.getByRole("link", { name: new RegExp(productName) }).click();
     await seller.getByLabel("Carrier").fill("Nexora Demo Carrier");
     await seller.getByLabel("Tracking number").fill("E2E123");
     await seller.getByRole("button", { name: "Mark shipped" }).click();
-    await expect(seller.getByText("Status: shipped")).toBeVisible();
+    await expect(seller.getByText("Status: Shipped")).toBeVisible();
     await seller.getByRole("button", { name: "Mark delivered" }).click();
-    await expect(seller.getByText("Status: fulfilled")).toBeVisible();
+    await expect(seller.getByText("Status: Delivered")).toBeVisible();
     await buyer.reload();
     await expect(buyer.getByText("Nexora Demo Carrier · E2E123")).toBeVisible();
-    await expect(buyer.getByText("Status: fulfilled")).toBeVisible();
+    await expect(buyer.getByText("Status: Delivered")).toBeVisible();
   } finally {
     await Promise.all([seller.close(), admin.close(), buyer.close()]);
   }
@@ -172,28 +149,22 @@ test("account roles, session rotation and onboarding remain intact", async ({
   browser,
 }) => {
   const customer = await browser.newPage({
-    baseURL: process.env.NEXORA_E2E_ORIGIN,
+    baseURL: origin,
   });
   const admin = await browser.newPage({
-    baseURL: process.env.NEXORA_E2E_ORIGIN,
+    baseURL: origin,
   });
   try {
     await customer.goto("/dashboard");
     await expect(
       customer.getByRole("heading", { name: "Sign in" }),
     ).toBeVisible();
-    await customer.goto("/register");
-    await customer.getByLabel("Display name").fill("Regression Buyer");
+    await register(customer, "regression-e2e@example.com", "Regression Buyer");
+    await customer.goto("/account");
     await customer
-      .getByLabel("Email", { exact: true })
-      .fill("regression-e2e@example.com");
-    await customer.getByLabel("Password", { exact: true }).fill(password!);
-    await customer
-      .getByRole("button", { name: "Create account", exact: true })
+      .getByRole("button", { name: "Sign out here", exact: true })
       .click();
-    await expect(
-      customer.getByText("Account created. Sign in to continue."),
-    ).toBeVisible();
+    await customer.goto("/login");
     await customer
       .getByLabel("Email", { exact: true })
       .fill("regression-e2e@example.com");
@@ -260,6 +231,7 @@ test("account roles, session rotation and onboarding remain intact", async ({
     await expect(
       customer.getByRole("heading", { name: "Seller profile" }),
     ).toBeVisible();
+    await customer.getByRole("button", { name: "Account" }).click();
     await customer.getByRole("button", { name: "Sign out" }).click();
     await expect(
       customer.getByRole("heading", { name: "Sign in" }),

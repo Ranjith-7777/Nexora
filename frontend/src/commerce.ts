@@ -239,7 +239,6 @@ export const price = (value: string | number) =>
   Number.isInteger(Number(value))
     ? rounded.format(Number(value))
     : currency.format(Number(value));
-export const fieldLabel = (key: string) => key.replaceAll("_", " ");
 export const categoryName = (slug: string) =>
   slug === "ram"
     ? "Memory"
@@ -283,6 +282,13 @@ export function specLabel(key: string) {
   if (parts.length > 1 && units[parts.at(-1)!]) parts.pop();
   const text = parts.join(" ").replace("gpu", "GPU").replace("cpu", "CPU");
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+/** The same name with its unit, for a box that is filled in: "Boost speed (GHz)". */
+export function specFieldLabel(key: string) {
+  const unit =
+    { speed_mt_s: "MT/s", read_mb_s: "MB/s" }[key] ??
+    units[key.split("_").at(-1)!];
+  return unit ? `${specLabel(key)} (${unit})` : specLabel(key);
 }
 export function specValue(key: string, value: string) {
   if (key === "speed_mt_s") return `${value} MT/s`;

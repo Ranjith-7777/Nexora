@@ -1,24 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function signIn(page: Page, role: string) {
-  await page.goto("/login");
-  await page
-    .getByLabel("Email", { exact: true })
-    .fill(`${role}-e2e@example.com`);
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(process.env.NEXORA_E2E_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your dashboard" }),
-  ).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { dayFromNow, headers, noSidewaysScroll, origin, signIn } from "./shop";
 
 test("buyer publishes and accepts an offer submitted through the seller UI", async ({
   browser,
 }) => {
-  const origin = process.env.NEXORA_E2E_ORIGIN!;
-  const headers = { Origin: origin, "X-Nexora-Request": "1" };
   const buyer = await browser.newPage({
     baseURL: origin,
     viewport: { width: 390, height: 844 },
@@ -62,9 +47,7 @@ test("buyer publishes and accepts an offer submitted through the seller UI", asy
         domain: "home",
         intent: "Find a reading chair",
         budget: "20000",
-        deadline: new Date(Date.now() + 14 * 86400000)
-          .toISOString()
-          .slice(0, 10),
+        deadline: dayFromNow(14).slice(0, 10),
         requirements: {
           room: { width_cm: 400, depth_cm: 400, height_cm: 250 },
           slots: [
@@ -81,13 +64,15 @@ test("buyer publishes and accepts an offer submitted through the seller UI", asy
     const mission = await missionResponse.json();
     await buyer.goto(`/missions/${mission.id}/sourcing`);
     await buyer
-      .getByLabel("Public request title")
+      .getByLabel("Title sellers will see")
       .fill("Browser chair sourcing");
     await buyer
-      .getByLabel("Request expiry")
-      .fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16));
+      .getByLabel("Take quotes until")
+      .fill(dayFromNow(7).slice(0, 16));
     await buyer.getByLabel("Browser Vendor", { exact: true }).check();
-    await buyer.getByRole("button", { name: "Publish request" }).click();
+    await buyer
+      .getByRole("button", { name: "Ask sellers", exact: true })
+      .click();
     await expect(
       buyer.getByRole("heading", { name: "Browser chair sourcing" }),
     ).toBeVisible();
@@ -108,22 +93,20 @@ test("buyer publishes and accepts an offer submitted through the seller UI", asy
     expect(optionValues).not.toContain(tableOffer.id);
     await combobox.selectOption(offer.id);
     await request
-      .getByLabel("Bid expiry")
-      .fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16));
-    await request.getByRole("button", { name: "Submit bid" }).click();
-    await expect(request.getByText("Bid submitted")).toBeVisible();
-    await buyer.getByRole("button", { name: "Refresh requests" }).click();
-    await buyer.getByRole("checkbox", { name: /Browser Vendor:/ }).check();
-    await buyer.getByRole("button", { name: "Compose selected bids" }).click();
-    await buyer.getByRole("button", { name: "Accept composition" }).click();
+      .getByLabel("Quote is valid until")
+      .fill(dayFromNow(3).slice(0, 16));
+    await request.getByRole("button", { name: "Send quote" }).click();
+    await expect(request.getByText("Quote sent.")).toBeVisible();
+    await buyer.getByRole("button", { name: "Check for new quotes" }).click();
+    await buyer
+      .getByRole("checkbox", { name: /Browser Vendor.*chair/ })
+      .check();
+    await buyer.getByRole("button", { name: "See this quote" }).click();
+    await buyer.getByRole("button", { name: "Accept these quotes" }).click();
     await expect(
-      buyer.getByText("Composition explicitly accepted"),
+      buyer.getByText(/^Accepted\. Nothing is ordered until/),
     ).toBeVisible();
-    expect(
-      await buyer.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await noSidewaysScroll(buyer);
   } finally {
     await buyer.close();
     await seller.close();

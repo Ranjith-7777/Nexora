@@ -53,6 +53,11 @@ class UserView(BaseModel):
     role_name: RoleName
 
 
+class SessionState(BaseModel):
+    user: UserView | None
+    renewable: bool
+
+
 class AddressInput(Input):
     recipient: Name
     line1: Annotated[

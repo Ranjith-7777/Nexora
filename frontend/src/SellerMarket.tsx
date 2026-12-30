@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { api, errorMessage } from "./api";
 import { Loading, Pagination } from "./products";
 import {
-  fieldLabel,
+  specFieldLabel,
+  specLabel,
+  specValue,
   useRemote,
   type Category,
   type Offer,
@@ -429,7 +431,7 @@ export function SellerMarket({
                         <Field
                           key={key}
                           label={
-                            fieldLabel(key) +
+                            specFieldLabel(key) +
                             (key in categorySpec.fields ? "" : " (optional)")
                           }
                           name={`spec.${key}`}
@@ -752,7 +754,7 @@ export function AdminCatalogue() {
         <dl className="platform-metrics">
           {Object.entries(overview.data).map(([key, value]) => (
             <div key={key}>
-              <dt className="capitalize">{fieldLabel(key)}</dt>
+              <dt>{specLabel(key)}</dt>
               <dd>{value}</dd>
             </div>
           ))}
@@ -808,8 +810,8 @@ export function AdminCatalogue() {
                 <dl className="spec-list w-full">
                   {Object.entries(product.attributes).map(([key, value]) => (
                     <div key={key}>
-                      <dt>{fieldLabel(key)}</dt>
-                      <dd>{value}</dd>
+                      <dt>{specLabel(key)}</dt>
+                      <dd>{specValue(key, value)}</dd>
                     </div>
                   ))}
                 </dl>

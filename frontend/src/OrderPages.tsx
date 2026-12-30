@@ -612,7 +612,11 @@ export function OrderPage({ view = "customer" }: { view?: OrderView }) {
             />
             {order.shipments.map(
               (shipment, index) =>
-                shipment.tracking_number && (
+                shipment.tracking_number &&
+                // The timeline already says it when the event carries it.
+                !order.events.some((event) =>
+                  event.note?.includes(shipment.tracking_number!),
+                ) && (
                   <p key={index}>
                     {shipment.carrier} · {shipment.tracking_number}
                   </p>
